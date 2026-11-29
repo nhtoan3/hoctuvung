@@ -1,0 +1,305 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { VocabItem, VocabStatus } from '../types';
+import { RadicalsDisplay } from './RadicalsDisplay';
+
+interface TableViewProps {
+  items: VocabItem[];
+  speakingId: number | null;
+  onPlayAudio: (item: VocabItem) => void;
+  onOpenStroke: (item: VocabItem) => void;
+  onCycleStatus: (id: number) => void;
+  onDeleteWord: (id: number) => void;
+  onOpenImport: () => void;
+}
+
+const STATUS_LABELS = ['Chưa thuộc', 'Đang ôn', 'Đã thuộc'];
+
+export const TableView: React.FC<TableViewProps> = ({
+  items,
+  speakingId,
+  onPlayAudio,
+  onOpenStroke,
+  onCycleStatus,
+  onDeleteWord,
+  onOpenImport,
+}) => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | '0' | '1' | '2'>('all');
+  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hideMeaning, setHideMeaning] = useState(false);
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [selectedRowIdx, setSelectedRowIdx] = useState(0);
+  const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
+
+  const filteredItems = items.filter((item) => {
+    if (statusFilter !== 'all' && String(item.status) !== statusFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase().trim();
+    return (
+      item.hanzi.includes(q) ||
+      item.pinyin.toLowerCase().includes(q) ||
+      item.meaning.toLowerCase().includes(q) ||
+      item.radicals.toLowerCase().includes(q)
+    );
+  });
+
+  useEffect(() => {
+    if (selectedRowIdx >= filteredItems.length) {
+      setSelectedRowIdx(Math.max(0, filteredItems.length - 1));
+    }
+  }, [filteredItems.length, selectedRowIdx]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('.modal-backdrop.open')) return;
+      if (filteredItems.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedRowIdx((prev) => {
+          const next = Math.min(filteredItems.length - 1, prev + 1);
+          rowRefs.current[next]?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedRowIdx((prev) => {
+          const next = Math.max(0, prev - 1);
+          rowRefs.current[next]?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        const target = filteredItems[selectedRowIdx];
+        if (target) onPlayAudio(target);
+      } else if (e.key.toLowerCase() === 'w') {
+        e.preventDefault();
+        const target = filteredItems[selectedRowIdx];
+        if (target) onOpenStroke(target);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [filteredItems, selectedRowIdx, onPlayAudio, onOpenStroke]);
+
+  const toggleReveal = (key: string) => {
+    setRevealedIds((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  return (
+    <section>
+      <div className="toolbar-card">
+        <div className="toolbar-group">
+          <input
+            type="text"
+            className="search-input"
+            placeholder="Tìm chữ Hán, pinyin, nghĩa, bộ thủ..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSelectedRowIdx(0);
+            }}
+          />
+          <button
+            className={`btn ${statusFilter === 'all' ? 'active' : ''}`}
+            onClick={() => {
+              setStatusFilter('all');
+              setSelectedRowIdx(0);
+            }}
+          >
+            Tất cả ({items.length})
+          </button>
+          {(['0', '1', '2'] as const).map((st) => (
+            <button
+              key={st}
+              className={`btn ${statusFilter === st ? 'active' : ''}`}
+              onClick={() => {
+                setStatusFilter(st);
+                setSelectedRowIdx(0);
+              }}
+            >
+              {STATUS_LABELS[Number(st) as VocabStatus]}
+            </button>
+          ))}
+        </div>
+
+        <div className="toolbar-group">
+          <button
+            className={`btn ${hidePinyin ? 'active' : ''}`}
+            onClick={() => setHidePinyin((p) => !p)}
+          >
+            {hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}
+          </button>
+          <button
+            className={`btn ${hideMeaning ? 'active' : ''}`}
+            onClick={() => setHideMeaning((m) => !m)}
+          >
+            {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
+          </button>
+        </div>
+      </div>
+
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th className="col-stt">STT</th>
+              <th className="col-hanzi">Từ vựng</th>
+              <th className="col-audio">Phát âm</th>
+              <th className="col-write">Cách viết</th>
+              <th className="col-pinyin">Pinyin</th>
+              <th className="col-meaning">Nghĩa tiếng Việt</th>
+              <th>Bộ thủ sử dụng (50 bộ)</th>
+              <th className="col-status">Trạng thái</th>
+              <th style={{ width: 46, textAlign: 'center' }}>Xóa</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredItems.length === 0 ? (
+              <tr>
+                <td colSpan={9} style={{ textAlign: 'center', padding: '36px 16px' }}>
+                  <p style={{ color: 'var(--text-muted)', marginBottom: 12, fontWeight: 600 }}>
+                    {items.length === 0
+                      ? 'Bài học này chưa có từ vựng nào.'
+                      : 'Không tìm thấy từ vựng phù hợp.'}
+                  </p>
+                  {items.length === 0 && (
+                    <button className="btn btn-primary" onClick={onOpenImport}>
+                      ➕ Nhập tay / Import Excel, Word ngay
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ) : (
+              filteredItems.map((item, idx) => {
+                const isSpeaking = speakingId === item.id;
+                const isSelected = idx === selectedRowIdx;
+                return (
+                  <tr
+                    key={item.id}
+                    ref={(el) => {
+                      rowRefs.current[idx] = el;
+                    }}
+                    className={`${isSelected ? 'selected-row' : ''} ${isSpeaking ? 'speaking' : ''}`}
+                    onClick={() => setSelectedRowIdx(idx)}
+                  >
+                    <td className="col-stt">{idx + 1}</td>
+                    <td className="col-hanzi">
+                      <button
+                        className="hanzi-btn"
+                        title="Bấm để nghe phát âm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedRowIdx(idx);
+                          onPlayAudio(item);
+                        }}
+                      >
+                        {item.hanzi}
+                      </button>
+                    </td>
+                    <td className="col-audio">
+                      <button
+                        className={`audio-btn ${isSpeaking ? 'playing' : ''}`}
+                        title="Nghe phát âm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedRowIdx(idx);
+                          onPlayAudio(item);
+                        }}
+                      >
+                        🔊 Nghe
+                      </button>
+                    </td>
+                    <td className="col-write">
+                      <button
+                        className="write-btn"
+                        title="Xem thứ tự nét viết"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedRowIdx(idx);
+                          onOpenStroke(item);
+                        }}
+                      >
+                        ✏️ Viết
+                      </button>
+                    </td>
+                    <td className="col-pinyin">
+                      <span
+                        className={`${hidePinyin ? 'masked' : ''} ${
+                          revealedIds[`p-${item.id}`] ? 'revealed' : ''
+                        }`}
+                        onClick={(e) => {
+                          if (hidePinyin) {
+                            e.stopPropagation();
+                            toggleReveal(`p-${item.id}`);
+                          }
+                        }}
+                      >
+                        {item.pinyin || '—'}
+                      </span>
+                    </td>
+                    <td className="col-meaning">
+                      <span
+                        className={`${hideMeaning ? 'masked' : ''} ${
+                          revealedIds[`m-${item.id}`] ? 'revealed' : ''
+                        }`}
+                        onClick={(e) => {
+                          if (hideMeaning) {
+                            e.stopPropagation();
+                            toggleReveal(`m-${item.id}`);
+                          }
+                        }}
+                      >
+                        {item.meaning}
+                      </span>
+                    </td>
+                    <td className="col-radicals">
+                      <RadicalsDisplay radicals={item.radicals} />
+                    </td>
+                    <td className="col-status">
+                      <button
+                        className={`status-pill status-${item.status}`}
+                        title="Bấm để đổi trạng thái"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCycleStatus(item.id);
+                        }}
+                      >
+                        {STATUS_LABELS[item.status]}
+                      </button>
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <button
+                        className="row-delete-btn"
+                        title="Xóa từ này"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteWord(item.id);
+                        }}
+                      >
+                        🗑️
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="hint-bar">
+        <span>
+          Mẹo: Bấm <strong>🔊 Nghe</strong> để phát âm • Bấm <strong>✏️ Viết</strong> để xem thứ tự
+          nét, điểm đặt bút & tập viết trên ô chữ Điền.
+        </span>
+        <span>
+          Phím tắt: <strong>↑ / ↓</strong> chọn dòng • <strong>Space</strong> nghe •{' '}
+          <strong>W</strong> xem cách viết
+        </span>
+      </div>
+    </section>
+  );
+};
