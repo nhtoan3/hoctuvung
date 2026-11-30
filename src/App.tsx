@@ -7,6 +7,14 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
+import { SupabaseModal } from './components/SupabaseModal';
+import {
+  deleteLessonFromSupabase,
+  fetchLessonsFromSupabase,
+  getSupabaseClient,
+  syncAllLessonsToSupabase,
+  upsertLessonToSupabase,
+} from './utils/supabaseClient';
 
 const LESSONS_STORAGE_KEY = 'tuvung_app_lessons_v1';
 const ACTIVE_LESSON_KEY = 'tuvung_app_active_lesson_v1';
@@ -40,6 +48,8 @@ export function App() {
 
   const [strokeModalItem, setStrokeModalItem] = useState<VocabItem | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
+  const [supabaseConnected, setSupabaseConnected] = useState<boolean>(() => Boolean(getSupabaseClient()));
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -63,6 +73,26 @@ export function App() {
       window.speechSynthesis.onvoiceschanged = () => {};
     }
   }, []);
+
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    fetchLessonsFromSupabase()
+      .then((cloudLessons) => {
+        if (cloudLessons.length > 0) {
+          setLessons(cloudLessons);
+          setActiveLessonId((prev) =>
+            cloudLessons.some((l) => l.id === prev) ? prev : cloudLessons[0].id
+          );
+        } else {
+          syncAllLessonsToSupabase(lessons).catch(() => {});
+        }
+        setSupabaseConnected(true);
+      })
+      .catch(() => {
+        // Keep local cache if offline or table not yet created
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeLesson = lessons.find((l) => l.id === activeLessonId) || lessons[0];
   const items = activeLesson?.items || [];
@@ -92,9 +122,12 @@ export function App() {
   const updateActiveLessonItems = useCallback(
     (updater: (prev: VocabItem[]) => VocabItem[]) => {
       setLessons((prev) =>
-        prev.map((lesson) =>
-          lesson.id === activeLesson.id ? { ...lesson, items: updater(lesson.items) } : lesson
-        )
+        prev.map((lesson) => {
+          if (lesson.id !== activeLesson.id) return lesson;
+          const updated = { ...lesson, items: updater(lesson.items) };
+          upsertLessonToSupabase(updated).catch(() => {});
+          return updated;
+        })
       );
     },
     [activeLesson?.id]
@@ -156,6 +189,7 @@ export function App() {
     setActiveLessonId(newLesson.id);
     setCurrentTab('table');
     setImportModalOpen(true);
+    upsertLessonToSupabase(newLesson).catch(() => {});
   };
 
   const handleRenameLesson = () => {
@@ -163,7 +197,12 @@ export function App() {
     const name = window.prompt('Đổi tên bài học:', activeLesson.name);
     if (!name || !name.trim()) return;
     setLessons((prev) =>
-      prev.map((l) => (l.id === activeLesson.id ? { ...l, name: name.trim() } : l))
+      prev.map((l) => {
+        if (l.id !== activeLesson.id) return l;
+        const updated = { ...l, name: name.trim() };
+        upsertLessonToSupabase(updated).catch(() => {});
+        return updated;
+      })
     );
   };
 
@@ -176,9 +215,11 @@ export function App() {
       return;
     }
     if (window.confirm(`Bạn có chắc muốn xóa bài "${activeLesson.name}"?`)) {
-      const remaining = lessons.filter((l) => l.id !== activeLesson.id);
+      const deletedId = activeLesson.id;
+      const remaining = lessons.filter((l) => l.id !== deletedId);
       setLessons(remaining);
       setActiveLessonId(remaining[0].id);
+      deleteLessonFromSupabase(deletedId).catch(() => {});
     }
   };
 
@@ -264,6 +305,13 @@ export function App() {
         </div>
 
         <div className="lesson-bar-right">
+          <button
+            className={`btn ${supabaseConnected ? 'active' : ''}`}
+            onClick={() => setSupabaseModalOpen(true)}
+            title="Cấu hình đồng bộ dữ liệu online với Supabase"
+          >
+            {supabaseConnected ? '☁️ Supabase: Đã kết nối' : '☁️ Kết nối Supabase'}
+          </button>
           <button
             className="btn"
             onClick={handleExportBackup}
@@ -409,6 +457,18 @@ export function App() {
         lessonName={activeLesson?.name || ''}
         onClose={() => setImportModalOpen(false)}
         onSaveRows={handleSaveImportedRows}
+      />
+
+      {/* Supabase Sync Modal */}
+      <SupabaseModal
+        isOpen={supabaseModalOpen}
+        currentLessons={lessons}
+        onClose={() => setSupabaseModalOpen(false)}
+        onLoadedFromCloud={(cloudLessons) => {
+          setLessons(cloudLessons);
+          if (cloudLessons[0]) setActiveLessonId(cloudLessons[0].id);
+        }}
+        onStatusChange={() => setSupabaseConnected(Boolean(getSupabaseClient()))}
       />
     </div>
   );
