@@ -3,7 +3,7 @@ import { AudioMode } from '../types';
 let currentAudioObj: HTMLAudioElement | null = null;
 let speakTimer: number | null = null;
 
-export const AUDIO_MODES = ['Tự động (Chuẩn)', 'Offline (Hệ thống)', 'Online (Từ điển)'] as const;
+export const AUDIO_MODES = ['Google (Chuẩn)', 'Youdao (Từ điển)', 'Offline (Hệ thống)'] as const;
 
 function pickBestMandarinVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
   const cnVoices = voices.filter((v) => {
@@ -11,7 +11,6 @@ function pickBestMandarinVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisV
     return lang === 'zh-cn' || lang.startsWith('zh-hans');
   });
 
-  // Prefer natural/neural voices if available
   const preferredNames = ['tingting', 'xiaoxiao', 'yunxi', 'google 普通话', 'microsoft'];
   for (const kw of preferredNames) {
     const match = cnVoices.find((v) => v.name.toLowerCase().includes(kw));
@@ -20,7 +19,6 @@ function pickBestMandarinVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisV
 
   if (cnVoices.length > 0) return cnVoices[0];
 
-  // Fallback to Taiwanese Mandarin (zh-TW), avoid Cantonese (zh-HK) if possible
   const twVoice = voices.find((v) => v.lang.toLowerCase().replace('_', '-') === 'zh-tw');
   if (twVoice) return twVoice;
 
@@ -45,7 +43,6 @@ export function playChineseAudio(
     return;
   }
 
-  // Stop any currently playing audio cleanly
   if (speakTimer !== null) {
     window.clearTimeout(speakTimer);
     speakTimer = null;
@@ -80,7 +77,6 @@ export function playChineseAudio(
       window.speechSynthesis.speak(utter);
     };
 
-    // Only cancel if actively speaking/pending, and wait briefly to prevent OS audio stutter
     if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
       window.speechSynthesis.cancel();
       speakTimer = window.setTimeout(doSpeak, 50);
@@ -90,20 +86,18 @@ export function playChineseAudio(
     return true;
   };
 
-  const speakOnline = (fallbackToOffline = true) => {
+  const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+  const youdaoUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`;
+
+  const playUrls = (urls: string[]) => {
     if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
       window.speechSynthesis.cancel();
     }
 
-    const urls = [
-      `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`,
-      `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`,
-    ];
-
     const tryUrl = (idx: number) => {
       if (idx >= urls.length) {
         onEnd?.();
-        if (fallbackToOffline) speakOffline();
+        speakOffline();
         return;
       }
 
@@ -138,11 +132,12 @@ export function playChineseAudio(
     tryUrl(0);
   };
 
-  if (audioMode === 1) {
+  if (audioMode === 2) {
     speakOffline();
+  } else if (audioMode === 1) {
+    playUrls([youdaoUrl, googleUrl]);
   } else {
-    // Mode 0 (Auto) and Mode 2 (Online) both prioritize natural Mandarin online audio,
-    // falling back to offline zh-CN speechSynthesis when offline.
-    speakOnline(true);
+    // Default (0): Google TTS first (crisp neutral tones like gē ge), Youdao fallback, Offline fallback
+    playUrls([googleUrl, youdaoUrl]);
   }
 }
