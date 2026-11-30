@@ -1317,13 +1317,325 @@ td {
   gap: 8px;
 }
 
+/* ================= TABLET RESPONSIVE (<= 1024px) ================= */
+@media (max-width: 1024px) {
+  .lesson-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lesson-bar-left,
+  .lesson-bar-right {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .header-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .header-right {
+    justify-content: space-between;
+  }
+
+  .progress-box {
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .stroke-workspace {
+    grid-template-columns: 240px 1fr;
+    gap: 16px;
+  }
+}
+
+/* ================= MOBILE RESPONSIVE (<= 720px) ================= */
 @media (max-width: 720px) {
+  body {
+    padding: 12px 10px 36px;
+  }
+
+  .lesson-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .lesson-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .lesson-bar-left .btn,
+  .lesson-bar-right .btn {
+    flex: 1 1 auto;
+    font-size: 0.82rem;
+    padding: 7px 10px;
+  }
+
+  header {
+    padding: 14px 14px 0;
+  }
+
+  h1 {
+    font-size: 1.15rem;
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+  }
+
+  .header-right {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .global-audio-controls {
+    width: 100%;
+  }
+
+  .global-audio-controls .btn {
+    flex: 1;
+  }
+
+  .progress-box {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .nav-tabs {
+    scrollbar-width: none;
+  }
+
+  .nav-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    padding: 9px 12px;
+    font-size: 0.86rem;
+  }
+
+  .toolbar-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .toolbar-group {
+    width: 100%;
+  }
+
+  .toolbar-group .btn {
+    flex: 1 1 auto;
+    font-size: 0.8rem;
+    padding: 6px 10px;
+  }
+
+  .search-input {
+    width: 100%;
+  }
+
+  /* Vocab Table -> Clean Mobile Cards */
+  .vocab-table thead {
+    display: none;
+  }
+
+  .vocab-table,
+  .vocab-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .vocab-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .vocab-table tbody td {
+    padding: 0;
+    border: none;
+    width: auto;
+    text-align: left;
+  }
+
+  .vocab-table td.col-stt {
+    font-size: 0.78rem;
+    background: var(--bg);
+    padding: 2px 7px;
+    border-radius: 99px;
+  }
+
+  .vocab-table td.col-hanzi {
+    order: 1;
+  }
+
+  .vocab-table .hanzi-btn {
+    font-size: 1.55rem;
+    padding: 2px 6px;
+  }
+
+  .vocab-table td.col-pinyin {
+    order: 2;
+    font-size: 0.92rem;
+  }
+
+  .vocab-table td.col-status {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .vocab-table td.col-meaning {
+    order: 4;
+    flex: 1 0 100%;
+    font-size: 0.96rem;
+    padding-top: 2px;
+  }
+
+  .vocab-table td.col-radicals {
+    order: 5;
+    flex: 1 0 100%;
+    font-size: 0.84rem;
+  }
+
+  .vocab-table td.col-audio {
+    order: 6;
+  }
+
+  .vocab-table td.col-write {
+    order: 7;
+  }
+
+  .vocab-table tbody tr td:last-child {
+    order: 8;
+    margin-left: auto;
+  }
+
+  /* Flashcard Mobile */
+  .fc-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 0.8rem;
+  }
+
+  .fc-scene {
+    height: 300px;
+  }
+
+  .fc-face {
+    padding: 16px;
+  }
+
+  .fc-hanzi-large {
+    font-size: 3.3rem;
+  }
+
+  .fc-back-meaning {
+    font-size: 1.25rem;
+  }
+
+  .fc-nav-row .btn {
+    padding: 10px 8px;
+    font-size: 0.84rem;
+  }
+
+  .fc-rate-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fc-rate-btns {
+    width: 100%;
+  }
+
+  .rate-btn {
+    flex: 1;
+    text-align: center;
+  }
+
+  /* Quiz Mobile */
+  .quiz-card {
+    padding: 16px 14px;
+  }
+
+  .quiz-hanzi-prompt {
+    font-size: 3.1rem;
+  }
+
+  .quiz-meaning-prompt {
+    font-size: 1.3rem;
+    padding: 8px 14px;
+  }
+
+  .quiz-options-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .quiz-opt-btn {
+    padding: 12px;
+  }
+
+  .quiz-feedback {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+  }
+
+  .wrong-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Modals Mobile */
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .modal-header,
+  .modal-body {
+    padding: 14px;
+  }
+
+  .modal-word-hanzi {
+    font-size: 1.55rem;
+  }
+
   .stroke-workspace {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
-  .search-input { width: 100%; }
-  .quiz-options-grid { grid-template-columns: 1fr; }
-  .fc-scene { height: 310px; }
-  .fc-hanzi-large { font-size: 3.4rem; }
-  td, th { padding: 8px 9px; }
+
+  .tianzige-box {
+    width: 190px;
+    height: 190px;
+  }
+
+  .stroke-steps-grid {
+    max-height: 200px;
+  }
+
+  .hint-bar {
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .fc-scene {
+    height: 280px;
+  }
+
+  .fc-hanzi-large {
+    font-size: 2.9rem;
+  }
+
+  .result-score-circle {
+    width: 96px;
+    height: 96px;
+  }
 }

@@ -142,7 +142,7 @@ export const TableView: React.FC<TableViewProps> = ({
       </div>
 
       <div className="table-wrap">
-        <table>
+        <table className="vocab-table">
           <thead>
             <tr>
               <th className="col-stt">STT</th>
