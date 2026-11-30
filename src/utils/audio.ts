@@ -2,6 +2,7 @@ import { AudioMode } from '../types';
 
 let currentAudioObj: HTMLAudioElement | null = null;
 let speakTimer: number | null = null;
+let activePlayToken = 0;
 
 export const AUDIO_MODES = ['Google (Chuẩn)', 'Youdao (Từ điển)', 'Offline (Hệ thống)'] as const;
 
@@ -43,25 +44,30 @@ export function playChineseAudio(
     return;
   }
 
+  const token = ++activePlayToken;
+
   if (speakTimer !== null) {
     window.clearTimeout(speakTimer);
     speakTimer = null;
   }
   if (currentAudioObj) {
+    currentAudioObj.onplaying = null;
     currentAudioObj.onended = null;
     currentAudioObj.onerror = null;
     currentAudioObj.pause();
-    currentAudioObj.currentTime = 0;
+    currentAudioObj.src = '';
     currentAudioObj = null;
   }
 
   const speakOffline = () => {
+    if (token !== activePlayToken) return false;
     if (!('speechSynthesis' in window)) {
       onEnd?.();
       return false;
     }
 
     const doSpeak = () => {
+      if (token !== activePlayToken) return;
       const utter = new SpeechSynthesisUtterance(cleanText);
       utter.lang = 'zh-CN';
       utter.rate = rate;
@@ -70,9 +76,18 @@ export function playChineseAudio(
       const zhVoice = pickBestMandarinVoice(voices);
       if (zhVoice) utter.voice = zhVoice;
 
-      utter.onstart = () => onStart?.();
-      utter.onend = () => onEnd?.();
-      utter.onerror = () => onEnd?.();
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        onEnd?.();
+      };
+
+      utter.onstart = () => {
+        if (token === activePlayToken) onStart?.();
+      };
+      utter.onend = finish;
+      utter.onerror = finish;
 
       window.speechSynthesis.speak(utter);
     };
@@ -95,8 +110,8 @@ export function playChineseAudio(
     }
 
     const tryUrl = (idx: number) => {
+      if (token !== activePlayToken) return;
       if (idx >= urls.length) {
-        onEnd?.();
         speakOffline();
         return;
       }
@@ -108,25 +123,35 @@ export function playChineseAudio(
       currentAudioObj = audio;
 
       let started = false;
+      let failed = false;
+
+      const handleFail = () => {
+        if (failed || token !== activePlayToken) return;
+        failed = true;
+        audio.onplaying = null;
+        audio.onended = null;
+        audio.onerror = null;
+        if (currentAudioObj === audio) currentAudioObj = null;
+        tryUrl(idx + 1);
+      };
+
       audio.onplaying = () => {
+        if (token !== activePlayToken || failed) return;
         if (!started) {
           started = true;
           onStart?.();
         }
       };
+
       audio.onended = () => {
-        currentAudioObj = null;
+        if (token !== activePlayToken) return;
+        if (currentAudioObj === audio) currentAudioObj = null;
         onEnd?.();
       };
-      audio.onerror = () => {
-        if (currentAudioObj === audio) currentAudioObj = null;
-        tryUrl(idx + 1);
-      };
 
-      audio.play().catch(() => {
-        if (currentAudioObj === audio) currentAudioObj = null;
-        tryUrl(idx + 1);
-      });
+      audio.onerror = handleFail;
+
+      audio.play().catch(handleFail);
     };
 
     tryUrl(0);
@@ -137,7 +162,6 @@ export function playChineseAudio(
   } else if (audioMode === 1) {
     playUrls([youdaoUrl, googleUrl]);
   } else {
-    // Default (0): Google TTS first (crisp neutral tones like gē ge), Youdao fallback, Offline fallback
     playUrls([googleUrl, youdaoUrl]);
   }
 }
