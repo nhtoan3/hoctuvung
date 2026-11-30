@@ -304,6 +304,58 @@ export function App() {
 
   return (
     <div className="container">
+      {/* App Brand Bar */}
+      <div className="brand-bar">
+        <div className="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="40" height="40">
+            <rect width="64" height="64" rx="14" fill="#234E52" />
+            <rect
+              x="4"
+              y="4"
+              width="56"
+              height="56"
+              rx="10"
+              fill="none"
+              stroke="rgba(255,255,255,0.25)"
+              strokeWidth="1.5"
+            />
+            <line
+              x1="32"
+              y1="6"
+              x2="32"
+              y2="58"
+              stroke="rgba(255,255,255,0.22)"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+            <line
+              x1="6"
+              y1="32"
+              x2="58"
+              y2="32"
+              stroke="rgba(255,255,255,0.22)"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+            <text
+              x="32"
+              y="44"
+              textAnchor="middle"
+              fontSize="34"
+              fontWeight="700"
+              fill="#FFFFFF"
+              fontFamily="PingFang SC, Microsoft YaHei, sans-serif"
+            >
+              文
+            </text>
+          </svg>
+        </div>
+        <div className="brand-text">
+          <div className="brand-title">Từ vựng tiếng Trung</div>
+          <div className="brand-sub">Học theo bài • Bút thuận • Flashcard • Trắc nghiệm</div>
+        </div>
+      </div>
+
       {/* Lesson Selector Bar */}
       <div className="lesson-bar">
         <div className="lesson-bar-left">

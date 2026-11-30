@@ -40,6 +40,37 @@ body {
   margin: 0 auto;
 }
 
+/* Brand Bar */
+.brand-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 2px 4px;
+}
+
+.brand-logo {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 4px rgba(35, 78, 82, 0.18));
+}
+
+.brand-title {
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.brand-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 /* Lesson Bar */
 .lesson-bar {
   background: var(--surface);
