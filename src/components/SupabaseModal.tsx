@@ -95,7 +95,15 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
       }
       onStatusChange();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Lỗi kết nối Supabase';
+      let msg = 'Lỗi kết nối Supabase';
+      if (err instanceof Error) {
+        msg = err.message;
+      } else if (err && typeof err === 'object') {
+        const e = err as Record<string, unknown>;
+        msg =
+          [e.message, e.details, e.hint].filter(Boolean).join(' — ') ||
+          JSON.stringify(err);
+      }
       setMessage({
         type: 'err',
         text: `${msg}. Hãy kiểm tra lại URL/Key và chắc chắn bạn đã chạy SQL tạo bảng "lessons".`,

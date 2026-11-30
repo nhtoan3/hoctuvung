@@ -54,7 +54,17 @@ export function App() {
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   const reportSyncError = useCallback((err: unknown) => {
-    const msg = err instanceof Error ? err.message : String(err);
+    let msg = '';
+    if (err instanceof Error) {
+      msg = err.message;
+    } else if (err && typeof err === 'object') {
+      const e = err as Record<string, unknown>;
+      msg = [e.message, e.details, e.hint, e.code ? `(code: ${e.code})` : '']
+        .filter(Boolean)
+        .join(' — ') || JSON.stringify(err);
+    } else {
+      msg = String(err);
+    }
     setSyncError(`Lỗi đồng bộ Supabase: ${msg}`);
   }, []);
 
