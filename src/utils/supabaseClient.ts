@@ -4,23 +4,33 @@ import { Lesson } from '../types';
 const LS_URL_KEY = 'tuvung_supabase_url';
 const LS_ANON_KEY = 'tuvung_supabase_anon_key';
 
+function normalizeSupabaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, '');
+  }
+}
+
 export function getSupabaseConfig(): { url: string; anonKey: string } {
   const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
   const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
   if (envUrl.trim() && envKey.trim()) {
-    return { url: envUrl.trim(), anonKey: envKey.trim() };
+    return { url: normalizeSupabaseUrl(envUrl), anonKey: envKey.trim() };
   }
   try {
     const lsUrl = localStorage.getItem(LS_URL_KEY) || '';
     const lsKey = localStorage.getItem(LS_ANON_KEY) || '';
-    return { url: lsUrl.trim(), anonKey: lsKey.trim() };
+    return { url: normalizeSupabaseUrl(lsUrl), anonKey: lsKey.trim() };
   } catch {
     return { url: '', anonKey: '' };
   }
 }
 
 export function saveSupabaseConfig(url: string, anonKey: string) {
-  localStorage.setItem(LS_URL_KEY, url.trim());
+  localStorage.setItem(LS_URL_KEY, normalizeSupabaseUrl(url));
   localStorage.setItem(LS_ANON_KEY, anonKey.trim());
   cachedClient = null;
   cachedKey = '';
