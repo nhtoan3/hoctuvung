@@ -50,7 +50,13 @@ export function App() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
   const [supabaseConnected, setSupabaseConnected] = useState<boolean>(() => Boolean(getSupabaseClient()));
+  const [syncError, setSyncError] = useState<string>('');
   const backupInputRef = useRef<HTMLInputElement | null>(null);
+
+  const reportSyncError = useCallback((err: unknown) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    setSyncError(`Lỗi đồng bộ Supabase: ${msg}`);
+  }, []);
 
   useEffect(() => {
     try {
@@ -85,12 +91,14 @@ export function App() {
             cloudLessons.some((l) => l.id === prev) ? prev : cloudLessons[0].id
           );
         } else {
-          syncAllLessonsToSupabase(lessons).catch(() => {});
+          syncAllLessonsToSupabase(lessons).catch(reportSyncError);
         }
         setSupabaseConnected(true);
+        setSyncError('');
       })
-      .catch(() => {
-        // Keep local cache if offline or table not yet created
+      .catch((err) => {
+        setSupabaseConnected(false);
+        reportSyncError(err);
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -125,7 +133,9 @@ export function App() {
         prev.map((lesson) => {
           if (lesson.id !== activeLesson.id) return lesson;
           const updated = { ...lesson, items: updater(lesson.items) };
-          upsertLessonToSupabase(updated).catch(() => {});
+          upsertLessonToSupabase(updated)
+            .then(() => setSyncError(''))
+            .catch(reportSyncError);
           return updated;
         })
       );
@@ -189,7 +199,9 @@ export function App() {
     setActiveLessonId(newLesson.id);
     setCurrentTab('table');
     setImportModalOpen(true);
-    upsertLessonToSupabase(newLesson).catch(() => {});
+    upsertLessonToSupabase(newLesson)
+      .then(() => setSyncError(''))
+      .catch(reportSyncError);
   };
 
   const handleRenameLesson = () => {
@@ -200,7 +212,9 @@ export function App() {
       prev.map((l) => {
         if (l.id !== activeLesson.id) return l;
         const updated = { ...l, name: name.trim() };
-        upsertLessonToSupabase(updated).catch(() => {});
+        upsertLessonToSupabase(updated)
+          .then(() => setSyncError(''))
+          .catch(reportSyncError);
         return updated;
       })
     );
@@ -219,7 +233,9 @@ export function App() {
       const remaining = lessons.filter((l) => l.id !== deletedId);
       setLessons(remaining);
       setActiveLessonId(remaining[0].id);
-      deleteLessonFromSupabase(deletedId).catch(() => {});
+      deleteLessonFromSupabase(deletedId)
+        .then(() => setSyncError(''))
+        .catch(reportSyncError);
     }
   };
 
@@ -342,6 +358,30 @@ export function App() {
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div
+          style={{
+            marginBottom: 12,
+            padding: '10px 14px',
+            background: 'var(--red-bg)',
+            color: 'var(--red-text)',
+            border: '1px solid var(--red-border)',
+            borderRadius: 8,
+            fontSize: '0.86rem',
+            fontWeight: 600,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <span>⚠️ {syncError}</span>
+          <button className="btn" onClick={() => setSyncError('')}>
+            Đóng
+          </button>
+        </div>
+      )}
 
       {/* Main Header */}
       <header>
