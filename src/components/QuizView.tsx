@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { QuizMode, VocabItem, VocabStatus } from '../types';
+import { ConfirmModal } from './ConfirmModal';
 
 interface QuizViewProps {
   items: VocabItem[];
@@ -76,6 +77,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [selectedOptId, setSelectedOptId] = useState<number | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [markedReview, setMarkedReview] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const startQuiz = useCallback(
     (mode: QuizMode = quizMode, unlearned: boolean = onlyUnlearned, customPool?: VocabItem[]) => {
@@ -227,7 +229,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
               className={`btn ${onlyUnlearned ? 'active' : ''}`}
               onClick={() => {
                 if (!onlyUnlearned && unlearnedCount === 0) {
-                  alert(`Bạn đã đánh dấu thuộc tất cả ${items.length} từ!`);
+                  setNotice(`Bạn đã đánh dấu thuộc tất cả ${items.length} từ.`);
                   return;
                 }
                 const next = !onlyUnlearned;
@@ -463,6 +465,16 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </span>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={notice !== ''}
+        title="Không còn từ chưa thuộc"
+        message={notice}
+        confirmLabel="Đã hiểu"
+        cancelLabel={null}
+        onConfirm={() => setNotice('')}
+        onCancel={() => setNotice('')}
+      />
     </section>
   );
 };

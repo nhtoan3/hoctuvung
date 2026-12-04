@@ -274,6 +274,17 @@ h1 {
   border-color: var(--red-text);
 }
 
+.btn-danger-solid {
+  background: var(--red-text);
+  border-color: var(--red-text);
+  color: #fff;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: #7B241C;
+  border-color: #7B241C;
+}
+
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;

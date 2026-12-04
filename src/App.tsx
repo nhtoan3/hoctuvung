@@ -9,6 +9,8 @@ import { ImportModal } from './components/ImportModal';
 import { SupabaseModal } from './components/SupabaseModal';
 import { AdminReports } from './components/AdminReports';
 import { AuthModal } from './components/AuthModal';
+import { TextPromptModal } from './components/TextPromptModal';
+import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { useAuth } from './auth/AuthProvider';
 import {
   deleteLessonFromSupabase,
@@ -60,11 +62,43 @@ export function App() {
   const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
+  const [lessonPrompt, setLessonPrompt] = useState<{
+    mode: 'create' | 'rename';
+    initial: string;
+  } | null>(null);
   const [syncError, setSyncError] = useState<string>('');
+
+  interface DialogOptions {
+    title: string;
+    message?: string;
+    confirmLabel?: string;
+    thirdLabel?: string;
+    cancelLabel?: string | null;
+    danger?: boolean;
+  }
+  const [dialog, setDialog] = useState<DialogOptions | null>(null);
+  const dialogResolveRef = useRef<((result: ConfirmResult) => void) | null>(null);
 
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const ownLessonsRef = useRef<Lesson[]>([]);
   const migrationRef = useRef<string | null>(null);
+
+  /** Mở hộp thoại và chờ người dùng chọn (thay cho window.confirm). */
+  const requestDialog = useCallback(
+    (options: DialogOptions) =>
+      new Promise<ConfirmResult>((resolve) => {
+        dialogResolveRef.current = resolve;
+        setDialog(options);
+      }),
+    []
+  );
+
+  const finishDialog = useCallback((result: ConfirmResult) => {
+    const resolve = dialogResolveRef.current;
+    dialogResolveRef.current = null;
+    setDialog(null);
+    resolve?.(result);
+  }, []);
 
   const reportSyncError = useCallback((err: unknown) => {
     let msg = '';
@@ -135,10 +169,13 @@ export function App() {
           migrationRef.current = user.id;
           const legacy = loadLegacyLessons();
           if (legacy && legacy.length > 0) {
-            const shouldImport = window.confirm(
-              `Tìm thấy ${legacy.length} bài học lưu trên máy từ phiên bản trước.\n\nNhập vào tài khoản này?`
-            );
-            if (shouldImport) {
+            const shouldImport = await requestDialog({
+              title: 'Nhập dữ liệu từ phiên bản trước?',
+              message: `Tìm thấy ${legacy.length} bài học lưu trên máy từ phiên bản trước.\n\nNhập vào tài khoản này?`,
+              confirmLabel: 'Nhập vào tài khoản',
+              cancelLabel: 'Bỏ qua',
+            });
+            if (shouldImport === 'confirm') {
               const imported: Lesson[] = legacy.map((lesson, idx) => ({
                 id: `legacy-${Date.now()}-${idx}`,
                 name: lesson.name || `Bài ${idx + 1}`,
@@ -171,7 +208,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, configured, user?.id, reportSyncError]);
+  }, [authLoading, configured, user?.id, reportSyncError, requestDialog]);
 
   const allLessons = useMemo(() => {
     const seen = new Set<string>();
@@ -317,70 +354,95 @@ export function App() {
 
   const handleCreateLesson = () => {
     if (!user) return;
-    const name = window.prompt('Nhập tên bài học mới (vd: Bài 5 - Mua sắm):');
-    if (!name || !name.trim()) return;
+    setLessonPrompt({ mode: 'create', initial: '' });
+  };
 
-    const newLesson: Lesson = {
-      id: `lesson-${Date.now()}`,
-      name: name.trim(),
-      createdAt: Date.now(),
-      items: [],
-      ownerId: user.id,
-      isPublic: false,
-    };
-    const next = [...ownLessonsRef.current, newLesson];
-    ownLessonsRef.current = next;
-    setOwnLessons(next);
-    saveCachedLessons(user.id, next);
-    setActiveKey(lessonKey(newLesson));
-    setCurrentTab('table');
-    setImportModalOpen(true);
+  const handleSubmitLessonName = (name: string) => {
+    const mode = lessonPrompt?.mode;
+    setLessonPrompt(null);
+    if (!user || !mode) return;
 
-    upsertLessonToSupabase(newLesson, user.id)
-      .then(() => setSyncError(''))
-      .catch(reportSyncError);
+    if (mode === 'create') {
+      const newLesson: Lesson = {
+        id: `lesson-${Date.now()}`,
+        name,
+        createdAt: Date.now(),
+        items: [],
+        ownerId: user.id,
+        isPublic: false,
+      };
+      const next = [...ownLessonsRef.current, newLesson];
+      ownLessonsRef.current = next;
+      setOwnLessons(next);
+      saveCachedLessons(user.id, next);
+      setActiveKey(lessonKey(newLesson));
+      setCurrentTab('table');
+      setImportModalOpen(true);
+
+      upsertLessonToSupabase(newLesson, user.id)
+        .then(() => setSyncError(''))
+        .catch(reportSyncError);
+      return;
+    }
+
+    if (!activeLesson || activeLesson.ownerId !== user.id) return;
+    updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, name }));
   };
 
   const handleRenameLesson = () => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
-    const name = window.prompt('Đổi tên bài học:', activeLesson.name);
-    if (!name || !name.trim()) return;
-    updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, name: name.trim() }));
+    setLessonPrompt({ mode: 'rename', initial: activeLesson.name });
   };
 
-  const handleDeleteLesson = () => {
+  const handleDeleteLesson = async () => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
 
     if (ownLessonsRef.current.length <= 1) {
-      if (window.confirm(`Xóa toàn bộ từ vựng trong "${activeLesson.name}"?`)) {
+      const choice = await requestDialog({
+        title: 'Xóa toàn bộ từ vựng?',
+        message: `Bài "${activeLesson.name}" là bài duy nhất còn lại.\nToàn bộ từ vựng trong bài sẽ bị xóa, nhưng bài học vẫn được giữ lại.`,
+        confirmLabel: 'Xóa hết từ',
+        danger: true,
+      });
+      if (choice === 'confirm') {
         updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, items: [] }));
       }
       return;
     }
 
-    if (window.confirm(`Bạn có chắc muốn xóa bài "${activeLesson.name}"?`)) {
-      const remaining = ownLessonsRef.current.filter(
-        (lesson) => lesson.id !== activeLesson.id
-      );
-      ownLessonsRef.current = remaining;
-      setOwnLessons(remaining);
-      saveCachedLessons(user.id, remaining);
-      setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
-      deleteLessonFromSupabase(activeLesson.id, user.id)
-        .then(() => setSyncError(''))
-        .catch(reportSyncError);
-    }
+    const choice = await requestDialog({
+      title: 'Xóa bài học?',
+      message: `Bạn có chắc muốn xóa bài "${activeLesson.name}"?\nHành động này không hoàn tác được.`,
+      confirmLabel: 'Xóa bài',
+      danger: true,
+    });
+    if (choice !== 'confirm') return;
+
+    const remaining = ownLessonsRef.current.filter(
+      (lesson) => lesson.id !== activeLesson.id
+    );
+    ownLessonsRef.current = remaining;
+    setOwnLessons(remaining);
+    saveCachedLessons(user.id, remaining);
+    setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
+    deleteLessonFromSupabase(activeLesson.id, user.id)
+      .then(() => setSyncError(''))
+      .catch(reportSyncError);
   };
 
-  const handleTogglePublic = () => {
+  const handleTogglePublic = async () => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
     const nextValue = !activeLesson.isPublic;
-    if (
-      nextValue &&
-      !window.confirm('Mọi người sẽ xem được toàn bộ từ vựng trong bài này. Tiếp tục?')
-    ) {
-      return;
+
+    if (nextValue) {
+      const choice = await requestDialog({
+        title: 'Chia sẻ bài học công khai?',
+        message: 'Mọi người sẽ xem được toàn bộ từ vựng trong bài này. Bạn vẫn là người duy nhất sửa được nội dung.',
+        confirmLabel: 'Chia sẻ công khai',
+      });
+      if (choice !== 'confirm') return;
     }
+
     updateOwnLesson(activeLesson.id, (lesson) => ({
       ...lesson,
       isPublic: nextValue,
@@ -420,13 +482,25 @@ export function App() {
           (lesson) => typeof lesson.name === 'string' && Array.isArray(lesson.items)
         )
       ) {
-        alert('File backup không đúng định dạng.');
+        await requestDialog({
+          title: 'File không hợp lệ',
+          message: 'File backup không đúng định dạng.',
+          confirmLabel: 'Đóng',
+          cancelLabel: null,
+        });
         return;
       }
 
-      const replaceAll = window.confirm(
-        `Tìm thấy ${importedLessons.length} bài học trong file backup.\n\nBấm OK để THAY THẾ toàn bộ danh sách hiện tại.\nBấm Cancel để GỘP THÊM vào danh sách hiện tại.`
-      );
+      const choice = await requestDialog({
+        title: 'Nhập file backup',
+        message: `Tìm thấy ${importedLessons.length} bài học trong file backup.\n\nChọn "Thay thế tất cả" để xóa danh sách hiện tại, hoặc "Gộp thêm" để giữ lại và thêm vào.`,
+        confirmLabel: 'Thay thế tất cả',
+        thirdLabel: 'Gộp thêm',
+        cancelLabel: 'Hủy',
+        danger: true,
+      });
+      if (choice === 'cancel') return;
+      const replaceAll = choice === 'confirm';
 
       const stamped: Lesson[] = importedLessons.map((lesson, idx) => ({
         id: `lesson-${Date.now()}-${idx}`,
@@ -459,12 +533,23 @@ export function App() {
       setSyncError('');
     } catch (err) {
       reportSyncError(err);
-      alert('Không thể nhập file backup. Kiểm tra lại file và kết nối Supabase.');
+      await requestDialog({
+        title: 'Không nhập được backup',
+        message: 'Không thể nhập file backup. Kiểm tra lại file và kết nối Supabase.',
+        confirmLabel: 'Đóng',
+        cancelLabel: null,
+      });
     }
   };
 
   const handleSignOut = async () => {
-    if (!window.confirm('Đăng xuất khỏi tài khoản này?')) return;
+    const choice = await requestDialog({
+      title: 'Đăng xuất?',
+      message: 'Bạn sẽ quay về chế độ khách và chỉ xem được các bài học công khai.',
+      confirmLabel: 'Đăng xuất',
+    });
+    if (choice !== 'confirm') return;
+
     try {
       await signOut();
       ownLessonsRef.current = [];
@@ -889,6 +974,37 @@ export function App() {
 
       {/* Auth Modal */}
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+
+      {/* Tạo / đổi tên bài học (thay cho window.prompt) */}
+      <TextPromptModal
+        isOpen={lessonPrompt !== null}
+        title={lessonPrompt?.mode === 'rename' ? '✏️ Đổi tên bài học' : '➕ Tạo bài học mới'}
+        description={
+          lessonPrompt?.mode === 'rename'
+            ? 'Tên mới sẽ được cập nhật cho bài học đang mở.'
+            : 'Bài học mới sẽ được lưu vào tài khoản của bạn, sau đó bạn có thể thêm từ vựng.'
+        }
+        label="Tên bài học"
+        initialValue={lessonPrompt?.initial || ''}
+        placeholder="vd: Bài 5 - Mua sắm"
+        confirmLabel={lessonPrompt?.mode === 'rename' ? 'Đổi tên' : 'Tạo bài'}
+        onCancel={() => setLessonPrompt(null)}
+        onSubmit={handleSubmitLessonName}
+      />
+
+      {/* Hộp thoại xác nhận / thông báo (thay cho window.confirm / alert) */}
+      <ConfirmModal
+        isOpen={dialog !== null}
+        title={dialog?.title || ''}
+        message={dialog?.message}
+        confirmLabel={dialog?.confirmLabel}
+        thirdLabel={dialog?.thirdLabel}
+        cancelLabel={dialog?.cancelLabel}
+        danger={dialog?.danger}
+        onConfirm={() => finishDialog('confirm')}
+        onThird={() => finishDialog('third')}
+        onCancel={() => finishDialog('cancel')}
+      />
     </div>
   );
 }
