@@ -9,6 +9,7 @@ import { ImportModal } from './components/ImportModal';
 import { AdminReports } from './components/AdminReports';
 import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
+import { LeftLessonMenu } from './components/LeftLessonMenu';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { useAuth } from './auth/AuthProvider';
@@ -72,6 +73,7 @@ export function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
+  const [leftMenuOpen, setLeftMenuOpen] = useState(false);
   const [lessonPrompt, setLessonPrompt] = useState<{
     mode: 'create' | 'rename';
     initial: string;
@@ -820,6 +822,21 @@ export function App() {
             </button>
           )}
         </div>
+
+        <LeftLessonMenu
+          ownLessons={ownLessons}
+          sharedLessons={sharedLessons}
+          publicLessons={publicLessons}
+          activeLesson={activeLesson}
+          setActiveKey={setActiveKey}
+          user={user}
+          isAdmin={isAdmin}
+          onLessonSelect={(lesson) => {
+            const key = lesson.ownerId + ':' + lesson.id;
+            setActiveKey(key);
+            setLeftMenuOpen(false);
+          }}
+        />
 
         <div className="lesson-bar-right">
           {isAdmin && (
