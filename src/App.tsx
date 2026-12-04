@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppTab, AudioMode, Lesson, ParsedVocabRow, VocabItem, VocabStatus } from './types';
-import { DEFAULT_LESSONS } from './data/defaultLessons';
 import { AUDIO_MODES, playChineseAudio } from './utils/audio';
 import { TableView } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
@@ -8,38 +7,48 @@ import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { SupabaseModal } from './components/SupabaseModal';
+import { AdminReports } from './components/AdminReports';
+import { AuthModal } from './components/AuthModal';
+import { useAuth } from './auth/AuthProvider';
 import {
   deleteLessonFromSupabase,
-  fetchLessonsFromSupabase,
-  getSupabaseClient,
+  fetchOwnLessons,
+  fetchPublicLessons,
   syncAllLessonsToSupabase,
   upsertLessonToSupabase,
 } from './utils/supabaseClient';
+import {
+  isLegacyMigrated,
+  loadActiveKey,
+  loadCachedLessons,
+  loadLegacyLessons,
+  markLegacyMigrated,
+  saveActiveKey,
+  saveCachedLessons,
+} from './utils/lessonStorage';
 
-const LESSONS_STORAGE_KEY = 'tuvung_app_lessons_v1';
-const ACTIVE_LESSON_KEY = 'tuvung_app_active_lesson_v1';
+function lessonKey(lesson: Lesson): string {
+  return `${lesson.ownerId || 'unknown'}:${lesson.id}`;
+}
 
-function loadInitialLessons(): Lesson[] {
-  try {
-    const raw = localStorage.getItem(LESSONS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return DEFAULT_LESSONS;
+function normalizeItems(raw: VocabItem[]): VocabItem[] {
+  return (Array.isArray(raw) ? raw : []).map((item, idx) => ({
+    id: idx + 1,
+    hanzi: item.hanzi || '',
+    pinyin: item.pinyin || '',
+    meaning: item.meaning || '',
+    radicals: item.radicals || '',
+    status: (item.status === 1 || item.status === 2 ? item.status : 0) as VocabStatus,
+  }));
 }
 
 export function App() {
-  const [lessons, setLessons] = useState<Lesson[]>(loadInitialLessons);
-  const [activeLessonId, setActiveLessonId] = useState<string>(() => {
-    const saved = localStorage.getItem(ACTIVE_LESSON_KEY);
-    const initial = loadInitialLessons();
-    if (saved && initial.some((l) => l.id === saved)) return saved;
-    return initial[0]?.id || '';
-  });
+  const { user, loading: authLoading, configured, isAdmin, signOut } = useAuth();
+
+  const [ownLessons, setOwnLessons] = useState<Lesson[]>([]);
+  const [publicLessons, setPublicLessons] = useState<Lesson[]>([]);
+  const [activeKey, setActiveKey] = useState<string>('');
+  const [loadingLessons, setLoadingLessons] = useState(true);
 
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
   const [speechRate, setSpeechRate] = useState<number>(1.0);
@@ -49,9 +58,13 @@ export function App() {
   const [strokeModalItem, setStrokeModalItem] = useState<VocabItem | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
-  const [supabaseConnected, setSupabaseConnected] = useState<boolean>(() => Boolean(getSupabaseClient()));
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [reportsOpen, setReportsOpen] = useState(false);
   const [syncError, setSyncError] = useState<string>('');
+
   const backupInputRef = useRef<HTMLInputElement | null>(null);
+  const ownLessonsRef = useRef<Lesson[]>([]);
+  const migrationRef = useRef<string | null>(null);
 
   const reportSyncError = useCallback((err: unknown) => {
     let msg = '';
@@ -59,65 +72,150 @@ export function App() {
       msg = err.message;
     } else if (err && typeof err === 'object') {
       const e = err as Record<string, unknown>;
-      msg = [e.message, e.details, e.hint, e.code ? `(code: ${e.code})` : '']
-        .filter(Boolean)
-        .join(' — ') || JSON.stringify(err);
+      msg =
+        [e.message, e.details, e.hint, e.code ? `(code: ${e.code})` : '']
+          .filter(Boolean)
+          .join(' — ') || JSON.stringify(err);
     } else {
       msg = String(err);
     }
     setSyncError(`Lỗi đồng bộ Supabase: ${msg}`);
   }, []);
 
+  // Tải bài public + bài riêng của user. Khách chỉ nhận bài public.
   useEffect(() => {
-    try {
-      localStorage.setItem(LESSONS_STORAGE_KEY, JSON.stringify(lessons));
-    } catch {
-      // ignore
-    }
-  }, [lessons]);
+    if (authLoading) return;
+    let cancelled = false;
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ACTIVE_LESSON_KEY, activeLessonId);
-    } catch {
-      // ignore
-    }
-  }, [activeLessonId]);
+    const load = async () => {
+      setLoadingLessons(true);
+      setSyncError('');
 
-  useEffect(() => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.onvoiceschanged = () => {};
-    }
-  }, []);
-
-  useEffect(() => {
-    const client = getSupabaseClient();
-    if (!client) return;
-    fetchLessonsFromSupabase()
-      .then((cloudLessons) => {
-        if (cloudLessons.length > 0) {
-          setLessons(cloudLessons);
-          setActiveLessonId((prev) =>
-            cloudLessons.some((l) => l.id === prev) ? prev : cloudLessons[0].id
-          );
-        } else {
-          syncAllLessonsToSupabase(lessons).catch(reportSyncError);
+      if (!configured) {
+        if (!cancelled) {
+          ownLessonsRef.current = [];
+          setOwnLessons([]);
+          setPublicLessons([]);
+          setLoadingLessons(false);
         }
-        setSupabaseConnected(true);
-        setSyncError('');
-      })
-      .catch((err) => {
-        setSupabaseConnected(false);
-        reportSyncError(err);
-      });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+        return;
+      }
 
-  const activeLesson = lessons.find((l) => l.id === activeLessonId) || lessons[0];
+      try {
+        const pub = await fetchPublicLessons(user?.id);
+        if (!cancelled) setPublicLessons(pub);
+      } catch (err) {
+        if (!cancelled) {
+          setPublicLessons([]);
+          reportSyncError(err);
+        }
+      }
+
+      if (!user) {
+        if (!cancelled) {
+          ownLessonsRef.current = [];
+          setOwnLessons([]);
+          setLoadingLessons(false);
+        }
+        return;
+      }
+
+      const cached = loadCachedLessons(user.id);
+      if (cached && !cancelled) {
+        ownLessonsRef.current = cached;
+        setOwnLessons(cached);
+      }
+
+      try {
+        let own = await fetchOwnLessons(user.id);
+        if (cancelled) return;
+
+        // Nhập dữ liệu localStorage của phiên bản trước khi có đăng nhập.
+        if (migrationRef.current !== user.id && !isLegacyMigrated(user.id)) {
+          migrationRef.current = user.id;
+          const legacy = loadLegacyLessons();
+          if (legacy && legacy.length > 0) {
+            const shouldImport = window.confirm(
+              `Tìm thấy ${legacy.length} bài học lưu trên máy từ phiên bản trước.\n\nNhập vào tài khoản này?`
+            );
+            if (shouldImport) {
+              const imported: Lesson[] = legacy.map((lesson, idx) => ({
+                id: `legacy-${Date.now()}-${idx}`,
+                name: lesson.name || `Bài ${idx + 1}`,
+                createdAt: Number(lesson.createdAt) || Date.now(),
+                ownerId: user.id,
+                isPublic: false,
+                items: normalizeItems(lesson.items),
+              }));
+              await syncAllLessonsToSupabase(imported, user.id);
+              own = [...own, ...imported];
+              markLegacyMigrated(user.id, 'imported');
+            } else {
+              markLegacyMigrated(user.id, 'skipped');
+            }
+          }
+        }
+
+        if (cancelled) return;
+        ownLessonsRef.current = own;
+        setOwnLessons(own);
+        saveCachedLessons(user.id, own);
+      } catch (err) {
+        if (!cancelled) reportSyncError(err);
+      } finally {
+        if (!cancelled) setLoadingLessons(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, configured, user?.id, reportSyncError]);
+
+  const allLessons = useMemo(() => {
+    const seen = new Set<string>();
+    return [...ownLessons, ...publicLessons].filter((lesson) => {
+      const key = lessonKey(lesson);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [ownLessons, publicLessons]);
+
+  const activeLesson =
+    allLessons.find((lesson) => lessonKey(lesson) === activeKey) || allLessons[0];
   const items = activeLesson?.items || [];
+  const isOwner = Boolean(user && activeLesson?.ownerId === user.id);
+  const canEdit = Boolean(user && isOwner);
+  const scope = user?.id ?? 'guest';
+
+  // Khôi phục bài đang chọn theo từng tài khoản / khách.
+  useEffect(() => {
+    const saved = loadActiveKey(scope);
+    if (saved) setActiveKey(saved);
+  }, [scope]);
+
+  // Đảm bảo activeKey luôn trỏ tới một bài còn tồn tại.
+  useEffect(() => {
+    if (allLessons.length === 0) {
+      if (activeKey) setActiveKey('');
+      return;
+    }
+    if (!allLessons.some((lesson) => lessonKey(lesson) === activeKey)) {
+      setActiveKey(lessonKey(allLessons[0]));
+    }
+  }, [allLessons, activeKey]);
+
+  useEffect(() => {
+    if (activeKey && allLessons.some((lesson) => lessonKey(lesson) === activeKey)) {
+      saveActiveKey(scope, activeKey);
+    }
+  }, [activeKey, scope, allLessons]);
 
   const total = items.length;
-  const learned = items.filter((i) => i.status === 2).length;
-  const reviewing = items.filter((i) => i.status === 1).length;
+  const learned = items.filter((item) => item.status === 2).length;
+  const reviewing = items.filter((item) => item.status === 1).length;
   const learnedPct = total > 0 ? Math.round((learned / total) * 100) : 0;
 
   const handlePlayAudio = useCallback(
@@ -137,27 +235,47 @@ export function App() {
     [speechRate, audioMode]
   );
 
+  const updateOwnLesson = useCallback(
+    (lessonId: string, updater: (lesson: Lesson) => Lesson) => {
+      if (!user) return;
+      const current = ownLessonsRef.current;
+      const next = current.map((lesson) =>
+        lesson.id === lessonId && lesson.ownerId === user.id ? updater(lesson) : lesson
+      );
+      ownLessonsRef.current = next;
+      setOwnLessons(next);
+      saveCachedLessons(user.id, next);
+
+      const updated = next.find(
+        (lesson) => lesson.id === lessonId && lesson.ownerId === user.id
+      );
+      if (updated) {
+        upsertLessonToSupabase(updated, user.id)
+          .then(() => setSyncError(''))
+          .catch(reportSyncError);
+      }
+    },
+    [user, reportSyncError]
+  );
+
   const updateActiveLessonItems = useCallback(
     (updater: (prev: VocabItem[]) => VocabItem[]) => {
-      setLessons((prev) =>
-        prev.map((lesson) => {
-          if (lesson.id !== activeLesson.id) return lesson;
-          const updated = { ...lesson, items: updater(lesson.items) };
-          upsertLessonToSupabase(updated)
-            .then(() => setSyncError(''))
-            .catch(reportSyncError);
-          return updated;
-        })
-      );
+      if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
+      updateOwnLesson(activeLesson.id, (lesson) => ({
+        ...lesson,
+        items: updater(lesson.items),
+      }));
     },
-    [activeLesson?.id]
+    [user, activeLesson, updateOwnLesson]
   );
 
   const handleCycleStatus = useCallback(
     (id: number) => {
       updateActiveLessonItems((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, status: ((item.status + 1) % 3) as VocabStatus } : item
+          item.id === id
+            ? { ...item, status: ((item.status + 1) % 3) as VocabStatus }
+            : item
         )
       );
     },
@@ -181,15 +299,16 @@ export function App() {
   );
 
   const handleSaveImportedRows = (rows: ParsedVocabRow[], mode: 'append' | 'replace') => {
+    if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
     updateActiveLessonItems((prev) => {
       const base = mode === 'replace' ? [] : prev;
       let nextId = base.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-      const newItems: VocabItem[] = rows.map((r) => ({
+      const newItems: VocabItem[] = rows.map((row) => ({
         id: nextId++,
-        hanzi: r.hanzi,
-        pinyin: r.pinyin,
-        meaning: r.meaning,
-        radicals: r.radicals,
+        hanzi: row.hanzi,
+        pinyin: row.pinyin,
+        meaning: row.meaning,
+        radicals: row.radicals,
         status: 0,
       }));
       return [...base, ...newItems];
@@ -197,63 +316,83 @@ export function App() {
   };
 
   const handleCreateLesson = () => {
+    if (!user) return;
     const name = window.prompt('Nhập tên bài học mới (vd: Bài 5 - Mua sắm):');
     if (!name || !name.trim()) return;
+
     const newLesson: Lesson = {
       id: `lesson-${Date.now()}`,
       name: name.trim(),
       createdAt: Date.now(),
       items: [],
+      ownerId: user.id,
+      isPublic: false,
     };
-    setLessons((prev) => [...prev, newLesson]);
-    setActiveLessonId(newLesson.id);
+    const next = [...ownLessonsRef.current, newLesson];
+    ownLessonsRef.current = next;
+    setOwnLessons(next);
+    saveCachedLessons(user.id, next);
+    setActiveKey(lessonKey(newLesson));
     setCurrentTab('table');
     setImportModalOpen(true);
-    upsertLessonToSupabase(newLesson)
+
+    upsertLessonToSupabase(newLesson, user.id)
       .then(() => setSyncError(''))
       .catch(reportSyncError);
   };
 
   const handleRenameLesson = () => {
-    if (!activeLesson) return;
+    if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
     const name = window.prompt('Đổi tên bài học:', activeLesson.name);
     if (!name || !name.trim()) return;
-    setLessons((prev) =>
-      prev.map((l) => {
-        if (l.id !== activeLesson.id) return l;
-        const updated = { ...l, name: name.trim() };
-        upsertLessonToSupabase(updated)
-          .then(() => setSyncError(''))
-          .catch(reportSyncError);
-        return updated;
-      })
-    );
+    updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, name: name.trim() }));
   };
 
   const handleDeleteLesson = () => {
-    if (!activeLesson) return;
-    if (lessons.length <= 1) {
+    if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
+
+    if (ownLessonsRef.current.length <= 1) {
       if (window.confirm(`Xóa toàn bộ từ vựng trong "${activeLesson.name}"?`)) {
-        updateActiveLessonItems(() => []);
+        updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, items: [] }));
       }
       return;
     }
+
     if (window.confirm(`Bạn có chắc muốn xóa bài "${activeLesson.name}"?`)) {
-      const deletedId = activeLesson.id;
-      const remaining = lessons.filter((l) => l.id !== deletedId);
-      setLessons(remaining);
-      setActiveLessonId(remaining[0].id);
-      deleteLessonFromSupabase(deletedId)
+      const remaining = ownLessonsRef.current.filter(
+        (lesson) => lesson.id !== activeLesson.id
+      );
+      ownLessonsRef.current = remaining;
+      setOwnLessons(remaining);
+      saveCachedLessons(user.id, remaining);
+      setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
+      deleteLessonFromSupabase(activeLesson.id, user.id)
         .then(() => setSyncError(''))
         .catch(reportSyncError);
     }
   };
 
+  const handleTogglePublic = () => {
+    if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
+    const nextValue = !activeLesson.isPublic;
+    if (
+      nextValue &&
+      !window.confirm('Mọi người sẽ xem được toàn bộ từ vựng trong bài này. Tiếp tục?')
+    ) {
+      return;
+    }
+    updateOwnLesson(activeLesson.id, (lesson) => ({
+      ...lesson,
+      isPublic: nextValue,
+    }));
+  };
+
   const handleExportBackup = () => {
+    if (!user) return;
     const payload = {
       version: 1,
       exportedAt: new Date().toISOString(),
-      lessons,
+      lessons: ownLessonsRef.current,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -265,6 +404,7 @@ export function App() {
   };
 
   const handleImportBackup = async (file: File) => {
+    if (!user) return;
     try {
       const text = await file.text();
       const data = JSON.parse(text);
@@ -276,7 +416,9 @@ export function App() {
 
       if (
         importedLessons.length === 0 ||
-        !importedLessons.every((l) => typeof l.name === 'string' && Array.isArray(l.items))
+        !importedLessons.every(
+          (lesson) => typeof lesson.name === 'string' && Array.isArray(lesson.items)
+        )
       ) {
         alert('File backup không đúng định dạng.');
         return;
@@ -286,21 +428,64 @@ export function App() {
         `Tìm thấy ${importedLessons.length} bài học trong file backup.\n\nBấm OK để THAY THẾ toàn bộ danh sách hiện tại.\nBấm Cancel để GỘP THÊM vào danh sách hiện tại.`
       );
 
+      const stamped: Lesson[] = importedLessons.map((lesson, idx) => ({
+        id: `lesson-${Date.now()}-${idx}`,
+        name: lesson.name,
+        createdAt: Number(lesson.createdAt) || Date.now(),
+        ownerId: user.id,
+        isPublic: false,
+        items: normalizeItems(lesson.items),
+      }));
+
       if (replaceAll) {
-        setLessons(importedLessons);
-        setActiveLessonId(importedLessons[0].id);
+        await Promise.all(
+          ownLessonsRef.current.map((lesson) =>
+            deleteLessonFromSupabase(lesson.id, user.id)
+          )
+        );
+        await syncAllLessonsToSupabase(stamped, user.id);
+        ownLessonsRef.current = stamped;
+        setOwnLessons(stamped);
+        saveCachedLessons(user.id, stamped);
+        setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
       } else {
-        const stamped = importedLessons.map((l, idx) => ({
-          ...l,
-          id: `lesson-${Date.now()}-${idx}`,
-        }));
-        setLessons((prev) => [...prev, ...stamped]);
-        setActiveLessonId(stamped[0].id);
+        await syncAllLessonsToSupabase(stamped, user.id);
+        const next = [...ownLessonsRef.current, ...stamped];
+        ownLessonsRef.current = next;
+        setOwnLessons(next);
+        saveCachedLessons(user.id, next);
+        setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
       }
-    } catch {
-      alert('Không thể đọc file JSON backup. Vui lòng kiểm tra lại file.');
+      setSyncError('');
+    } catch (err) {
+      reportSyncError(err);
+      alert('Không thể nhập file backup. Kiểm tra lại file và kết nối Supabase.');
     }
   };
+
+  const handleSignOut = async () => {
+    if (!window.confirm('Đăng xuất khỏi tài khoản này?')) return;
+    try {
+      await signOut();
+      ownLessonsRef.current = [];
+      setOwnLessons([]);
+      setActiveKey('');
+      setImportModalOpen(false);
+      setStrokeModalItem(null);
+      setCurrentTab('table');
+      setReportsOpen(false);
+    } catch (err) {
+      reportSyncError(err);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="container">
+        <div className="empty-state-card">Đang kiểm tra đăng nhập...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="container">
@@ -356,88 +541,169 @@ export function App() {
         </div>
       </div>
 
-      {/* Lesson Selector Bar */}
+      {/* Lesson + Account Bar */}
       <div className="lesson-bar">
         <div className="lesson-bar-left">
           <span className="lesson-label">📚 Bài học:</span>
-          <select
-            className="lesson-select"
-            value={activeLesson?.id || ''}
-            onChange={(e) => setActiveLessonId(e.target.value)}
-          >
-            {lessons.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name} ({l.items.length} từ)
-              </option>
-            ))}
-          </select>
-          <button className="btn" onClick={handleCreateLesson}>
-            ➕ Tạo bài mới
-          </button>
-          <button className="btn" onClick={handleRenameLesson} title="Đổi tên bài học">
-            ✏️ Đổi tên
-          </button>
-          <button className="btn btn-danger" onClick={handleDeleteLesson} title="Xóa bài học">
-            🗑️ Xóa bài
-          </button>
+          {allLessons.length > 0 ? (
+            <select
+              className="lesson-select"
+              value={activeLesson ? lessonKey(activeLesson) : ''}
+              onChange={(e) => setActiveKey(e.target.value)}
+            >
+              {ownLessons.length > 0 && (
+                <optgroup label="Bài của tôi">
+                  {ownLessons.map((lesson) => (
+                    <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
+                      {lesson.name} ({lesson.items.length} từ)
+                      {lesson.isPublic ? ' • công khai' : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {publicLessons.length > 0 && (
+                <optgroup label="Bài cộng đồng">
+                  {publicLessons.map((lesson) => (
+                    <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
+                      {lesson.name} ({lesson.items.length} từ)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          ) : (
+            <span className="lesson-empty">Chưa có bài học</span>
+          )}
+
+          {user && (
+            <button className="btn" onClick={handleCreateLesson}>
+              ➕ Tạo bài mới
+            </button>
+          )}
+          {canEdit && (
+            <button className="btn" onClick={handleRenameLesson} title="Đổi tên bài học">
+              ✏️ Đổi tên
+            </button>
+          )}
+          {canEdit && (
+            <button
+              className="btn btn-danger"
+              onClick={handleDeleteLesson}
+              title="Xóa bài học"
+            >
+              🗑️ Xóa bài
+            </button>
+          )}
+          {canEdit && activeLesson && (
+            <button
+              className={`btn ${activeLesson.isPublic ? 'active' : ''}`}
+              onClick={handleTogglePublic}
+              title={
+                activeLesson.isPublic
+                  ? 'Chuyển bài về riêng tư'
+                  : 'Chia sẻ bài cho mọi người xem'
+              }
+            >
+              {activeLesson.isPublic ? '🔒 Riêng tư' : '🌐 Công khai'}
+            </button>
+          )}
         </div>
 
         <div className="lesson-bar-right">
-          <button
-            className={`btn ${supabaseConnected ? 'active' : ''}`}
-            onClick={() => setSupabaseModalOpen(true)}
-            title="Cấu hình đồng bộ dữ liệu online với Supabase"
-          >
-            {supabaseConnected ? '☁️ Supabase: Đã kết nối' : '☁️ Kết nối Supabase'}
+          {configured &&
+            (user ? (
+              <>
+                <span className="user-chip" title={user.username || ''}>
+                  👤 {user.username || 'Tài khoản'}
+                </span>
+                {isAdmin && <span className="role-badge">Admin</span>}
+                {isAdmin && (
+                  <button
+                    className={`btn ${reportsOpen ? 'active' : ''}`}
+                    onClick={() => setReportsOpen((open) => !open)}
+                    title="Báo cáo bài học theo người dùng"
+                  >
+                    📊 Báo cáo
+                  </button>
+                )}
+                <button className="btn" onClick={handleSignOut}>
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+                👤 Đăng nhập
+              </button>
+            ))}
+
+          <button className="btn" onClick={() => setSupabaseModalOpen(true)}>
+            ☁️ Supabase
           </button>
-          <button
-            className="btn"
-            onClick={handleExportBackup}
-            title="Tải toàn bộ bài học thành file .json để lưu trữ hoặc chuyển máy"
-          >
-            💾 Xuất Backup
-          </button>
-          <button
-            className="btn"
-            onClick={() => backupInputRef.current?.click()}
-            title="Khôi phục bài học từ file .json backup"
-          >
-            📂 Nhập Backup
-          </button>
+
+          {user && (
+            <button className="btn" onClick={handleExportBackup} title="Xuất toàn bộ bài của bạn">
+              💾 Xuất Backup
+            </button>
+          )}
+          {user && (
+            <button
+              className="btn"
+              onClick={() => backupInputRef.current?.click()}
+              title="Nhập bài từ file JSON backup"
+            >
+              📂 Nhập Backup
+            </button>
+          )}
+          {canEdit && (
+            <button className="btn btn-primary" onClick={() => setImportModalOpen(true)}>
+              📥 Thêm / Import
+            </button>
+          )}
           <input
             ref={backupInputRef}
             type="file"
             accept=".json,application/json"
             style={{ display: 'none' }}
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleImportBackup(f);
+              const file = e.target.files?.[0];
+              if (file) handleImportBackup(file);
               e.target.value = '';
             }}
           />
-          <button className="btn btn-primary" onClick={() => setImportModalOpen(true)}>
-            📥 Thêm / Import Excel, Word, Nhập tay
-          </button>
         </div>
       </div>
 
+      {!configured && (
+        <div className="info-banner warn">
+          <span>
+            ⚠️ Chưa cấu hình Supabase. Đăng nhập, chia sẻ bài và đồng bộ dữ liệu cần kết nối
+            Supabase.
+          </span>
+          <button className="btn" onClick={() => setSupabaseModalOpen(true)}>
+            Cấu hình ngay
+          </button>
+        </div>
+      )}
+
+      {configured && !user && (
+        <div className="info-banner">
+          <span>
+            👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
+          </span>
+          <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+            Đăng nhập
+          </button>
+        </div>
+      )}
+
+      {user && activeLesson && !canEdit && (
+        <div className="info-banner">
+          🌐 Đây là bài công khai của cộng đồng — bạn chỉ có thể xem và học, không sửa được.
+        </div>
+      )}
+
       {syncError && (
-        <div
-          style={{
-            marginBottom: 12,
-            padding: '10px 14px',
-            background: 'var(--red-bg)',
-            color: 'var(--red-text)',
-            border: '1px solid var(--red-border)',
-            borderRadius: 8,
-            fontSize: '0.86rem',
-            fontWeight: 600,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 10,
-          }}
-        >
+        <div className="sync-error-banner">
           <span>⚠️ {syncError}</span>
           <button className="btn" onClick={() => setSyncError('')}>
             Đóng
@@ -445,105 +711,158 @@ export function App() {
         </div>
       )}
 
-      {/* Main Header */}
-      <header>
-        <div className="header-top">
-          <div>
-            <h1>{activeLesson?.name || 'Từ vựng Tiếng Trung'}</h1>
-            <p className="subtitle">
-              Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm
-              3 kỹ năng
-            </p>
-          </div>
-          <div className="header-right">
-            <div className="global-audio-controls">
-              <button
-                className={`btn ${speechRate !== 1.0 ? 'active' : ''}`}
-                title="Chuyển tốc độ đọc"
-                onClick={() => setSpeechRate((r) => (r === 1.0 ? 0.75 : 1.0))}
-              >
-                Tốc độ: {speechRate === 1.0 ? '1.0x' : '0.75x'}
+      {reportsOpen && user && isAdmin ? (
+        <AdminReports userId={user.id} onClose={() => setReportsOpen(false)} />
+      ) : loadingLessons ? (
+        <div className="empty-state-card">Đang tải bài học...</div>
+      ) : !activeLesson ? (
+        <div className="empty-state-card">
+          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
+            {!configured
+              ? 'Chưa kết nối Supabase'
+              : !user
+                ? 'Chưa có bài học công khai'
+                : 'Bạn chưa có bài học nào'}
+          </h2>
+          <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+            {!configured
+              ? 'Cấu hình Supabase để đăng nhập và đồng bộ bài học.'
+              : !user
+                ? 'Đăng nhập để tạo bài học riêng, hoặc quay lại sau khi có người chia sẻ bài công khai.'
+                : 'Tạo bài học mới hoặc nhập từ Excel / Word / file backup.'}
+          </p>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+            {!configured && (
+              <button className="btn btn-primary" onClick={() => setSupabaseModalOpen(true)}>
+                ☁️ Cấu hình Supabase
               </button>
-              <button
-                className="btn"
-                title="Chọn nguồn giọng đọc"
-                onClick={() => setAudioMode((m) => ((m + 1) % 3) as AudioMode)}
-              >
-                Nguồn: {AUDIO_MODES[audioMode]}
+            )}
+            {configured && !user && (
+              <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+                👤 Đăng nhập
               </button>
-            </div>
-            <div className="progress-box">
-              <div className="progress-stats">
-                <span>
-                  Đã thuộc: {learned} / {total} ({learnedPct}%)
-                </span>
-                <span>Đang ôn: {reviewing}</span>
-              </div>
-              <div className="progress-bar-bg">
-                <div
-                  className="bar-learned"
-                  style={{ width: `${total > 0 ? (learned / total) * 100 : 0}%` }}
-                />
-                <div
-                  className="bar-reviewing"
-                  style={{ width: `${total > 0 ? (reviewing / total) * 100 : 0}%` }}
-                />
-              </div>
-            </div>
+            )}
+            {user && (
+              <>
+                <button className="btn btn-primary" onClick={handleCreateLesson}>
+                  ➕ Tạo bài mới
+                </button>
+                <button className="btn" onClick={() => backupInputRef.current?.click()}>
+                  📂 Nhập Backup
+                </button>
+              </>
+            )}
           </div>
         </div>
+      ) : (
+        <>
+          <header>
+            <div className="header-top">
+              <div>
+                <h1>{activeLesson.name}</h1>
+                <p className="subtitle">
+                  {canEdit
+                    ? 'Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm 3 kỹ năng'
+                    : 'Bài công khai của cộng đồng • Chế độ chỉ đọc'}
+                </p>
+              </div>
+              <div className="header-right">
+                <div className="global-audio-controls">
+                  <button
+                    className={`btn ${speechRate !== 1.0 ? 'active' : ''}`}
+                    title="Chuyển tốc độ đọc"
+                    onClick={() => setSpeechRate((r) => (r === 1.0 ? 0.75 : 1.0))}
+                  >
+                    Tốc độ: {speechRate === 1.0 ? '1.0x' : '0.75x'}
+                  </button>
+                  <button
+                    className="btn"
+                    title="Chọn nguồn giọng đọc"
+                    onClick={() => setAudioMode((m) => ((m + 1) % 3) as AudioMode)}
+                  >
+                    Nguồn: {AUDIO_MODES[audioMode]}
+                  </button>
+                </div>
+                {canEdit ? (
+                  <div className="progress-box">
+                    <div className="progress-stats">
+                      <span>
+                        Đã thuộc: {learned} / {total} ({learnedPct}%)
+                      </span>
+                      <span>Đang ôn: {reviewing}</span>
+                    </div>
+                    <div className="progress-bar-bg">
+                      <div
+                        className="bar-learned"
+                        style={{ width: `${total > 0 ? (learned / total) * 100 : 0}%` }}
+                      />
+                      <div
+                        className="bar-reviewing"
+                        style={{ width: `${total > 0 ? (reviewing / total) * 100 : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <span className="readonly-badge">👀 Chỉ đọc</span>
+                )}
+              </div>
+            </div>
 
-        <nav className="nav-tabs">
-          <button
-            className={`tab-btn ${currentTab === 'table' ? 'active' : ''}`}
-            onClick={() => setCurrentTab('table')}
-          >
-            📋 Bảng từ vựng ({total})
-          </button>
-          <button
-            className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
-            onClick={() => setCurrentTab('flashcard')}
-          >
-            🗂️ Flashcard
-          </button>
-          <button
-            className={`tab-btn ${currentTab === 'quiz' ? 'active' : ''}`}
-            onClick={() => setCurrentTab('quiz')}
-          >
-            🎯 Kiểm tra trắc nghiệm
-          </button>
-        </nav>
-      </header>
+            <nav className="nav-tabs">
+              <button
+                className={`tab-btn ${currentTab === 'table' ? 'active' : ''}`}
+                onClick={() => setCurrentTab('table')}
+              >
+                📋 Bảng từ vựng ({total})
+              </button>
+              <button
+                className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
+                onClick={() => setCurrentTab('flashcard')}
+              >
+                🗂️ Flashcard
+              </button>
+              <button
+                className={`tab-btn ${currentTab === 'quiz' ? 'active' : ''}`}
+                onClick={() => setCurrentTab('quiz')}
+              >
+                🎯 Kiểm tra trắc nghiệm
+              </button>
+            </nav>
+          </header>
 
-      {/* Active View */}
-      {currentTab === 'table' && (
-        <TableView
-          items={items}
-          speakingId={speakingId}
-          onPlayAudio={(item) => handlePlayAudio(item.hanzi, undefined, item.id)}
-          onOpenStroke={(item) => setStrokeModalItem(item)}
-          onCycleStatus={handleCycleStatus}
-          onDeleteWord={handleDeleteWord}
-          onOpenImport={() => setImportModalOpen(true)}
-        />
-      )}
+          {currentTab === 'table' && (
+            <TableView
+              items={items}
+              speakingId={speakingId}
+              onPlayAudio={(item) => handlePlayAudio(item.hanzi, undefined, item.id)}
+              onOpenStroke={(item) => setStrokeModalItem(item)}
+              onCycleStatus={handleCycleStatus}
+              onDeleteWord={handleDeleteWord}
+              onOpenImport={() => setImportModalOpen(true)}
+              readOnly={!canEdit}
+            />
+          )}
 
-      {currentTab === 'flashcard' && (
-        <FlashcardView
-          items={items}
-          onPlayAudio={(text) => handlePlayAudio(text)}
-          onOpenStroke={(item) => setStrokeModalItem(item)}
-          onSetStatus={handleSetStatus}
-        />
-      )}
+          {currentTab === 'flashcard' && (
+            <FlashcardView
+              items={items}
+              onPlayAudio={(text) => handlePlayAudio(text)}
+              onOpenStroke={(item) => setStrokeModalItem(item)}
+              onSetStatus={handleSetStatus}
+              readOnly={!canEdit}
+            />
+          )}
 
-      {currentTab === 'quiz' && (
-        <QuizView
-          items={items}
-          onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
-          onOpenStroke={(item) => setStrokeModalItem(item)}
-          onSetStatus={handleSetStatus}
-        />
+          {currentTab === 'quiz' && (
+            <QuizView
+              items={items}
+              onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
+              onOpenStroke={(item) => setStrokeModalItem(item)}
+              onSetStatus={handleSetStatus}
+              readOnly={!canEdit}
+            />
+          )}
+        </>
       )}
 
       {/* Stroke Order Modal */}
@@ -555,23 +874,21 @@ export function App() {
 
       {/* Import / Add Vocabulary Modal */}
       <ImportModal
-        isOpen={importModalOpen}
+        isOpen={importModalOpen && canEdit}
         lessonName={activeLesson?.name || ''}
         onClose={() => setImportModalOpen(false)}
         onSaveRows={handleSaveImportedRows}
       />
 
-      {/* Supabase Sync Modal */}
+      {/* Supabase Config Modal */}
       <SupabaseModal
         isOpen={supabaseModalOpen}
-        currentLessons={lessons}
         onClose={() => setSupabaseModalOpen(false)}
-        onLoadedFromCloud={(cloudLessons) => {
-          setLessons(cloudLessons);
-          if (cloudLessons[0]) setActiveLessonId(cloudLessons[0].id);
-        }}
-        onStatusChange={() => setSupabaseConnected(Boolean(getSupabaseClient()))}
+        isLoggedIn={Boolean(user)}
       />
+
+      {/* Auth Modal */}
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

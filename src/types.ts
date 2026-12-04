@@ -14,6 +14,10 @@ export interface Lesson {
   name: string;
   createdAt: number;
   items: VocabItem[];
+  /** id của chủ bài học trong public.login_users. */
+  ownerId?: string;
+  isPublic?: boolean;
+  authorName?: string;
 }
 
 export interface ParsedVocabRow {
@@ -23,6 +27,41 @@ export interface ParsedVocabRow {
   radicals: string;
 }
 
+export type UserRole = 'user' | 'admin';
+
+/** Tài khoản đăng nhập, lưu trong bảng public.login_users. */
+export interface AuthUser {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+}
+
 export type AudioMode = 0 | 1 | 2; // 0: Tự động, 1: Offline, 2: Online
 export type AppTab = 'table' | 'flashcard' | 'quiz';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
+
+export interface AdminOverview {
+  totalUsers: number;
+  totalLessons: number;
+  publicLessons: number;
+  lessonsThisMonth: number;
+}
+
+export interface AdminStatsPoint {
+  periodStart: string;
+  lessons: number;
+  publicLessons: number;
+  users: number;
+}
+
+export interface AdminReportRow {
+  username: string;
+  email: string;
+  lessonId: string;
+  lessonName: string;
+  createdOn: string;
+  isPublic: boolean;
+  itemCount: number;
+  totalCount: number;
+}

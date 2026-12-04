@@ -7,6 +7,8 @@ interface FlashcardViewProps {
   onPlayAudio: (text: string) => void;
   onOpenStroke: (item: VocabItem) => void;
   onSetStatus: (id: number, status: VocabStatus) => void;
+  /** Khách / bài public của người khác: không lưu tiến độ. */
+  readOnly?: boolean;
 }
 
 const STATUS_LABELS = ['Chưa thuộc', 'Đang ôn', 'Đã thuộc'];
@@ -16,6 +18,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
   onPlayAudio,
   onOpenStroke,
   onSetStatus,
+  readOnly = false,
 }) => {
   const [filter, setFilter] = useState<'all' | 'unlearned' | '0'>('all');
   const [deck, setDeck] = useState<VocabItem[]>(items);
@@ -246,20 +249,22 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               </button>
             </div>
 
-            <div className="fc-rate-box">
-              <span className="fc-rate-label">Đánh dấu mức độ nhớ:</span>
-              <div className="fc-rate-btns">
-                {([0, 1, 2] as const).map((rate) => (
-                  <button
-                    key={rate}
-                    className={`rate-btn r-${rate} ${currentItem.status === rate ? 'current' : ''}`}
-                    onClick={() => onSetStatus(currentItem.id, rate)}
-                  >
-                    {STATUS_LABELS[rate]}
-                  </button>
-                ))}
+            {!readOnly && (
+              <div className="fc-rate-box">
+                <span className="fc-rate-label">Đánh dấu mức độ nhớ:</span>
+                <div className="fc-rate-btns">
+                  {([0, 1, 2] as const).map((rate) => (
+                    <button
+                      key={rate}
+                      className={`rate-btn r-${rate} ${currentItem.status === rate ? 'current' : ''}`}
+                      onClick={() => onSetStatus(currentItem.id, rate)}
+                    >
+                      {STATUS_LABELS[rate]}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

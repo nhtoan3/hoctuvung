@@ -1,0 +1,83 @@
+import { Lesson } from '../types';
+
+const LEGACY_LESSONS_KEY = 'tuvung_app_lessons_v1';
+const CACHE_PREFIX = 'tuvung_app_lessons_v1:u:';
+const ACTIVE_PREFIX = 'tuvung_app_active_lesson_v1:';
+const MIGRATED_PREFIX = 'tuvung_migrated:';
+
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Bỏ qua lỗi quota / chế độ riêng tư.
+  }
+}
+
+function isLessonArray(value: unknown): value is Lesson[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (lesson) =>
+        Boolean(lesson) &&
+        typeof lesson === 'object' &&
+        typeof (lesson as Lesson).name === 'string' &&
+        Array.isArray((lesson as Lesson).items)
+    )
+  );
+}
+
+/** Dữ liệu của phiên bản trước khi có đăng nhập. */
+export function loadLegacyLessons(): Lesson[] | null {
+  const value = readJson<unknown>(LEGACY_LESSONS_KEY);
+  return isLessonArray(value) ? value : null;
+}
+
+export function loadCachedLessons(userId: string): Lesson[] | null {
+  const value = readJson<unknown>(CACHE_PREFIX + userId);
+  return isLessonArray(value) ? value : null;
+}
+
+export function saveCachedLessons(userId: string, lessons: Lesson[]) {
+  writeJson(CACHE_PREFIX + userId, lessons);
+}
+
+export function loadActiveKey(scope: string): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_PREFIX + scope);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveKey(scope: string, key: string) {
+  try {
+    localStorage.setItem(ACTIVE_PREFIX + scope, key);
+  } catch {
+    // ignore
+  }
+}
+
+export function isLegacyMigrated(userId: string): boolean {
+  try {
+    return Boolean(localStorage.getItem(MIGRATED_PREFIX + userId));
+  } catch {
+    return false;
+  }
+}
+
+export function markLegacyMigrated(userId: string, status: 'imported' | 'skipped') {
+  try {
+    localStorage.setItem(MIGRATED_PREFIX + userId, status);
+  } catch {
+    // ignore
+  }
+}

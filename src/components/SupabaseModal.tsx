@@ -1,45 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   clearSupabaseConfig,
-  fetchLessonsFromSupabase,
   getSupabaseConfig,
   saveSupabaseConfig,
-  syncAllLessonsToSupabase,
 } from '../utils/supabaseClient';
-import { Lesson } from '../types';
+// Dùng chung một nguồn SQL với file schema ở root để tránh lệch nội dung.
+import schemaSql from '../../supabase-login-users.sql?raw';
 
 interface SupabaseModalProps {
   isOpen: boolean;
-  currentLessons: Lesson[];
   onClose: () => void;
-  onLoadedFromCloud: (lessons: Lesson[]) => void;
-  onStatusChange: () => void;
+  isLoggedIn: boolean;
 }
 
-const SQL_SNIPPET = `create table if not exists public.lessons (
-  id text primary key,
-  name text not null,
-  created_at bigint not null,
-  items jsonb not null default '[]'::jsonb,
-  updated_at timestamptz not null default now()
-);
-
-alter table public.lessons enable row level security;
-
-drop policy if exists "Allow public read/write on lessons" on public.lessons;
-create policy "Allow public read/write on lessons"
-  on public.lessons for all using (true) with check (true);`;
+const SQL_SNIPPET = schemaSql;
 
 export const SupabaseModal: React.FC<SupabaseModalProps> = ({
   isOpen,
-  currentLessons,
   onClose,
-  onLoadedFromCloud,
-  onStatusChange,
+  isLoggedIn,
 }) => {
   const [url, setUrl] = useState('');
   const [anonKey, setAnonKey] = useState('');
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [showSql, setShowSql] = useState(false);
 
@@ -58,58 +40,26 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSaveAndTest = async (pullFromCloud: boolean) => {
+  const handleSave = () => {
     setMessage(null);
     if (!url.trim() || !anonKey.trim()) {
       setMessage({ type: 'err', text: 'Vui lòng nhập đủ Supabase URL và Anon Key.' });
       return;
     }
 
-    setBusy(true);
     try {
       if (!hasEnvConfig) {
         saveSupabaseConfig(url, anonKey);
-      }
-
-      if (pullFromCloud) {
-        const cloudLessons = await fetchLessonsFromSupabase();
-        if (cloudLessons.length === 0) {
-          await syncAllLessonsToSupabase(currentLessons);
-          setMessage({
-            type: 'ok',
-            text: `Kết nối thành công! Bảng trên Supabase đang trống nên đã đồng bộ ${currentLessons.length} bài hiện tại lên cloud.`,
-          });
-        } else {
-          onLoadedFromCloud(cloudLessons);
-          setMessage({
-            type: 'ok',
-            text: `Kết nối thành công! Đã tải ${cloudLessons.length} bài học từ Supabase.`,
-          });
-        }
+        setMessage({ type: 'ok', text: 'Đã lưu cấu hình. Đang tải lại trang...' });
+        window.setTimeout(() => window.location.reload(), 700);
       } else {
-        await syncAllLessonsToSupabase(currentLessons);
         setMessage({
           type: 'ok',
-          text: `Đã đẩy toàn bộ ${currentLessons.length} bài học hiện tại lên Supabase.`,
+          text: 'Đang dùng cấu hình Supabase từ biến môi trường (Secrets / .env).',
         });
       }
-      onStatusChange();
-    } catch (err) {
-      let msg = 'Lỗi kết nối Supabase';
-      if (err instanceof Error) {
-        msg = err.message;
-      } else if (err && typeof err === 'object') {
-        const e = err as Record<string, unknown>;
-        msg =
-          [e.message, e.details, e.hint].filter(Boolean).join(' — ') ||
-          JSON.stringify(err);
-      }
-      setMessage({
-        type: 'err',
-        text: `${msg}. Hãy kiểm tra lại URL/Key và chắc chắn bạn đã chạy SQL tạo bảng "lessons".`,
-      });
-    } finally {
-      setBusy(false);
+    } catch {
+      setMessage({ type: 'err', text: 'Không thể lưu cấu hình vào trình duyệt.' });
     }
   };
 
@@ -117,8 +67,8 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
     clearSupabaseConfig();
     setUrl('');
     setAnonKey('');
-    setMessage({ type: 'ok', text: 'Đã ngắt kết nối Supabase (quay về lưu localStorage).' });
-    onStatusChange();
+    setMessage({ type: 'ok', text: 'Đã ngắt kết nối. Đang tải lại trang...' });
+    window.setTimeout(() => window.location.reload(), 700);
   };
 
   return (
@@ -132,10 +82,10 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
         <div className="modal-header">
           <div>
             <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
-              ☁️ Đồng bộ dữ liệu với Supabase
+              ☁️ Cấu hình Supabase
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              Lưu bài học online miễn phí để mở trên mọi thiết bị
+              Cần thiết để đăng nhập, chia sẻ bài công khai và đồng bộ dữ liệu.
             </p>
           </div>
           <button className="modal-close-btn" onClick={onClose} title="Đóng">
@@ -145,28 +95,27 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {hasEnvConfig && (
-            <div
-              style={{
-                padding: '10px 14px',
-                background: 'var(--green-bg)',
-                color: 'var(--green-text)',
-                borderRadius: 8,
-                fontSize: '0.86rem',
-                fontWeight: 600,
-              }}
-            >
+            <div className="auth-message info">
               ✅ Đang dùng cấu hình Supabase từ biến môi trường (Secrets / .env).
             </div>
           )}
 
+          {isLoggedIn && !hasEnvConfig && (
+            <div className="auth-message error">
+              ⚠️ Đổi project Supabase sẽ đăng xuất tài khoản hiện tại. Dữ liệu trên project cũ
+              vẫn được giữ nguyên.
+            </div>
+          )}
+
           <div>
-            <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, marginBottom: 4 }}>
+            <label className="auth-label" htmlFor="supabase-url">
               Project URL (Settings → API → Project URL)
             </label>
             <input
+              id="supabase-url"
               type="text"
               className="preview-input"
-              style={{ padding: '8px 10px' }}
+              style={{ width: '100%', padding: '8px 10px' }}
               placeholder="https://xxxxx.supabase.co"
               value={url}
               disabled={hasEnvConfig}
@@ -175,13 +124,14 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, marginBottom: 4 }}>
+            <label className="auth-label" htmlFor="supabase-key">
               Anon Public Key (Settings → API → anon public)
             </label>
             <input
+              id="supabase-key"
               type="password"
               className="preview-input"
-              style={{ padding: '8px 10px' }}
+              style={{ width: '100%', padding: '8px 10px' }}
               placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
               value={anonKey}
               disabled={hasEnvConfig}
@@ -201,6 +151,11 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
 
             {showSql && (
               <div style={{ marginTop: 8 }}>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+                  File này tạo bảng <code>login_users</code>, tài khoản admin mặc định
+                  (<code>admin</code> / <code>admin@123</code>) và nối <code>lessons.user_id</code>{' '}
+                  về <code>login_users</code>. Chạy 1 lần trong SQL Editor.
+                </p>
                 <pre
                   style={{
                     background: '#1C2833',
@@ -209,6 +164,8 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                     borderRadius: 8,
                     fontSize: '0.78rem',
                     overflowX: 'auto',
+                    overflowY: 'auto',
+                    maxHeight: 320,
                     lineHeight: 1.45,
                   }}
                 >
@@ -230,17 +187,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
           </div>
 
           {message && (
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                fontSize: '0.86rem',
-                fontWeight: 600,
-                background: message.type === 'ok' ? 'var(--green-bg)' : 'var(--red-bg)',
-                color: message.type === 'ok' ? 'var(--green-text)' : 'var(--red-text)',
-                border: `1px solid ${message.type === 'ok' ? 'var(--green-border)' : 'var(--red-border)'}`,
-              }}
-            >
+            <div className={`auth-message ${message.type === 'ok' ? 'info' : 'error'}`}>
               {message.text}
             </div>
           )}
@@ -256,32 +203,24 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
             }}
           >
             <div>
-              {!hasEnvConfig && url && (
-                <button type="button" className="btn btn-danger" onClick={handleDisconnect} disabled={busy}>
+              {!hasEnvConfig && (url || anonKey) && (
+                <button type="button" className="btn btn-danger" onClick={handleDisconnect}>
                   Ngắt kết nối
                 </button>
               )}
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
-                onClick={() => handleSaveAndTest(false)}
-              >
-                ⬆️ Đẩy bài hiện tại lên Cloud
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => handleSaveAndTest(true)}
-              >
-                {busy ? '⏳ Đang kết nối...' : '⬇️ Kết nối & Tải từ Supabase'}
+              <button type="button" className="btn btn-primary" onClick={handleSave}>
+                💾 Lưu cấu hình
               </button>
             </div>
           </div>
+
+          <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            Sau khi đăng nhập, bài học của bạn được tự động đồng bộ lên Supabase. Khách chỉ xem
+            được các bài đã được chia sẻ công khai.
+          </p>
         </div>
       </div>
     </div>

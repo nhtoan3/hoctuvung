@@ -10,6 +10,8 @@ interface TableViewProps {
   onCycleStatus: (id: number) => void;
   onDeleteWord: (id: number) => void;
   onOpenImport: () => void;
+  /** Khách / bài public của người khác: ẩn mọi thao tác ghi. */
+  readOnly?: boolean;
 }
 
 const STATUS_LABELS = ['Chưa thuộc', 'Đang ôn', 'Đã thuộc'];
@@ -22,6 +24,7 @@ export const TableView: React.FC<TableViewProps> = ({
   onCycleStatus,
   onDeleteWord,
   onOpenImport,
+  readOnly = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '0' | '1' | '2'>('all');
@@ -153,19 +156,19 @@ export const TableView: React.FC<TableViewProps> = ({
               <th className="col-meaning">Nghĩa tiếng Việt</th>
               <th>Bộ thủ sử dụng (50 bộ)</th>
               <th className="col-status">Trạng thái</th>
-              <th style={{ width: 46, textAlign: 'center' }}>Xóa</th>
+              {!readOnly && <th style={{ width: 46, textAlign: 'center' }}>Xóa</th>}
             </tr>
           </thead>
           <tbody>
             {filteredItems.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: '36px 16px' }}>
+                <td colSpan={readOnly ? 8 : 9} style={{ textAlign: 'center', padding: '36px 16px' }}>
                   <p style={{ color: 'var(--text-muted)', marginBottom: 12, fontWeight: 600 }}>
                     {items.length === 0
                       ? 'Bài học này chưa có từ vựng nào.'
                       : 'Không tìm thấy từ vựng phù hợp.'}
                   </p>
-                  {items.length === 0 && (
+                  {items.length === 0 && !readOnly && (
                     <button className="btn btn-primary" onClick={onOpenImport}>
                       ➕ Nhập tay / Import Excel, Word ngay
                     </button>
@@ -259,29 +262,37 @@ export const TableView: React.FC<TableViewProps> = ({
                       <RadicalsDisplay radicals={item.radicals} />
                     </td>
                     <td className="col-status">
-                      <button
-                        className={`status-pill status-${item.status}`}
-                        title="Bấm để đổi trạng thái"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onCycleStatus(item.id);
-                        }}
-                      >
-                        {STATUS_LABELS[item.status]}
-                      </button>
+                      {readOnly ? (
+                        <span className={`status-pill status-${item.status}`}>
+                          {STATUS_LABELS[item.status]}
+                        </span>
+                      ) : (
+                        <button
+                          className={`status-pill status-${item.status}`}
+                          title="Bấm để đổi trạng thái"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCycleStatus(item.id);
+                          }}
+                        >
+                          {STATUS_LABELS[item.status]}
+                        </button>
+                      )}
                     </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <button
-                        className="row-delete-btn"
-                        title="Xóa từ này"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteWord(item.id);
-                        }}
-                      >
-                        🗑️
-                      </button>
-                    </td>
+                    {!readOnly && (
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          className="row-delete-btn"
+                          title="Xóa từ này"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteWord(item.id);
+                          }}
+                        >
+                          🗑️
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })

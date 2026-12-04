@@ -6,6 +6,8 @@ interface QuizViewProps {
   onPlayAudio: (text: string, overrideRate?: number) => void;
   onOpenStroke: (item: VocabItem) => void;
   onSetStatus: (id: number, status: VocabStatus) => void;
+  /** Khách / bài public của người khác: không lưu tiến độ. */
+  readOnly?: boolean;
 }
 
 interface QuizQuestion {
@@ -63,6 +65,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   onPlayAudio,
   onOpenStroke,
   onSetStatus,
+  readOnly = false,
 }) => {
   const [quizMode, setQuizMode] = useState<QuizMode>('hanzi-to-meaning');
   const [onlyUnlearned, setOnlyUnlearned] = useState(false);
@@ -428,22 +431,24 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     >
                       🎯 Ôn lại {wrongItems.length} câu sai
                     </button>
-                    <button
-                      className="btn"
-                      disabled={markedReview}
-                      onClick={() => {
-                        wrongItems.forEach((item) => {
-                          if (item.status === 2 || item.status === 0) {
-                            onSetStatus(item.id, 1);
-                          }
-                        });
-                        setMarkedReview(true);
-                      }}
-                    >
-                      {markedReview
-                        ? '✅ Đã cập nhật trạng thái'
-                        : '📌 Đánh dấu câu sai là "Đang ôn"'}
-                    </button>
+                    {!readOnly && (
+                      <button
+                        className="btn"
+                        disabled={markedReview}
+                        onClick={() => {
+                          wrongItems.forEach((item) => {
+                            if (item.status === 2 || item.status === 0) {
+                              onSetStatus(item.id, 1);
+                            }
+                          });
+                          setMarkedReview(true);
+                        }}
+                      >
+                        {markedReview
+                          ? '✅ Đã cập nhật trạng thái'
+                          : '📌 Đánh dấu câu sai là "Đang ôn"'}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
