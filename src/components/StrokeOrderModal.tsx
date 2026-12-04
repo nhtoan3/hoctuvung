@@ -18,6 +18,18 @@ interface CharStrokeData {
 type CardMode = 'animate' | 'manual' | 'quiz';
 
 const CHAR_SIZE = 200;
+/** Các mức tốc độ mô phỏng, mặc định 0.75. */
+const SPEED_STEPS = [0.75, 1, 0.5];
+
+function nextSpeed(current: number): number {
+  const index = SPEED_STEPS.indexOf(current);
+  return SPEED_STEPS[(index + 1) % SPEED_STEPS.length];
+}
+
+function formatSpeed(value: number): string {
+  return value === 1 ? '1.0x' : `${value}x`;
+}
+
 const STROKE_COLORS = {
   done: '#1C2833',
   current: '#C0392B',
@@ -75,6 +87,7 @@ interface StrokeCharCardProps {
   speed: number;
   highlightRadical: boolean;
   replayToken: number;
+  loop: boolean;
 }
 
 /** Một ô chữ Điền cho một chữ Hán, tự tải dữ liệu nét và mô phỏng riêng. */
@@ -84,6 +97,7 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
   speed,
   highlightRadical,
   replayToken,
+  loop,
 }) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const writerRef = useRef<HanziWriter | null>(null);
@@ -137,6 +151,7 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
       showCharacter: false,
       strokeAnimationSpeed: speed,
       delayBetweenStrokes: 300,
+      delayBetweenLoops: 700,
       strokeColor: STROKE_COLORS.done,
       outlineColor: '#DCE3E6',
       drawingColor: '#316A70',
@@ -148,12 +163,22 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
     const writer = HanziWriter.create(box, char, writerOpts);
     writerRef.current = writer;
     setManualStep(data.strokes.length);
-    setStatus(`Đang mô phỏng chữ "${char}" (${data.strokes.length} nét)...`);
 
-    writer.animateCharacter({
-      onComplete: () => setStatus(`Hoàn thành (${data.strokes.length} nét)`),
-    });
-  }, [data, char, speed, highlightRadical, replayToken, playNonce, mode]);
+    if (loop) {
+      setStatus(`Đang mô phỏng chữ "${char}" (${data.strokes.length} nét) — lặp lại...`);
+      writer.loopCharacterAnimation();
+    } else {
+      setStatus(`Đang mô phỏng chữ "${char}" (${data.strokes.length} nét)...`);
+      writer.animateCharacter({
+        onComplete: () => setStatus(`Hoàn thành (${data.strokes.length} nét)`),
+      });
+    }
+
+    return () => {
+      // Dừng vòng lặp của writer cũ trước khi tạo writer mới / đổi chế độ.
+      writer.pauseAnimation();
+    };
+  }, [data, char, speed, highlightRadical, replayToken, playNonce, mode, loop]);
 
   const renderManualStep = useCallback(
     (targetStep: number) => {
@@ -354,8 +379,9 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
   onPlayAudio,
 }) => {
   const [chars, setChars] = useState<string[]>([]);
-  const [animSpeed, setAnimSpeed] = useState(1.0);
+  const [animSpeed, setAnimSpeed] = useState(0.75);
   const [highlightRadical, setHighlightRadical] = useState(true);
+  const [loop, setLoop] = useState(true);
   const [replayToken, setReplayToken] = useState(0);
 
   useEffect(() => {
@@ -422,10 +448,17 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
                 ▶️ Viết lại tất cả
               </button>
               <button
-                className={`btn ${animSpeed !== 1.0 ? 'active' : ''}`}
-                onClick={() => setAnimSpeed((s) => (s === 1.0 ? 0.5 : 1.0))}
+                className={`btn ${animSpeed !== 0.75 ? 'active' : ''}`}
+                onClick={() => setAnimSpeed((s) => nextSpeed(s))}
               >
-                🐢 Tốc độ: {animSpeed === 1.0 ? '1.0x' : '0.5x'}
+                🐢 Tốc độ: {formatSpeed(animSpeed)}
+              </button>
+              <button
+                className={`btn ${loop ? 'active' : ''}`}
+                onClick={() => setLoop((v) => !v)}
+                title="Lặp lại mô phỏng nét"
+              >
+                🔁 Lặp lại
               </button>
               <button
                 className={`btn ${highlightRadical ? 'active' : ''}`}
@@ -446,6 +479,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
                 speed={animSpeed}
                 highlightRadical={highlightRadical}
                 replayToken={replayToken}
+                loop={loop}
               />
             ))}
           </div>
