@@ -17,8 +17,9 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
+      # @supabase/supabase-js cần WebSocket gốc của Node 22+.
       - key: NODE_VERSION
-        value: 20.18.0
+        value: 22.22.0
       - key: NODE_ENV
         value: production
       # Khóa Supabase chỉ nằm ở server, không lộ ra trình duyệt.
@@ -43,7 +44,7 @@ services:
     autoDeployTrigger: commit
     envVars:
       - key: NODE_VERSION
-        value: 20.18.0
+        value: 22.22.0
       # RENDER_EXTERNAL_URL là URL công khai của backend,
       # ví dụ tuvung-api.onrender.com. apiClient tự thêm https://.
       - key: VITE_API_URL

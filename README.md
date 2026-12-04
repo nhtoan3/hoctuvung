@@ -5,7 +5,7 @@
 | Thư mục | Công nghệ | Vai trò |
 |---|---|---|
 | `frontend/` | React 19 + Vite + TypeScript | Giao diện, gọi API qua `src/utils/apiClient.ts` |
-| `backend/` | Node.js + Express + TypeScript | API, giữ Supabase key, xác thực token, CRUD bài học, báo cáo admin |
+| `backend/` | Node.js 22 + Express + TypeScript | API, giữ Supabase key, xác thực token, CRUD bài học, báo cáo admin |
 | `render.yaml` | Render Blueprint | Deploy `tuvung-api` (Node) + `tuvung-web` (static) |
 
 Frontend **không** chứa Supabase URL/key và không dùng `@supabase/supabase-js` nữa.

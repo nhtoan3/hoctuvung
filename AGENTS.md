@@ -25,7 +25,7 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 - `tuvung-web` gets `VITE_API_URL` from `tuvung-api` via `fromService` (`RENDER_EXTERNAL_URL`, a full URL); `apiClient.ts` also tolerates a bare host.
 - Push to `main` triggers `.github/workflows/ci.yml`, which installs and builds both packages (no deploy job; Render deploys from the blueprint).
 - `base: './'` in `frontend/vite.config.ts` keeps asset paths relative; don't change it.
-- Node 20 in CI and on Render.
+- Node 22 in CI and on Render (Supabase JS needs native WebSocket).
 
 ## Supabase (backend only)
 
