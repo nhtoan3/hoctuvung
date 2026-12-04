@@ -4,6 +4,8 @@ const LEGACY_LESSONS_KEY = 'tuvung_app_lessons_v1';
 const CACHE_PREFIX = 'tuvung_app_lessons_v1:u:';
 const ACTIVE_PREFIX = 'tuvung_app_active_lesson_v1:';
 const MIGRATED_PREFIX = 'tuvung_migrated:';
+/** Cờ chung cho cả trình duyệt: dữ liệu cũ chỉ được hỏi nhập 1 lần. */
+const MIGRATED_GLOBAL_KEY = 'tuvung_legacy_handled_v1';
 
 function readJson<T>(key: string): T | null {
   try {
@@ -68,7 +70,10 @@ export function saveActiveKey(scope: string, key: string) {
 
 export function isLegacyMigrated(userId: string): boolean {
   try {
-    return Boolean(localStorage.getItem(MIGRATED_PREFIX + userId));
+    return Boolean(
+      localStorage.getItem(MIGRATED_PREFIX + userId) ||
+        localStorage.getItem(MIGRATED_GLOBAL_KEY)
+    );
   } catch {
     return false;
   }
@@ -77,6 +82,16 @@ export function isLegacyMigrated(userId: string): boolean {
 export function markLegacyMigrated(userId: string, status: 'imported' | 'skipped') {
   try {
     localStorage.setItem(MIGRATED_PREFIX + userId, status);
+    localStorage.setItem(MIGRATED_GLOBAL_KEY, status);
+  } catch {
+    // ignore
+  }
+}
+
+/** Xoá dữ liệu của phiên bản cũ sau khi đã xử lý xong, tránh nhập lặp. */
+export function clearLegacyLessons() {
+  try {
+    localStorage.removeItem(LEGACY_LESSONS_KEY);
   } catch {
     // ignore
   }

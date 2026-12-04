@@ -25,6 +25,7 @@ import {
   loadCachedLessons,
   loadLegacyLessons,
   markLegacyMigrated,
+  clearLegacyLessons,
   saveActiveKey,
   saveCachedLessons,
 } from './utils/lessonStorage';
@@ -165,6 +166,7 @@ export function App() {
         if (cancelled) return;
 
         // Nhập dữ liệu localStorage của phiên bản trước khi có đăng nhập.
+        // Chỉ hỏi một lần cho mỗi trình duyệt; nếu lỗi vẫn đánh dấu để không hỏi lại.
         if (migrationRef.current !== user.id && !isLegacyMigrated(user.id)) {
           migrationRef.current = user.id;
           const legacy = loadLegacyLessons();
@@ -176,17 +178,32 @@ export function App() {
               cancelLabel: 'Bỏ qua',
             });
             if (shouldImport === 'confirm') {
-              const imported: Lesson[] = legacy.map((lesson, idx) => ({
+              // Bỏ qua bài đã có cùng tên trong tài khoản để không tạo bản trùng.
+              const existingNames = new Set(own.map((lesson) => lesson.name.trim()));
+              const fresh = legacy.filter((lesson) => {
+                const name = (lesson.name || '').trim();
+                return name !== '' && !existingNames.has(name);
+              });
+              const imported: Lesson[] = fresh.map((lesson, idx) => ({
                 id: `legacy-${Date.now()}-${idx}`,
-                name: lesson.name || `Bài ${idx + 1}`,
+                name: lesson.name.trim(),
                 createdAt: Number(lesson.createdAt) || Date.now(),
                 ownerId: user.id,
                 isPublic: false,
                 items: normalizeItems(lesson.items),
               }));
-              await syncAllLessonsToSupabase(imported, user.id);
-              own = [...own, ...imported];
-              markLegacyMigrated(user.id, 'imported');
+              try {
+                if (imported.length > 0) {
+                  await syncAllLessonsToSupabase(imported, user.id);
+                  own = [...own, ...imported];
+                }
+                markLegacyMigrated(user.id, 'imported');
+                clearLegacyLessons();
+              } catch (err) {
+                // Đánh dấu đã xử lý để lần đăng nhập sau không hỏi lại.
+                markLegacyMigrated(user.id, 'skipped');
+                throw err;
+              }
             } else {
               markLegacyMigrated(user.id, 'skipped');
             }
@@ -523,12 +540,32 @@ export function App() {
         saveCachedLessons(user.id, stamped);
         setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
       } else {
-        await syncAllLessonsToSupabase(stamped, user.id);
-        const next = [...ownLessonsRef.current, ...stamped];
+        // Gộp theo tên: bài đã có thì cập nhật nội dung, không tạo bản trùng.
+        const nameKey = (value: string) => value.trim().toLowerCase();
+        const merged = new Map<string, Lesson>();
+        ownLessonsRef.current.forEach((lesson) => merged.set(nameKey(lesson.name), lesson));
+
+        const changed = new Map<string, Lesson>();
+        for (const lesson of stamped) {
+          const key = nameKey(lesson.name);
+          const existing = merged.get(key);
+          const nextLesson = existing
+            ? { ...existing, items: lesson.items }
+            : lesson;
+          merged.set(key, nextLesson);
+          changed.set(nextLesson.id, nextLesson);
+        }
+
+        if (changed.size > 0) {
+          await syncAllLessonsToSupabase([...changed.values()], user.id);
+        }
+
+        const next = [...merged.values()];
         ownLessonsRef.current = next;
         setOwnLessons(next);
         saveCachedLessons(user.id, next);
-        setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
+        const focus = stamped[0] ? merged.get(nameKey(stamped[0].name)) : undefined;
+        setActiveKey(focus ? lessonKey(focus) : '');
       }
       setSyncError('');
     } catch (err) {

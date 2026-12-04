@@ -25,7 +25,7 @@ Single-package Vite + React 19 + TypeScript SPA for learning Chinese vocabulary.
 - **Security tradeoff:** without Supabase Auth there is no `auth.uid()`, so `lessons` RLS is open to `anon` (read/write). Anyone with the anon key can read/write lessons. `login_users` is locked down (no client access; `password_hash` only reachable through the security-definer RPCs). Fine for a personal project, not for a public deployment.
 - Lesson keys in React are composite `ownerId:id` (see `lessonKey()` in `App.tsx`) because different owners can share the same `lesson.id`. Do not key by `lesson.id` alone.
 - Public lessons reset every item's `status` to `0` in `fetchPublicLessons()` so a guest never sees the owner's progress.
-- Per-user localStorage cache lives in `src/utils/lessonStorage.ts` (`tuvung_app_lessons_v1:u:<userId>`); the old `tuvung_app_lessons_v1` key is only read once for the "import local data?" migration prompt.
+- Per-user localStorage cache lives in `src/utils/lessonStorage.ts` (`tuvung_app_lessons_v1:u:<userId>`); the old `tuvung_app_lessons_v1` key is only read once for the "import local data?" migration prompt, guarded by a per-user key plus the browser-wide `tuvung_legacy_handled_v1`. That key is deleted after a successful import so the data cannot be imported twice.
 - **Admin reports (Phase 4):** `admin_overview(p_user_id)`, `admin_lesson_stats(p_user_id, p_from, p_to, p_period)` and `admin_lesson_report(p_user_id, p_from, p_to, p_limit, p_offset)` are `security definer`, granted to `anon`, and each checks that `p_user_id` is an active admin in `login_users`. They return metadata only (never `items` content, only `item_count`). `src/components/AdminReports.tsx` renders them behind the `📊 Báo cáo` button, which only shows when `isAdmin`.
 - Changing the Supabase config clears the stored session (`saveSupabaseConfig` / `clearSupabaseConfig` remove `tuvung_auth_session_v1`).
 
@@ -33,6 +33,7 @@ Single-package Vite + React 19 + TypeScript SPA for learning Chinese vocabulary.
 
 - Local source of truth for a signed-in user is Supabase, with a per-user localStorage cache; guests have no writable store. Defaults come from `src/data/defaultLessons.ts` (not auto-seeded yet).
 - Every item/lesson mutation fires an immediate `upsertLessonToSupabase` (fire-and-forget with an error banner). Don't add a separate "save" path.
+- "Nhập Backup" with **Gộp thêm** merges by trimmed, case-insensitive lesson name: an existing lesson keeps its id and gets the backup's items, so importing the same file twice does not create duplicates. IDs in the file are ignored (`lesson-<timestamp>-<n>`).
 - Guest writes are blocked by the UI `readOnly` props and the owner checks in `App.tsx`. RLS no longer enforces this (open policies for the custom-login design) — keep both client-side layers.
 - `VocabItem.status` is `0` (chưa học) / `1` (đang ôn) / `2` (đã thuộc) and cycles via `% 3`.
 - Item `id`s are numbers, unique only within a lesson; new items use `max(id) + 1`.
