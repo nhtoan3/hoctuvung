@@ -8,6 +8,7 @@ import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { AdminReports } from './components/AdminReports';
 import { AuthModal } from './components/AuthModal';
+import { ShareModal } from './components/ShareModal';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { useAuth } from './auth/AuthProvider';
@@ -15,7 +16,9 @@ import {
   deleteLesson,
   fetchOwnLessons,
   fetchPublicLessons,
+  fetchSharedLessons,
   syncAllLessons,
+  updateLessonSharing,
   upsertLesson,
 } from './utils/apiClient';
 import {
@@ -30,6 +33,13 @@ import {
 
 function lessonKey(lesson: Lesson): string {
   return `${lesson.ownerId || 'unknown'}:${lesson.id}`;
+}
+
+/** Nhãn chia sẻ hiển thị trong danh sách bài của tôi. */
+function lessonShareLabel(lesson: Lesson): string {
+  if (lesson.isPublic) return ' • công khai';
+  const count = lesson.sharedWith?.length ?? 0;
+  return count > 0 ? ` • chia sẻ ${count}` : '';
 }
 
 function normalizeItems(raw: VocabItem[]): VocabItem[] {
@@ -47,6 +57,7 @@ export function App() {
   const { user, loading: authLoading, configured, isAdmin, signOut } = useAuth();
 
   const [ownLessons, setOwnLessons] = useState<Lesson[]>([]);
+  const [sharedLessons, setSharedLessons] = useState<Lesson[]>([]);
   const [publicLessons, setPublicLessons] = useState<Lesson[]>([]);
   const [activeKey, setActiveKey] = useState<string>('');
   const [loadingLessons, setLoadingLessons] = useState(true);
@@ -59,6 +70,7 @@ export function App() {
   const [strokeModalItem, setStrokeModalItem] = useState<VocabItem | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [lessonPrompt, setLessonPrompt] = useState<{
     mode: 'create' | 'rename';
@@ -123,11 +135,13 @@ export function App() {
     const load = async () => {
       setLoadingLessons(true);
       setSyncError('');
+      setSharedLessons([]);
 
       if (!configured) {
         if (!cancelled) {
           ownLessonsRef.current = [];
           setOwnLessons([]);
+          setSharedLessons([]);
           setPublicLessons([]);
           setLoadingLessons(false);
         }
@@ -148,6 +162,7 @@ export function App() {
         if (!cancelled) {
           ownLessonsRef.current = [];
           setOwnLessons([]);
+          setSharedLessons([]);
           setLoadingLessons(false);
         }
         return;
@@ -205,6 +220,17 @@ export function App() {
         if (cancelled) return;
         ownLessonsRef.current = own;
         setOwnLessons(own);
+
+        // Bài của người khác được chia sẻ riêng cho tài khoản này.
+        try {
+          const shared = await fetchSharedLessons();
+          if (!cancelled) setSharedLessons(shared);
+        } catch (err) {
+          if (!cancelled) {
+            setSharedLessons([]);
+            reportSyncError(err);
+          }
+        }
       } catch (err) {
         if (!cancelled) reportSyncError(err);
       } finally {
@@ -251,13 +277,13 @@ export function App() {
 
   const allLessons = useMemo(() => {
     const seen = new Set<string>();
-    return [...ownLessons, ...publicLessons].filter((lesson) => {
+    return [...ownLessons, ...sharedLessons, ...publicLessons].filter((lesson) => {
       const key = lessonKey(lesson);
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-  }, [ownLessons, publicLessons]);
+  }, [ownLessons, sharedLessons, publicLessons]);
 
   const activeLesson =
     allLessons.find((lesson) => lessonKey(lesson) === activeKey) || allLessons[0];
@@ -466,23 +492,18 @@ export function App() {
       .catch(reportSyncError);
   };
 
-  const handleTogglePublic = async () => {
+  // Lưu chế độ chia sẻ: công khai (mọi người) hoặc danh sách tài khoản cụ thể.
+  const handleSaveSharing = async (isPublic: boolean, sharedWith: string[]) => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
-    const nextValue = !activeLesson.isPublic;
+    await updateLessonSharing(activeLesson.id, isPublic, sharedWith);
 
-    if (nextValue) {
-      const choice = await requestDialog({
-        title: 'Chia sẻ bài học công khai?',
-        message: 'Mọi người sẽ xem được toàn bộ từ vựng trong bài này. Bạn vẫn là người duy nhất sửa được nội dung.',
-        confirmLabel: 'Chia sẻ công khai',
-      });
-      if (choice !== 'confirm') return;
-    }
-
-    updateOwnLesson(activeLesson.id, (lesson) => ({
-      ...lesson,
-      isPublic: nextValue,
-    }));
+    const next = ownLessonsRef.current.map((lesson) =>
+      lesson.id === activeLesson.id ? { ...lesson, isPublic, sharedWith } : lesson
+    );
+    ownLessonsRef.current = next;
+    setOwnLessons(next);
+    setShareOpen(false);
+    setSyncError('');
   };
 
   const handleExportBackup = () => {
@@ -608,8 +629,10 @@ export function App() {
       await signOut();
       ownLessonsRef.current = [];
       setOwnLessons([]);
+      setSharedLessons([]);
       setActiveKey('');
       setImportModalOpen(false);
+      setShareOpen(false);
       setStrokeModalItem(null);
       setCurrentTab('table');
       setReportsOpen(false);
@@ -729,7 +752,16 @@ export function App() {
                   {ownLessons.map((lesson) => (
                     <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
                       {lesson.name} ({lesson.items.length} từ)
-                      {lesson.isPublic ? ' • công khai' : ''}
+                      {lessonShareLabel(lesson)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {sharedLessons.length > 0 && (
+                <optgroup label="👥 Được chia sẻ với tôi">
+                  {sharedLessons.map((lesson) => (
+                    <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
+                      {lesson.name} ({lesson.items.length} từ)
                     </option>
                   ))}
                 </optgroup>
@@ -776,15 +808,15 @@ export function App() {
           )}
           {canEdit && activeLesson && (
             <button
-              className={`btn ${activeLesson.isPublic ? 'active' : ''}`}
-              onClick={handleTogglePublic}
-              title={
-                activeLesson.isPublic
-                  ? 'Chuyển bài về riêng tư'
-                  : 'Chia sẻ bài cho mọi người xem'
-              }
+              className={`btn ${
+                activeLesson.isPublic || (activeLesson.sharedWith?.length ?? 0) > 0
+                  ? 'active'
+                  : ''
+              }`}
+              onClick={() => setShareOpen(true)}
+              title="Chia sẻ bài học cho mọi người hoặc theo tài khoản"
             >
-              {activeLesson.isPublic ? '🔒 Riêng tư' : '🌐 Công khai'}
+              🔗 Chia sẻ
             </button>
           )}
         </div>
@@ -858,7 +890,9 @@ export function App() {
 
       {user && activeLesson && !canEdit && (
         <div className="info-banner">
-          🌐 Đây là bài công khai của cộng đồng — bạn chỉ có thể xem và học, không sửa được.
+          {activeLesson.isPublic
+            ? '🌐 Đây là bài công khai của cộng đồng — bạn chỉ có thể xem và học, không sửa được.'
+            : '👥 Bài này được chia sẻ với bạn — bạn chỉ có thể xem và học, không sửa được.'}
         </div>
       )}
 
@@ -923,7 +957,9 @@ export function App() {
                 <p className="subtitle">
                   {canEdit
                     ? 'Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm 3 kỹ năng'
-                    : 'Bài công khai của cộng đồng • Chế độ chỉ đọc'}
+                    : activeLesson.isPublic
+                      ? 'Bài công khai của cộng đồng • Chế độ chỉ đọc'
+                      : 'Bài được chia sẻ với bạn • Chế độ chỉ đọc'}
                 </p>
               </div>
               <div className="header-right">
@@ -1042,6 +1078,16 @@ export function App() {
 
       {/* Auth Modal */}
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+
+      {/* Chia sẻ bài học: mọi người hoặc theo tài khoản */}
+      <ShareModal
+        isOpen={shareOpen && canEdit && Boolean(activeLesson)}
+        lessonName={activeLesson?.name || ''}
+        initialPublic={Boolean(activeLesson?.isPublic)}
+        initialSharedWith={activeLesson?.sharedWith || []}
+        onClose={() => setShareOpen(false)}
+        onSave={handleSaveSharing}
+      />
 
       {/* Tạo / đổi tên bài học (thay cho window.prompt) */}
       <TextPromptModal

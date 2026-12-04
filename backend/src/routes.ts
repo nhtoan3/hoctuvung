@@ -10,9 +10,12 @@ import {
   fetchAdminOverview,
   fetchOwnLessons,
   fetchPublicLessons,
+  fetchSharedLessons,
+  listShareUsers,
   loginUser,
   registerUser,
   syncAllLessons,
+  updateLessonSharing,
   upsertLesson,
 } from './supabase.js';
 
@@ -62,6 +65,16 @@ function parsePeriod(value: unknown): 'day' | 'week' | 'month' {
   return value === 'week' || value === 'month' ? value : 'day';
 }
 
+/** Danh sách id tài khoản được chia sẻ, bỏ rỗng/trùng và giới hạn số lượng. */
+function parseSharedWith(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = raw
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return [...new Set(ids)].slice(0, 500);
+}
+
 function boundedInt(value: unknown, fallback: number, min: number, max: number): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
@@ -81,6 +94,19 @@ apiRouter.get('/health', (_req, res) => {
     time: new Date().toISOString(),
   });
 });
+
+// ============================================================
+// Users — danh sách tài khoản để chọn khi chia sẻ bài
+// ============================================================
+
+apiRouter.get(
+  '/users',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const users = await listShareUsers(req.authUser!.id);
+    res.json({ users });
+  })
+);
 
 // ============================================================
 // Auth
@@ -134,6 +160,15 @@ apiRouter.get(
   })
 );
 
+apiRouter.get(
+  '/lessons/shared',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const lessons = await fetchSharedLessons(req.authUser!.id);
+    res.json({ lessons });
+  })
+);
+
 apiRouter.put(
   '/lessons/:id',
   requireAuth,
@@ -141,6 +176,20 @@ apiRouter.put(
     const lesson = parseLesson({ ...req.body, id: req.params.id }, req.authUser!.id);
     await upsertLesson(lesson, req.authUser!.id);
     res.json({ lesson });
+  })
+);
+
+// Chia sẻ: công khai (mọi người) hoặc danh sách tài khoản cụ thể.
+apiRouter.put(
+  '/lessons/:id/share',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Bài học thiếu id.');
+    const isPublic = Boolean(req.body?.isPublic);
+    const sharedWith = isPublic ? [] : parseSharedWith(req.body?.sharedWith);
+    await updateLessonSharing(id, req.authUser!.id, isPublic, sharedWith);
+    res.json({ isPublic, sharedWith });
   })
 );
 

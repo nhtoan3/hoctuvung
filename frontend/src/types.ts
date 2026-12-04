@@ -17,7 +17,16 @@ export interface Lesson {
   /** id của chủ bài học trong public.login_users. */
   ownerId?: string;
   isPublic?: boolean;
+  /** id các tài khoản được chia sẻ riêng (không gồm chủ bài). */
+  sharedWith?: string[];
   authorName?: string;
+}
+
+/** Tài khoản khác dùng trong hộp thoại chia sẻ bài học. */
+export interface ShareUser {
+  id: string;
+  username: string;
+  email: string;
 }
 
 export interface ParsedVocabRow {

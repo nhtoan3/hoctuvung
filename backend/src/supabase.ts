@@ -7,6 +7,7 @@ import {
   AdminStatsPoint,
   AuthUser,
   Lesson,
+  ShareUser,
   VocabItem,
   VocabStatus,
 } from './types.js';
@@ -108,7 +109,7 @@ function normalizeItems(raw: unknown, resetStatus = false): VocabItem[] {
     }));
 }
 
-function rowToLesson(row: LessonRow, resetStatus = false): Lesson {
+function rowToLesson(row: LessonRow, resetStatus = false, sharedWith: string[] = []): Lesson {
   return {
     id: String(row.id),
     name: String(row.name),
@@ -116,10 +117,29 @@ function rowToLesson(row: LessonRow, resetStatus = false): Lesson {
     items: normalizeItems(row.items, resetStatus),
     ownerId: String(row.user_id),
     isPublic: Boolean(row.is_public),
+    sharedWith,
   };
 }
 
 const LESSON_COLUMNS = 'user_id, id, name, created_at, items, is_public';
+
+/** Map lesson_id -> danh sách user được chia sẻ, cho toàn bộ bài của một chủ. */
+async function fetchSharesByOwner(userId: string): Promise<Map<string, string[]>> {
+  const { data, error } = await client()
+    .from('lesson_shares')
+    .select('lesson_id, shared_with')
+    .eq('owner_id', userId);
+  if (error) throw new ApiError(500, error.message);
+
+  const shares = new Map<string, string[]>();
+  for (const row of (data || []) as { lesson_id: string; shared_with: string }[]) {
+    const key = String(row.lesson_id);
+    const list = shares.get(key) || [];
+    list.push(String(row.shared_with));
+    shares.set(key, list);
+  }
+  return shares;
+}
 
 export async function fetchOwnLessons(userId: string): Promise<Lesson[]> {
   const { data, error } = await client()
@@ -128,7 +148,11 @@ export async function fetchOwnLessons(userId: string): Promise<Lesson[]> {
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
   if (error) throw new ApiError(500, error.message);
-  return ((data || []) as LessonRow[]).map((row) => rowToLesson(row));
+
+  const shares = await fetchSharesByOwner(userId);
+  return ((data || []) as LessonRow[]).map((row) =>
+    rowToLesson(row, false, shares.get(String(row.id)) || [])
+  );
 }
 
 export async function fetchPublicLessons(excludeUserId?: string): Promise<Lesson[]> {
@@ -138,6 +162,96 @@ export async function fetchPublicLessons(excludeUserId?: string): Promise<Lesson
   if (error) throw new ApiError(500, error.message);
   // Bài public không được lộ trạng thái học của chủ bài.
   return ((data || []) as LessonRow[]).map((row) => rowToLesson(row, true));
+}
+
+/** Bài của người khác được chia sẻ riêng cho user này. */
+export async function fetchSharedLessons(userId: string): Promise<Lesson[]> {
+  const { data: shareRows, error: shareError } = await client()
+    .from('lesson_shares')
+    .select('owner_id, lesson_id')
+    .eq('shared_with', userId);
+  if (shareError) throw new ApiError(500, shareError.message);
+
+  const shares = (shareRows || []) as { owner_id: string; lesson_id: string }[];
+  if (shares.length === 0) return [];
+
+  const pairs = new Set(shares.map((row) => `${row.owner_id}:${row.lesson_id}`));
+  const ownerIds = [...new Set(shares.map((row) => String(row.owner_id)))];
+
+  const { data, error } = await client()
+    .from('lessons')
+    .select(LESSON_COLUMNS)
+    .in('user_id', ownerIds)
+    .order('created_at', { ascending: true });
+  if (error) throw new ApiError(500, error.message);
+
+  // Không lộ trạng thái học của chủ bài.
+  return ((data || []) as LessonRow[])
+    .filter((row) => pairs.has(`${row.user_id}:${row.id}`))
+    .map((row) => rowToLesson(row, true));
+}
+
+/** Danh sách tài khoản đang hoạt động (trừ chính mình) để chọn khi chia sẻ. */
+export async function listShareUsers(userId: string): Promise<ShareUser[]> {
+  const { data, error } = await client().rpc('list_share_users', { p_user_id: userId });
+  if (error) throw new ApiError(403, error.message);
+  return ((data || []) as Record<string, unknown>[]).map((row) => ({
+    id: String(row.id),
+    username: String(row.username ?? ''),
+    email: String(row.email ?? ''),
+  }));
+}
+
+/**
+ * Đặt chế độ chia sẻ cho một bài: công khai (mọi người) hoặc danh sách
+ * tài khoản cụ thể. Chỉ chủ bài mới gọi được (đã kiểm tra ở route).
+ */
+export async function updateLessonSharing(
+  lessonId: string,
+  userId: string,
+  isPublic: boolean,
+  sharedWith: string[]
+): Promise<void> {
+  const { data, error } = await client()
+    .from('lessons')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('id', lessonId)
+    .maybeSingle();
+  if (error) throw new ApiError(500, error.message);
+  if (!data) throw new ApiError(404, 'Không tìm thấy bài học của bạn.');
+
+  const { error: updateError } = await client()
+    .from('lessons')
+    .update({ is_public: isPublic, updated_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('id', lessonId);
+  if (updateError) throw new ApiError(500, updateError.message);
+
+  const { error: clearError } = await client()
+    .from('lesson_shares')
+    .delete()
+    .eq('owner_id', userId)
+    .eq('lesson_id', lessonId);
+  if (clearError) throw new ApiError(500, clearError.message);
+
+  if (isPublic) return;
+
+  const recipients = [...new Set(sharedWith)]
+    .map((id) => String(id || '').trim())
+    .filter((id) => id !== '' && id !== userId);
+  if (recipients.length === 0) return;
+
+  const { error: insertError } = await client()
+    .from('lesson_shares')
+    .insert(
+      recipients.map((recipient) => ({
+        owner_id: userId,
+        lesson_id: lessonId,
+        shared_with: recipient,
+      }))
+    );
+  if (insertError) throw new ApiError(500, insertError.message);
 }
 
 function lessonToRow(lesson: Lesson, userId: string) {
@@ -160,6 +274,13 @@ export async function upsertLesson(lesson: Lesson, userId: string): Promise<void
 }
 
 export async function deleteLesson(id: string, userId: string): Promise<void> {
+  const { error: shareError } = await client()
+    .from('lesson_shares')
+    .delete()
+    .eq('owner_id', userId)
+    .eq('lesson_id', id);
+  if (shareError) throw new ApiError(500, shareError.message);
+
   const { error } = await client().from('lessons').delete().eq('user_id', userId).eq('id', id);
   if (error) throw new ApiError(500, error.message);
 }

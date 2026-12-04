@@ -4,6 +4,7 @@ import {
   AdminStatsPoint,
   AuthUser,
   Lesson,
+  ShareUser,
 } from '../types';
 
 /** Phiên đăng nhập do API cấp: user + token tự ký. */
@@ -166,6 +167,33 @@ export async function fetchOwnLessons(): Promise<Lesson[]> {
 export async function fetchPublicLessons(): Promise<Lesson[]> {
   const data = await request<{ lessons: Lesson[] }>('/api/lessons/public');
   return data.lessons || [];
+}
+
+/** Bài của người khác được chia sẻ riêng cho tài khoản đang đăng nhập. */
+export async function fetchSharedLessons(): Promise<Lesson[]> {
+  const data = await request<{ lessons: Lesson[] }>('/api/lessons/shared');
+  return data.lessons || [];
+}
+
+/** Danh sách tài khoản (trừ chính mình) để chọn khi chia sẻ bài. */
+export async function fetchShareUsers(): Promise<ShareUser[]> {
+  const data = await request<{ users: ShareUser[] }>('/api/users');
+  return data.users || [];
+}
+
+/** Chia sẻ công khai (isPublic) hoặc cho danh sách tài khoản cụ thể. */
+export async function updateLessonSharing(
+  id: string,
+  isPublic: boolean,
+  sharedWith: string[]
+): Promise<void> {
+  await request<{ isPublic: boolean; sharedWith: string[] }>(
+    `/api/lessons/${encodeURIComponent(id)}/share`,
+    {
+      method: 'PUT',
+      body: jsonBody({ isPublic, sharedWith }),
+    }
+  );
 }
 
 export async function upsertLesson(lesson: Lesson): Promise<void> {

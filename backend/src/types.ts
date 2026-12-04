@@ -16,6 +16,15 @@ export interface Lesson {
   items: VocabItem[];
   ownerId?: string;
   isPublic?: boolean;
+  /** id các tài khoản được chia sẻ riêng (không gồm chủ bài). */
+  sharedWith?: string[];
+}
+
+/** Tài khoản khác dùng trong hộp thoại chia sẻ bài học. */
+export interface ShareUser {
+  id: string;
+  username: string;
+  email: string;
 }
 
 export type UserRole = 'user' | 'admin';
