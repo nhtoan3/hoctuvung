@@ -22,12 +22,11 @@ import {
 import {
   isLegacyMigrated,
   loadActiveKey,
-  loadCachedLessons,
   loadLegacyLessons,
   markLegacyMigrated,
   clearLegacyLessons,
+  purgeCachedLessons,
   saveActiveKey,
-  saveCachedLessons,
 } from './utils/lessonStorage';
 
 function lessonKey(lesson: Lesson): string {
@@ -68,6 +67,7 @@ export function App() {
     initial: string;
   } | null>(null);
   const [syncError, setSyncError] = useState<string>('');
+  const [lessonProgress, setLessonProgress] = useState<number | null>(null);
 
   interface DialogOptions {
     title: string;
@@ -155,12 +155,6 @@ export function App() {
         return;
       }
 
-      const cached = loadCachedLessons(user.id);
-      if (cached && !cancelled) {
-        ownLessonsRef.current = cached;
-        setOwnLessons(cached);
-      }
-
       try {
         let own = await fetchOwnLessons(user.id);
         if (cancelled) return;
@@ -213,7 +207,6 @@ export function App() {
         if (cancelled) return;
         ownLessonsRef.current = own;
         setOwnLessons(own);
-        saveCachedLessons(user.id, own);
       } catch (err) {
         if (!cancelled) reportSyncError(err);
       } finally {
@@ -226,6 +219,37 @@ export function App() {
       cancelled = true;
     };
   }, [authLoading, configured, user?.id, reportSyncError, requestDialog]);
+
+  // Bài học chỉ nằm trên Supabase; dọn các bản cache localStorage còn sót lại.
+  useEffect(() => {
+    purgeCachedLessons();
+  }, []);
+
+  // Thanh tiến trình nhỏ khi người dùng chọn bài khác.
+  useEffect(() => {
+    if (lessonProgress === null) return;
+    if (lessonProgress >= 100) {
+      const hide = window.setTimeout(() => setLessonProgress(null), 260);
+      return () => window.clearTimeout(hide);
+    }
+    const delay = lessonProgress < 60 ? 70 : 45;
+    const step = lessonProgress < 60 ? 17 : 9;
+    const timer = window.setTimeout(() => {
+      setLessonProgress((current) =>
+        current === null ? null : Math.min(100, current + step)
+      );
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [lessonProgress]);
+
+  const handleSelectLesson = useCallback(
+    (key: string) => {
+      if (!key || key === activeKey) return;
+      setLessonProgress(6);
+      setActiveKey(key);
+    },
+    [activeKey]
+  );
 
   const allLessons = useMemo(() => {
     const seen = new Set<string>();
@@ -298,7 +322,6 @@ export function App() {
       );
       ownLessonsRef.current = next;
       setOwnLessons(next);
-      saveCachedLessons(user.id, next);
 
       const updated = next.find(
         (lesson) => lesson.id === lessonId && lesson.ownerId === user.id
@@ -391,7 +414,6 @@ export function App() {
       const next = [...ownLessonsRef.current, newLesson];
       ownLessonsRef.current = next;
       setOwnLessons(next);
-      saveCachedLessons(user.id, next);
       setActiveKey(lessonKey(newLesson));
       setCurrentTab('table');
       setImportModalOpen(true);
@@ -440,7 +462,6 @@ export function App() {
     );
     ownLessonsRef.current = remaining;
     setOwnLessons(remaining);
-    saveCachedLessons(user.id, remaining);
     setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
     deleteLessonFromSupabase(activeLesson.id, user.id)
       .then(() => setSyncError(''))
@@ -537,7 +558,6 @@ export function App() {
         await syncAllLessonsToSupabase(stamped, user.id);
         ownLessonsRef.current = stamped;
         setOwnLessons(stamped);
-        saveCachedLessons(user.id, stamped);
         setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
       } else {
         // Gộp theo tên: bài đã có thì cập nhật nội dung, không tạo bản trùng.
@@ -563,7 +583,6 @@ export function App() {
         const next = [...merged.values()];
         ownLessonsRef.current = next;
         setOwnLessons(next);
-        saveCachedLessons(user.id, next);
         const focus = stamped[0] ? merged.get(nameKey(stamped[0].name)) : undefined;
         setActiveKey(focus ? lessonKey(focus) : '');
       }
@@ -611,6 +630,20 @@ export function App() {
 
   return (
     <div className="container">
+      {/* Thanh tiến trình khi chuyển bài */}
+      {lessonProgress !== null && (
+        <div
+          className={`lesson-progress ${lessonProgress >= 100 ? 'is-done' : ''}`}
+          role="progressbar"
+          aria-label="Đang tải bài học"
+          aria-valuenow={lessonProgress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="lesson-progress-fill" style={{ width: `${lessonProgress}%` }} />
+        </div>
+      )}
+
       {/* App Brand Bar */}
       <div className="brand-bar">
         <div className="brand-logo" aria-hidden="true">
@@ -691,7 +724,7 @@ export function App() {
             <select
               className="lesson-select"
               value={activeLesson ? lessonKey(activeLesson) : ''}
-              onChange={(e) => setActiveKey(e.target.value)}
+              onChange={(e) => handleSelectLesson(e.target.value)}
             >
               {ownLessons.length > 0 && (
                 <optgroup label="Bài của tôi">
@@ -715,6 +748,13 @@ export function App() {
             </select>
           ) : (
             <span className="lesson-empty">Chưa có bài học</span>
+          )}
+
+          {lessonProgress !== null && (
+            <span className="lesson-loading-pill" aria-hidden="true">
+              <span className="lesson-loading-dot" />
+              Đang tải bài…
+            </span>
           )}
 
           {user && (

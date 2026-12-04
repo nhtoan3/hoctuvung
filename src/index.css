@@ -82,6 +82,111 @@ body {
   gap: 8px;
 }
 
+/* Thanh tiến trình mỗi khi chọn bài khác */
+.lesson-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 3000;
+  background: rgba(49, 106, 112, 0.12);
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.lesson-progress.is-done {
+  opacity: 0;
+}
+
+.lesson-progress-fill {
+  height: 100%;
+  width: 0;
+  position: relative;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, #3A7E85, #316A70 55%, #5FB3A1);
+  box-shadow: 0 0 10px rgba(49, 106, 112, 0.55);
+  transition: width 0.18s ease-out;
+  overflow: hidden;
+}
+
+/* Vệt sáng chạy dọc thanh tiến trình */
+.lesson-progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: lesson-progress-shine 1s linear infinite;
+}
+
+@keyframes lesson-progress-shine {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Nhãn "Đang tải bài..." trong thanh bài học */
+.lesson-loading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid rgba(49, 106, 112, 0.25);
+  animation: lesson-pill-in 0.18s ease-out;
+}
+
+.lesson-loading-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: lesson-dot-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes lesson-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lesson-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-progress-fill::after,
+  .lesson-loading-dot {
+    animation: none;
+  }
+}
+
 /* Lesson Bar */
 .lesson-bar {
   background: var(--surface);

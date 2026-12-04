@@ -27,7 +27,7 @@
 | Khách dùng Flashcard/Quiz/Bút thuận | Có, nhưng **không lưu tiến độ** |
 | Admin xem nội dung từ vựng của user khác | Không — chỉ metadata báo cáo |
 | Nguồn xác thực | Supabase Auth (Google + email/password) |
-| Nguồn dữ liệu khi đã đăng nhập | Supabase là chính, localStorage là cache |
+| Nguồn dữ liệu khi đã đăng nhập | Supabase là nguồn duy nhất, **không cache bài học trong localStorage** |
 | Khóa bài học | Composite `(user_id, id)` |
 | Múi giờ báo cáo | `Asia/Ho_Chi_Minh` |
 
@@ -130,7 +130,7 @@ Tất cả RPC: `security definer`, `revoke` khỏi `public`/`anon`, chỉ `gran
 | `src/auth/AuthProvider.tsx` | ✅ | Session, user, profile, `isAdmin`, đăng nhập/đăng xuất |
 | `src/components/AuthModal.tsx` | ✅ | Google + email/password, đăng ký |
 | `src/components/AdminReports.tsx` | ⬜ Phase 4 | Dashboard báo cáo admin |
-| `src/utils/lessonStorage.ts` | ✅ | Cache localStorage theo user + migrate dữ liệu cũ |
+| `src/utils/lessonStorage.ts` | ✅ | Khóa bài đang chọn, cờ migrate dữ liệu cũ, dọn cache cũ (không lưu bài học) |
 
 Quyền được tính trực tiếp trong `App.tsx` (`canEdit = user && activeLesson.ownerId === user.id`), không cần file `permissions.ts` riêng.
 

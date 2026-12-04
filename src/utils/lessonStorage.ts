@@ -16,14 +16,6 @@ function readJson<T>(key: string): T | null {
   }
 }
 
-function writeJson(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Bỏ qua lỗi quota / chế độ riêng tư.
-  }
-}
-
 function isLessonArray(value: unknown): value is Lesson[] {
   return (
     Array.isArray(value) &&
@@ -43,13 +35,21 @@ export function loadLegacyLessons(): Lesson[] | null {
   return isLessonArray(value) ? value : null;
 }
 
-export function loadCachedLessons(userId: string): Lesson[] | null {
-  const value = readJson<unknown>(CACHE_PREFIX + userId);
-  return isLessonArray(value) ? value : null;
-}
-
-export function saveCachedLessons(userId: string, lessons: Lesson[]) {
-  writeJson(CACHE_PREFIX + userId, lessons);
+/**
+ * Bài học chỉ được lưu trên Supabase, không dùng localStorage nữa.
+ * Hàm này dọn các bản cache do phiên bản trước để lại trên máy.
+ */
+export function purgeCachedLessons() {
+  try {
+    const staleKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(CACHE_PREFIX)) staleKeys.push(key);
+    }
+    staleKeys.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Bỏ qua lỗi chế độ riêng tư / localStorage bị chặn.
+  }
 }
 
 export function loadActiveKey(scope: string): string | null {
