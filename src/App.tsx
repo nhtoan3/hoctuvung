@@ -578,7 +578,7 @@ export function App() {
       <div className="brand-bar">
         <div className="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="40" height="40">
-            <rect width="64" height="64" rx="14" fill="#234E52" />
+            <rect width="64" height="64" rx="14" fill="#316A70" />
             <rect
               x="4"
               y="4"
@@ -624,9 +624,29 @@ export function App() {
           <div className="brand-title">Từ vựng tiếng Trung</div>
           <div className="brand-sub">Học theo bài • Bút thuận • Flashcard • Trắc nghiệm</div>
         </div>
+
+        {/* Tài khoản: đăng nhập / hồ sơ / đăng xuất */}
+        <div className="brand-account">
+          {configured &&
+            (user ? (
+              <>
+                <span className="user-chip" title={user.email || user.username}>
+                  👤 {user.username || 'Tài khoản'}
+                </span>
+                {isAdmin && <span className="role-badge">Admin</span>}
+                <button className="btn" onClick={handleSignOut}>
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+                👤 Đăng nhập
+              </button>
+            ))}
+        </div>
       </div>
 
-      {/* Lesson + Account Bar */}
+      {/* Lesson Bar */}
       <div className="lesson-bar">
         <div className="lesson-bar-left">
           <span className="lesson-label">📚 Bài học:</span>
@@ -695,31 +715,15 @@ export function App() {
         </div>
 
         <div className="lesson-bar-right">
-          {configured &&
-            (user ? (
-              <>
-                <span className="user-chip" title={user.username || ''}>
-                  👤 {user.username || 'Tài khoản'}
-                </span>
-                {isAdmin && <span className="role-badge">Admin</span>}
-                {isAdmin && (
-                  <button
-                    className={`btn ${reportsOpen ? 'active' : ''}`}
-                    onClick={() => setReportsOpen((open) => !open)}
-                    title="Báo cáo bài học theo người dùng"
-                  >
-                    📊 Báo cáo
-                  </button>
-                )}
-                <button className="btn" onClick={handleSignOut}>
-                  Đăng xuất
-                </button>
-              </>
-            ) : (
-              <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
-                👤 Đăng nhập
-              </button>
-            ))}
+          {isAdmin && (
+            <button
+              className={`btn ${reportsOpen ? 'active' : ''}`}
+              onClick={() => setReportsOpen((open) => !open)}
+              title="Báo cáo bài học theo người dùng"
+            >
+              📊 Báo cáo
+            </button>
+          )}
 
           <button className="btn" onClick={() => setSupabaseModalOpen(true)}>
             ☁️ Supabase

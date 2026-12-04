@@ -110,12 +110,12 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
             delayBetweenStrokes: 300,
             strokeColor: '#1C2833',
             outlineColor: '#DCE3E6',
-            drawingColor: '#234E52',
+            drawingColor: '#316A70',
             drawingWidth: 6,
             charDataLoader: (_c, onLoad) => onLoad(data),
           };
           if (useRadicalColor) {
-            writerOpts.radicalColor = '#234E52';
+            writerOpts.radicalColor = '#316A70';
           }
 
           const writer = HanziWriter.create(tianzigeRef.current, char, writerOpts);
@@ -176,7 +176,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
         const isNewest = i === clamped - 1;
         let fill = '#1C2833';
         if (isNewest) fill = '#C0392B';
-        else if (radSet.has(i)) fill = '#234E52';
+        else if (radSet.has(i)) fill = '#316A70';
         pathsHtml += `<path d="${charData.strokes[i]}" fill="${fill}"></path>`;
       }
       const startPt = charData.medians?.[clamped - 1]?.[0];
@@ -248,7 +248,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
       padding: 12,
       showOutline: true,
       showCharacter: false,
-      strokeColor: '#234E52',
+      strokeColor: '#316A70',
       outlineColor: '#DCE3E6',
       drawingColor: '#C0392B',
       drawingWidth: 7,
@@ -349,7 +349,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
                 {offlineMode && (
                   <div
                     className="hanzi-font"
-                    style={{ fontSize: '7.5rem', fontWeight: 700, color: '#234E52', lineHeight: 1 }}
+                    style={{ fontSize: '7.5rem', fontWeight: 700, color: '#316A70', lineHeight: 1 }}
                   >
                     {activeChar}
                   </div>
@@ -474,7 +474,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
                               const isCurrent = i === stepIdx;
                               let fill = '#1C2833';
                               if (isCurrent) fill = '#C0392B';
-                              else if (radSet.has(i)) fill = '#234E52';
+                              else if (radSet.has(i)) fill = '#316A70';
                               return <path key={i} d={d} fill={fill} />;
                             })}
                             {startPt && (

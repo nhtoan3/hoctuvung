@@ -1,6 +1,6 @@
 :root {
-  --primary: #234E52;
-  --primary-light: #316A70;
+  --primary: #316A70;
+  --primary-light: #3A7E85;
   --primary-soft: #EBF3F3;
   --bg: #F6F8F9;
   --surface: #FFFFFF;
@@ -43,6 +43,7 @@ body {
 /* Brand Bar */
 .brand-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
@@ -54,7 +55,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 2px 4px rgba(35, 78, 82, 0.18));
+  filter: drop-shadow(0 2px 4px rgba(49, 106, 112, 0.18));
 }
 
 .brand-title {
@@ -69,6 +70,16 @@ body {
   font-size: 0.82rem;
   color: var(--text-muted);
   font-weight: 500;
+}
+
+/* Cụm tài khoản ở góc phải header */
+.brand-account {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* Lesson Bar */
@@ -735,13 +746,13 @@ td {
   width: 210px;
   height: 210px;
   background-color: #FFFFFF;
-  border: 2px solid #234E52;
+  border: 2px solid #316A70;
   border-radius: 8px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 0 0 1px rgba(35, 78, 82, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(49, 106, 112, 0.08);
   background-image:
     linear-gradient(to right, transparent 49.5%, rgba(192, 57, 43, 0.22) 49.5%, rgba(192, 57, 43, 0.22) 50.5%, transparent 50.5%),
     linear-gradient(to bottom, transparent 49.5%, rgba(192, 57, 43, 0.22) 49.5%, rgba(192, 57, 43, 0.22) 50.5%, transparent 50.5%),
@@ -1168,7 +1179,7 @@ td {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 4px 10px rgba(35, 78, 82, 0.22);
+  box-shadow: 0 4px 10px rgba(49, 106, 112, 0.22);
   transition: transform 0.15s, background 0.15s;
 }
 
@@ -1722,6 +1733,16 @@ td {
 @media (max-width: 720px) {
   body {
     padding: 12px 10px 36px;
+  }
+
+  .brand-account {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .user-chip {
+    max-width: 100%;
   }
 
   .lesson-bar {
