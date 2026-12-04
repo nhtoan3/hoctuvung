@@ -22,31 +22,39 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   isAdmin,
   onLessonSelect,
 }) => {
-  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(true);
 
-  return isMenuOpen ? (
-    <div style={{ padding: '20px', maxHeight: '80vh', overflowY: 'auto' }}>
-      <h3 style={{ margin: '0 0 12px 0', fontSize: '1.2rem' }}>Tuvung</h3>
-      <p style={{ margin: '0 0 12px 0' }}>Chọn bài học</p>
-      <button
-        style={{ marginBottom: '12px' }}
-        onClick={() => setIsMenuOpen(false)}
-      >
-        Đóng
-      </button>
+  return open ? (
+    <div
+      style={{
+        position: 'fixed',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: '280px',
+        background: 'var(--bg)',
+        borderRight: '1px solid',
+        zIndex: 100,
+        padding: '20px',
+      }}
+    >
+      <div style={{ marginBottom: '16px' }}>
+        <strong>Tuvung</strong>
+        <button
+          style={{ marginLeft: '8px', padding: '4px 8px' }}
+          onClick={() => setOpen(false)}
+        >
+          ✕
+        </button>
+      </div>
 
-      {/* Danh sách bài công khai */}
-      {publicLessons.length > 0 && (
-        <div style={{ marginBottom: '12px' }}>
-          <strong style={{ color: 'var(--primary)' }}>Công khai</strong>
-          {publicLessons.map((lesson) => (
+      <div style={{ marginBottom: '12px' }}>
+        <strong>Công khai</strong>
+        {publicLessons.length > 0 ? (
+          publicLessons.map((lesson) => (
             <div
               key={lesson.ownerId + ':' + lesson.id}
-              style={{
-                margin: '4px 0',
-                padding: '4px 0',
-                borderBottom: '1px solid var(--border)',
-              }}
+              style={{ margin: '4px 0', padding: '4px 0', borderBottom: '1px solid' }}
             >
               <a
                 href="#"
@@ -54,20 +62,21 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
                 onClick={() => {
                   const key = lesson.ownerId + ':' + lesson.id;
                   onLessonSelect(lesson);
-                  setIsMenuOpen(false);
+                  setOpen(false);
                 }}
               >
                 {lesson.name}
               </a>
             </div>
-          ))}
-        </div>
-      )}
+          ))
+        ) : (
+          <span>Chưa có bài công khai</span>
+        )}
+      </div>
 
-      {/* Danh sách bài của tôi */}
-      {ownLessons.length > 0 && (
+      {ownLessons.length > 0 ? (
         <div>
-          <strong style={{ color: 'var(--primary)' }}>Bài học của tôi</strong>
+          <strong>Bài học của tôi</strong>
           <select
             style={{ width: '100%', padding: '8px', marginTop: '4px' }}
             onChange={(e) => {
@@ -81,7 +90,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
                 );
                 if (lesson) {
                   onLessonSelect(lesson);
-                  setIsMenuOpen(false);
+                  setOpen(false);
                 }
               }
             }}
@@ -94,12 +103,8 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             ))}
           </select>
         </div>
-      )}
-
-      {ownLessons.length === 0 && (
-        <p style={{ margin: '8px 0', color: 'var(--text-muted)' }}>
-          Chưa có bài học
-        </p>
+      ) : (
+        <p style={{ margin: '8px 0' }}>Chưa có bài học</p>
       )}
     </div>
   ) : null;
