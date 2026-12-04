@@ -10,6 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping API health endpoint
+        env:
+          API_URL: ${{ secrets.RENDER_API_URL }}
         run: |
-          curl -fsS https://tuvung-api.onrender.com/api/health > /dev/null
+          if [ -z "$API_URL" ]; then
+            echo "❌ Chưa set secret RENDER_API_URL (ví dụ: https://tuvung-api.onrender.com)"
+            exit 1
+          fi
+          curl -fsS "$API_URL/api/health" > /dev/null
           echo "✅ Ping thành công lúc $(date -u +"%Y-%m-%d %H:%M:%S UTC")"
