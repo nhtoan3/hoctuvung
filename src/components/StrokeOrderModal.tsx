@@ -15,6 +15,16 @@ interface CharStrokeData {
   radStrokes?: number[];
 }
 
+type CardMode = 'animate' | 'manual' | 'quiz';
+
+const CHAR_SIZE = 200;
+const STROKE_COLORS = {
+  done: '#1C2833',
+  current: '#C0392B',
+  radical: '#316A70',
+  outline: '#E5EBEB',
+};
+
 const charDataCache: Record<string, CharStrokeData> = {};
 
 function customCharDataLoader(
@@ -59,140 +69,304 @@ function getSvgTransformForSize(size: number, pad: number): string {
   return `translate(${pad}, ${yOffset}) scale(${scale}, -${scale})`;
 }
 
+interface StrokeCharCardProps {
+  char: string;
+  index: number;
+  speed: number;
+  highlightRadical: boolean;
+  replayToken: number;
+}
+
+/** Một ô chữ Điền cho một chữ Hán, tự tải dữ liệu nét và mô phỏng riêng. */
+const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
+  char,
+  index,
+  speed,
+  highlightRadical,
+  replayToken,
+}) => {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const writerRef = useRef<HanziWriter | null>(null);
+
+  const [data, setData] = useState<CharStrokeData | null>(null);
+  const [mode, setMode] = useState<CardMode>('animate');
+  const [manualStep, setManualStep] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const [status, setStatus] = useState('Đang tải dữ liệu nét viết...');
+  const [playNonce, setPlayNonce] = useState(0);
+
+  // Tải dữ liệu nét của chữ này (có cache dùng chung).
+  useEffect(() => {
+    let cancelled = false;
+    setData(null);
+    setOffline(false);
+    setMode('animate');
+    setManualStep(0);
+    setStatus(`Đang tải nét viết chữ "${char}"...`);
+
+    customCharDataLoader(
+      char,
+      (loaded) => {
+        if (cancelled) return;
+        setData(loaded);
+        setManualStep(loaded.strokes.length);
+      },
+      () => {
+        if (cancelled) return;
+        setOffline(true);
+        setStatus('Offline: kết nối Internet để xem mô phỏng nét động');
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [char]);
+
+  // Mô phỏng toàn bộ nét khi có dữ liệu, hoặc khi đổi tốc độ / phát lại.
+  useEffect(() => {
+    if (mode !== 'animate' || !data || !boxRef.current) return;
+    const box = boxRef.current;
+    box.innerHTML = '';
+
+    const writerOpts: Parameters<typeof HanziWriter.create>[2] = {
+      width: CHAR_SIZE,
+      height: CHAR_SIZE,
+      padding: 12,
+      showOutline: true,
+      showCharacter: false,
+      strokeAnimationSpeed: speed,
+      delayBetweenStrokes: 300,
+      strokeColor: STROKE_COLORS.done,
+      outlineColor: '#DCE3E6',
+      drawingColor: '#316A70',
+      drawingWidth: 6,
+      charDataLoader: (_c, onLoad) => onLoad(data),
+    };
+    if (highlightRadical) writerOpts.radicalColor = STROKE_COLORS.radical;
+
+    const writer = HanziWriter.create(box, char, writerOpts);
+    writerRef.current = writer;
+    setManualStep(data.strokes.length);
+    setStatus(`Đang mô phỏng chữ "${char}" (${data.strokes.length} nét)...`);
+
+    writer.animateCharacter({
+      onComplete: () => setStatus(`Hoàn thành (${data.strokes.length} nét)`),
+    });
+  }, [data, char, speed, highlightRadical, replayToken, playNonce, mode]);
+
+  const renderManualStep = useCallback(
+    (targetStep: number) => {
+      if (!data || !boxRef.current) return;
+      writerRef.current?.cancelQuiz();
+      setMode('manual');
+
+      const total = data.strokes.length;
+      const clamped = Math.max(1, Math.min(total, targetStep));
+      setManualStep(clamped);
+
+      const radSet = new Set(highlightRadical ? data.radStrokes || [] : []);
+      const transform = getSvgTransformForSize(CHAR_SIZE, 12);
+
+      let paths = '';
+      for (let i = 0; i < total; i++) {
+        paths += `<path d="${data.strokes[i]}" fill="${STROKE_COLORS.outline}"></path>`;
+      }
+      for (let i = 0; i < clamped; i++) {
+        const isCurrent = i === clamped - 1;
+        let fill = STROKE_COLORS.done;
+        if (isCurrent) fill = STROKE_COLORS.current;
+        else if (radSet.has(i)) fill = STROKE_COLORS.radical;
+        paths += `<path d="${data.strokes[i]}" fill="${fill}"></path>`;
+      }
+      const start = data.medians?.[clamped - 1]?.[0];
+      if (start) {
+        paths += `<circle cx="${start[0]}" cy="${start[1]}" r="34" fill="#27AE60" stroke="#FFFFFF" stroke-width="14"></circle>`;
+      }
+
+      boxRef.current.innerHTML = `
+        <svg width="${CHAR_SIZE}" height="${CHAR_SIZE}" viewBox="0 0 ${CHAR_SIZE} ${CHAR_SIZE}">
+          <g transform="${transform}">${paths}</g>
+        </svg>
+      `;
+      setStatus(`Nét ${clamped} / ${total} (chấm xanh = điểm đặt bút)`);
+    },
+    [data, highlightRadical]
+  );
+
+  // Đổi màu bộ thủ khi đang xem từng nét.
+  useEffect(() => {
+    if (mode === 'manual' && manualStep > 0) renderManualStep(manualStep);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightRadical]);
+
+  // Đổi tốc độ thì chạy lại mô phỏng, kể cả khi đang xem từng nét hoặc tập viết.
+  const firstSpeedRef = useRef(true);
+  useEffect(() => {
+    if (firstSpeedRef.current) {
+      firstSpeedRef.current = false;
+      return;
+    }
+    setMode('animate');
+  }, [speed]);
+
+  // "Viết lại tất cả" cũng đưa các ô đang xem nét / tập viết về mô phỏng.
+  const firstReplayRef = useRef(true);
+  useEffect(() => {
+    if (firstReplayRef.current) {
+      firstReplayRef.current = false;
+      return;
+    }
+    setMode('animate');
+  }, [replayToken]);
+
+  const handlePractice = () => {
+    if (!data || !boxRef.current) return;
+    writerRef.current?.cancelQuiz();
+    setMode('quiz');
+    boxRef.current.innerHTML = '';
+
+    const writer = HanziWriter.create(boxRef.current, char, {
+      width: CHAR_SIZE,
+      height: CHAR_SIZE,
+      padding: 12,
+      showOutline: true,
+      showCharacter: false,
+      strokeColor: STROKE_COLORS.radical,
+      outlineColor: '#DCE3E6',
+      drawingColor: STROKE_COLORS.current,
+      drawingWidth: 7,
+      showHintAfterMisses: 2,
+      charDataLoader: (_c, onLoad) => onLoad(data),
+    });
+    writerRef.current = writer;
+
+    setStatus(`✍️ Viết nét 1 / ${data.strokes.length}`);
+    writer.quiz({
+      onCorrectStroke: (strokeData) => {
+        const nextNum = strokeData.strokeNum + 2;
+        const total = data.strokes.length;
+        if (nextNum <= total) setStatus(`✅ Đúng! Viết tiếp nét ${nextNum} / ${total}`);
+      },
+      onMistake: () => setStatus('❌ Sai thứ tự hoặc hướng nét — thử lại nét này!'),
+      onComplete: (summary) =>
+        setStatus(`🎉 Hoàn thành chữ "${char}"! (sai ${summary.totalMistakes} lần)`),
+    });
+  };
+
+  const radSet = new Set(highlightRadical && data ? data.radStrokes || [] : []);
+  const stepTransform = getSvgTransformForSize(54, 5);
+
+  return (
+    <div className="stroke-char-card">
+      <div className="stroke-char-head">
+        <span className="stroke-char-index">Chữ {index + 1}</span>
+        <span className="stroke-count-badge">
+          {offline ? 'Offline' : data ? `${data.strokes.length} nét` : '…'}
+        </span>
+      </div>
+
+      <div className="stroke-char-box">
+        <div className="tianzige-box" ref={boxRef} />
+        {offline && <span className="stroke-offline-glyph hanzi-font">{char}</span>}
+      </div>
+
+      <div className="stroke-status-text">{status}</div>
+
+      <div className="stroke-char-actions">
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            setMode('animate');
+            setPlayNonce((n) => n + 1);
+          }}
+        >
+          ▶️ Viết lại
+        </button>
+        <button
+          className="btn"
+          disabled={!data}
+          onClick={() => renderManualStep(manualStep > 1 ? manualStep - 1 : 1)}
+        >
+          ⬅️ Nét trước
+        </button>
+        <button
+          className="btn"
+          disabled={!data}
+          onClick={() =>
+            data && renderManualStep(manualStep < data.strokes.length ? manualStep + 1 : 1)
+          }
+        >
+          Nét tiếp ➡️
+        </button>
+        <button className="btn" disabled={!data} onClick={handlePractice}>
+          ✍️ Tập viết
+        </button>
+      </div>
+
+      {data && (
+        <div className="stroke-steps-strip">
+          {data.strokes.map((_, stepIdx) => {
+            const startPt = data.medians?.[stepIdx]?.[0];
+            return (
+              <div
+                key={stepIdx}
+                className={`step-card ${
+                  mode === 'manual' && manualStep === stepIdx + 1 ? 'active-step' : ''
+                }`}
+                title={`Xem nét ${stepIdx + 1} & điểm đặt bút`}
+                onClick={() => renderManualStep(stepIdx + 1)}
+              >
+                <svg className="step-mini-grid" viewBox="0 0 54 54">
+                  <g transform={stepTransform}>
+                    {data.strokes.slice(0, stepIdx + 1).map((d, i) => {
+                      const isCurrent = i === stepIdx;
+                      let fill = STROKE_COLORS.done;
+                      if (isCurrent) fill = STROKE_COLORS.current;
+                      else if (radSet.has(i)) fill = STROKE_COLORS.radical;
+                      return <path key={i} d={d} fill={fill} />;
+                    })}
+                    {startPt && (
+                      <circle
+                        cx={startPt[0]}
+                        cy={startPt[1]}
+                        r={48}
+                        fill="#27AE60"
+                        stroke="#FFFFFF"
+                        strokeWidth={14}
+                      />
+                    )}
+                  </g>
+                </svg>
+                <span className="step-num">Nét {stepIdx + 1}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
   item,
   onClose,
   onPlayAudio,
 }) => {
   const [chars, setChars] = useState<string[]>([]);
-  const [activeCharIdx, setActiveCharIdx] = useState(0);
-  const [charData, setCharData] = useState<CharStrokeData | null>(null);
-  const [manualStep, setManualStep] = useState(0);
   const [animSpeed, setAnimSpeed] = useState(1.0);
-  const [quizActive, setQuizActive] = useState(false);
   const [highlightRadical, setHighlightRadical] = useState(true);
-  const [statusText, setStatusText] = useState('Đang tải dữ liệu nét viết...');
-  const [offlineMode, setOfflineMode] = useState(false);
-
-  const tianzigeRef = useRef<HTMLDivElement | null>(null);
-  const hwInstanceRef = useRef<HanziWriter | null>(null);
-  const sequencePlayingRef = useRef(false);
-
-  const loadCharacter = useCallback(
-    (char: string, speed: number, useRadicalColor: boolean, onAnimFinish?: () => void) => {
-      const target = tianzigeRef.current;
-      if (!target) return;
-      target.innerHTML = '';
-      hwInstanceRef.current = null;
-      setCharData(null);
-      setManualStep(0);
-      setQuizActive(false);
-      setOfflineMode(false);
-      setStatusText(`Đang tải nét viết chữ "${char}"...`);
-
-      customCharDataLoader(
-        char,
-        (data) => {
-          setCharData(data);
-          const totalStrokes = data.strokes.length;
-          setManualStep(totalStrokes);
-
-          if (!tianzigeRef.current) return;
-          tianzigeRef.current.innerHTML = '';
-
-          const writerOpts: Parameters<typeof HanziWriter.create>[2] = {
-            width: 206,
-            height: 206,
-            padding: 12,
-            showOutline: true,
-            showCharacter: false,
-            strokeAnimationSpeed: speed,
-            delayBetweenStrokes: 300,
-            strokeColor: '#1C2833',
-            outlineColor: '#DCE3E6',
-            drawingColor: '#316A70',
-            drawingWidth: 6,
-            charDataLoader: (_c, onLoad) => onLoad(data),
-          };
-          if (useRadicalColor) {
-            writerOpts.radicalColor = '#316A70';
-          }
-
-          const writer = HanziWriter.create(tianzigeRef.current, char, writerOpts);
-          hwInstanceRef.current = writer;
-
-          setStatusText(`Đang mô phỏng chữ "${char}" (${totalStrokes} nét)...`);
-          writer.animateCharacter({
-            onComplete: () => {
-              setStatusText(
-                `Hoàn thành (${totalStrokes} nét) — Bấm từng ô nét bên phải hoặc "Tự tập viết"`
-              );
-              onAnimFinish?.();
-            },
-          });
-        },
-        () => {
-          setOfflineMode(true);
-          setStatusText('Chế độ offline: Kết nối Internet để xem mô phỏng nét động');
-        }
-      );
-    },
-    []
-  );
+  const [replayToken, setReplayToken] = useState(0);
 
   useEffect(() => {
     if (!item) {
-      sequencePlayingRef.current = false;
+      setChars([]);
       return;
     }
     const extracted = Array.from(item.hanzi).filter((ch) => /[\u4e00-\u9fff]/.test(ch));
-    const list = extracted.length > 0 ? extracted : Array.from(item.hanzi);
-    setChars(list);
-    setActiveCharIdx(0);
-    sequencePlayingRef.current = false;
-    if (list[0]) {
-      loadCharacter(list[0], animSpeed, highlightRadical);
-    }
-  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const showSpecificStroke = useCallback(
-    (targetStep: number) => {
-      if (!charData || !tianzigeRef.current) return;
-      setQuizActive(false);
-      const total = charData.strokes.length;
-      const clamped = Math.max(1, Math.min(total, targetStep));
-      setManualStep(clamped);
-      hwInstanceRef.current = null;
-
-      const radSet = new Set(highlightRadical ? charData.radStrokes || [] : []);
-      const size = 206;
-      const transformStr = getSvgTransformForSize(size, 12);
-
-      let pathsHtml = '';
-      for (let i = 0; i < total; i++) {
-        pathsHtml += `<path d="${charData.strokes[i]}" fill="#E5EBEB"></path>`;
-      }
-      for (let i = 0; i < clamped; i++) {
-        const isNewest = i === clamped - 1;
-        let fill = '#1C2833';
-        if (isNewest) fill = '#C0392B';
-        else if (radSet.has(i)) fill = '#316A70';
-        pathsHtml += `<path d="${charData.strokes[i]}" fill="${fill}"></path>`;
-      }
-      const startPt = charData.medians?.[clamped - 1]?.[0];
-      if (startPt) {
-        pathsHtml += `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="34" fill="#27AE60" stroke="#FFFFFF" stroke-width="14"></circle>`;
-      }
-
-      tianzigeRef.current.innerHTML = `
-        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-          <g transform="${transformStr}">${pathsHtml}</g>
-        </svg>
-      `;
-      setStatusText(`Nét ${clamped} / ${total} (Chấm xanh = điểm đặt bút)`);
-    },
-    [charData, highlightRadical]
-  );
+    setChars(extracted.length > 0 ? extracted : Array.from(item.hanzi));
+    setReplayToken(0);
+  }, [item]);
 
   useEffect(() => {
     if (!item) return;
@@ -200,83 +374,13 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowRight' && charData) {
-        e.preventDefault();
-        const next = manualStep < charData.strokes.length ? manualStep + 1 : 1;
-        showSpecificStroke(next);
-      } else if (e.key === 'ArrowLeft' && charData) {
-        e.preventDefault();
-        const prev = manualStep > 1 ? manualStep - 1 : 1;
-        showSpecificStroke(prev);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [item, charData, manualStep, onClose, showSpecificStroke]);
+  }, [item, onClose]);
 
   if (!item) return null;
-
-  const activeChar = chars[activeCharIdx] || item.hanzi[0] || '';
-
-  const playFullWordSequence = (idx = 0) => {
-    if (idx >= chars.length) {
-      sequencePlayingRef.current = false;
-      return;
-    }
-    sequencePlayingRef.current = true;
-    setActiveCharIdx(idx);
-    loadCharacter(chars[idx], animSpeed, highlightRadical, () => {
-      if (sequencePlayingRef.current && idx + 1 < chars.length) {
-        setTimeout(() => {
-          if (sequencePlayingRef.current) playFullWordSequence(idx + 1);
-        }, 450);
-      } else {
-        sequencePlayingRef.current = false;
-      }
-    });
-  };
-
-  const handlePractice = () => {
-    if (!activeChar || !charData || !tianzigeRef.current) return;
-    sequencePlayingRef.current = false;
-    setQuizActive(true);
-    tianzigeRef.current.innerHTML = '';
-
-    const writer = HanziWriter.create(tianzigeRef.current, activeChar, {
-      width: 206,
-      height: 206,
-      padding: 12,
-      showOutline: true,
-      showCharacter: false,
-      strokeColor: '#316A70',
-      outlineColor: '#DCE3E6',
-      drawingColor: '#C0392B',
-      drawingWidth: 7,
-      showHintAfterMisses: 2,
-      charDataLoader: (_c, onLoad) => onLoad(charData),
-    });
-    hwInstanceRef.current = writer;
-
-    setStatusText(`✍️ Dùng chuột/ngón tay viết nét 1 / ${charData.strokes.length}`);
-    writer.quiz({
-      onCorrectStroke: (strokeData) => {
-        const nextNum = strokeData.strokeNum + 2;
-        const total = charData.strokes.length;
-        if (nextNum <= total) {
-          setStatusText(`✅ Đúng! Viết tiếp nét ${nextNum} / ${total}`);
-        }
-      },
-      onMistake: () => {
-        setStatusText('❌ Sai thứ tự hoặc hướng nét — Thử lại nét này nhé!');
-      },
-      onComplete: (summaryData) => {
-        setStatusText(`🎉 Hoàn thành chữ "${activeChar}"! (Sai ${summaryData.totalMistakes} lần)`);
-      },
-    });
-  };
-
-  const stepTransform = getSvgTransformForSize(54, 5);
-  const radSet = new Set(highlightRadical && charData ? charData.radStrokes || [] : []);
 
   return (
     <div
@@ -285,7 +389,12 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-dialog" role="dialog" aria-modal="true">
+      <div
+        className="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        style={{ maxWidth: 1000 }}
+      >
         <div className="modal-header">
           <div className="modal-word-info">
             <span className="modal-word-hanzi hanzi-font">{item.hanzi}</span>
@@ -303,39 +412,24 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
         <div className="modal-body">
           <div className="char-selector-bar">
             <div className="char-selector-left">
-              <span className="char-selector-label">Chữ Hán:</span>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {chars.map((ch, idx) => (
-                  <button
-                    key={idx}
-                    className={`char-tab hanzi-font ${idx === activeCharIdx ? 'active' : ''}`}
-                    onClick={() => {
-                      sequencePlayingRef.current = false;
-                      setActiveCharIdx(idx);
-                      loadCharacter(ch, animSpeed, highlightRadical);
-                    }}
-                  >
-                    {chars.length > 1 ? `${idx + 1}. ${ch}` : ch}
-                  </button>
-                ))}
-              </div>
+              <span className="char-selector-label">Cả cụm:</span>
+              <span className="stroke-phrase hanzi-font">{chars.join('')}</span>
+              <span className="stroke-count-badge">{chars.length} chữ</span>
             </div>
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {chars.length > 1 && (
-                <button className="btn" onClick={() => playFullWordSequence(0)}>
-                  ▶️ Viết cả từ
-                </button>
-              )}
+              <button className="btn" onClick={() => setReplayToken((t) => t + 1)}>
+                ▶️ Viết lại tất cả
+              </button>
+              <button
+                className={`btn ${animSpeed !== 1.0 ? 'active' : ''}`}
+                onClick={() => setAnimSpeed((s) => (s === 1.0 ? 0.5 : 1.0))}
+              >
+                🐢 Tốc độ: {animSpeed === 1.0 ? '1.0x' : '0.5x'}
+              </button>
               <button
                 className={`btn ${highlightRadical ? 'active' : ''}`}
-                onClick={() => {
-                  const next = !highlightRadical;
-                  setHighlightRadical(next);
-                  if (charData) {
-                    showSpecificStroke(manualStep || charData.strokes.length);
-                  }
-                }}
+                onClick={() => setHighlightRadical((v) => !v)}
                 title="Tô màu phân biệt nét thuộc bộ thủ"
               >
                 🎨 Tô màu bộ thủ
@@ -343,166 +437,41 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
             </div>
           </div>
 
-          <div className="stroke-workspace">
-            <div className="animator-panel">
-              <div className="tianzige-box" ref={tianzigeRef}>
-                {offlineMode && (
-                  <div
-                    className="hanzi-font"
-                    style={{ fontSize: '7.5rem', fontWeight: 700, color: '#316A70', lineHeight: 1 }}
-                  >
-                    {activeChar}
-                  </div>
-                )}
-              </div>
-              <div className="stroke-status-text">{statusText}</div>
+          <div className="stroke-all-grid">
+            {chars.map((ch, idx) => (
+              <StrokeCharCard
+                key={`${ch}-${idx}`}
+                char={ch}
+                index={idx}
+                speed={animSpeed}
+                highlightRadical={highlightRadical}
+                replayToken={replayToken}
+              />
+            ))}
+          </div>
 
-              <div className="animator-controls">
-                <button
-                  className="btn btn-primary"
-                  onClick={() => {
-                    sequencePlayingRef.current = false;
-                    loadCharacter(activeChar, animSpeed, highlightRadical);
-                  }}
-                >
-                  ▶️ Viết lại
-                </button>
-                <button
-                  className={`btn ${animSpeed !== 1.0 ? 'active' : ''}`}
-                  onClick={() => {
-                    const nextSpeed = animSpeed === 1.0 ? 0.5 : 1.0;
-                    setAnimSpeed(nextSpeed);
-                    if (!quizActive) loadCharacter(activeChar, nextSpeed, highlightRadical);
-                  }}
-                >
-                  🐢 Tốc độ: {animSpeed === 1.0 ? '1.0x' : '0.5x'}
-                </button>
-                <button
-                  className="btn"
-                  disabled={!charData}
-                  onClick={() => {
-                    sequencePlayingRef.current = false;
-                    showSpecificStroke(manualStep > 1 ? manualStep - 1 : 1);
-                  }}
-                >
-                  ⬅️ Nét trước
-                </button>
-                <button
-                  className="btn"
-                  disabled={!charData}
-                  onClick={() => {
-                    if (!charData) return;
-                    sequencePlayingRef.current = false;
-                    const total = charData.strokes.length;
-                    showSpecificStroke(manualStep < total ? manualStep + 1 : 1);
-                  }}
-                >
-                  Nét tiếp ➡️
-                </button>
-                <button
-                  className={`btn btn-full ${quizActive ? 'active' : ''}`}
-                  disabled={!charData}
-                  onClick={handlePractice}
-                >
-                  ✍️ Tự tập viết trên ô chữ Điền
-                </button>
-              </div>
+          <div className="stroke-footer">
+            <div className="stroke-legend">
+              <span>
+                <i className="legend-dot" style={{ background: '#1C2833' }} />
+                Nét đã viết
+              </span>
+              <span>
+                <i className="legend-dot" style={{ background: '#C0392B' }} />
+                Nét đang viết
+              </span>
+              <span>
+                <i className="legend-circle" />
+                Điểm đặt bút
+              </span>
             </div>
 
-            <div className="sequence-panel">
-              <div className="sequence-header">
-                <span className="sequence-title">
-                  {offlineMode
-                    ? `Quy tắc bút thuận cơ bản (${activeChar})`
-                    : `Thứ tự từng nét chữ: ${activeChar}`}
-                </span>
-                <span className="stroke-count-badge">
-                  {offlineMode ? 'Offline' : `${charData?.strokes.length || 0} nét`}
-                </span>
-              </div>
-
-              <div className="stroke-legend">
-                <span>
-                  <i className="legend-dot" style={{ background: '#1C2833' }} />
-                  Nét đã viết
-                </span>
-                <span>
-                  <i className="legend-dot" style={{ background: '#C0392B' }} />
-                  Nét đang viết
-                </span>
-                <span>
-                  <i className="legend-circle" />
-                  Điểm đặt bút
-                </span>
-              </div>
-
-              <div className="stroke-steps-grid">
-                {offlineMode ? (
-                  <div
-                    style={{
-                      gridColumn: '1 / -1',
-                      fontSize: '0.85rem',
-                      color: '#2C3E50',
-                      lineHeight: 1.65,
-                      padding: 6,
-                    }}
-                  >
-                    <p>
-                      <strong>7 quy tắc bút thuận chữ Hán chuẩn:</strong>
-                    </p>
-                    <p>1. Ngang trước sổ sau (十, 大) • 2. Phẩy trước mác sau (人, 个)</p>
-                    <p>3. Trên trước dưới sau (家, 岁) • 4. Trái trước phải sau (他, 好)</p>
-                    <p>5. Ngoài trước trong sau (同, 月) • 6. Vào trước đóng sau (口, 日)</p>
-                    <p>7. Giữa trước hai bên sau (小, 少)</p>
-                  </div>
-                ) : (
-                  charData?.strokes.map((_, stepIdx) => {
-                    const startPt = charData.medians?.[stepIdx]?.[0];
-                    return (
-                      <div
-                        key={stepIdx}
-                        className={`step-card ${manualStep === stepIdx + 1 && !quizActive ? 'active-step' : ''}`}
-                        title={`Bấm để xem nét ${stepIdx + 1} & điểm đặt bút`}
-                        onClick={() => {
-                          sequencePlayingRef.current = false;
-                          showSpecificStroke(stepIdx + 1);
-                        }}
-                      >
-                        <svg className="step-mini-grid" viewBox="0 0 54 54">
-                          <g transform={stepTransform}>
-                            {charData.strokes.slice(0, stepIdx + 1).map((d, i) => {
-                              const isCurrent = i === stepIdx;
-                              let fill = '#1C2833';
-                              if (isCurrent) fill = '#C0392B';
-                              else if (radSet.has(i)) fill = '#316A70';
-                              return <path key={i} d={d} fill={fill} />;
-                            })}
-                            {startPt && (
-                              <circle
-                                cx={startPt[0]}
-                                cy={startPt[1]}
-                                r={48}
-                                fill="#27AE60"
-                                stroke="#FFFFFF"
-                                strokeWidth={14}
-                              />
-                            )}
-                          </g>
-                        </svg>
-                        <span className="step-num">Nét {stepIdx + 1}</span>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              <div className="radical-info-bar">
-                <strong>Bộ thủ cấu tạo:</strong> <RadicalsDisplay radicals={item.radicals} />
-              </div>
-              <div className="standard-note">
-                Chuẩn bút thuận Hán giản thể hiện hành (GB13000.1 / Make Me a Hanzi). Bấm vào từng ô
-                bên trên để soi điểm đặt bút của từng nét.
-              </div>
+            <div className="radical-info-bar">
+              <strong>Bộ thủ cấu tạo:</strong> <RadicalsDisplay radicals={item.radicals} />
+            </div>
+            <div className="standard-note">
+              Chuẩn bút thuận Hán giản thể hiện hành (GB13000.1 / Make Me a Hanzi). Bấm vào từng ô
+              nét để soi điểm đặt bút; bấm "Tập viết" để tự viết trên ô chữ Điền.
             </div>
           </div>
         </div>

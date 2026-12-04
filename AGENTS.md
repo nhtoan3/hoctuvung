@@ -41,6 +41,6 @@ Single-package Vite + React 19 + TypeScript SPA for learning Chinese vocabulary.
 ## Runtime external dependencies (no keys)
 
 - Audio (`src/utils/audio.ts`): Google Translate TTS → Youdao → `speechSynthesis`. Uses a monotonically increasing `activePlayToken` to cancel stale playback; preserve that pattern when touching audio.
-- Stroke order (`StrokeOrderModal.tsx`): hanzi-writer data fetched from jsDelivr, falling back to unpkg, then an offline text mode. Both CDNs may be blocked; keep the offline fallback working.
+- Stroke order (`StrokeOrderModal.tsx`): renders **one HanziWriter card per character of the whole phrase at the same time** (no character tabs), each with its own replay / stroke stepping / practice quiz. hanzi-writer data is fetched from jsDelivr, falling back to unpkg, then an offline text mode. Both CDNs may be blocked; keep the offline fallback working.
 - Pinyin is auto-generated with `pinyin-pro`; radicals come only from the hardcoded `CHAR_RADICAL_MAP` in `src/utils/chineseHelpers.ts` (best-effort, many characters return `''`). Don't assume full radical coverage.
 - Import parsing (`src/utils/importParsers.ts`) uses column/format heuristics for Excel/Word/manual text; `enrichRow` fills missing pinyin/radicals. No schema is enforced on uploaded files.
