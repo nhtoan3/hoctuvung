@@ -22,9 +22,14 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   isAdmin,
   onLessonSelect,
 }) => {
-  const [open, setOpen] = React.useState(true);
+  /** Xử lý chọn bài học và đóng menu */
+  const handleSelect = (lesson: Lesson) => {
+    const key = lesson.ownerId + ':' + lesson.id;
+    onLessonSelect(lesson);
+    setActiveKey(key);
+  };
 
-  return open ? (
+  return (
     <div
       style={{
         position: 'fixed',
@@ -33,52 +38,104 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
         bottom: 0,
         width: '280px',
         background: 'var(--bg)',
-        borderRight: '1px solid',
+        borderRight: '1px solid var(--border)',
         zIndex: 100,
         padding: '20px',
+        overflowY: 'auto',
       }}
     >
-      <div style={{ marginBottom: '16px' }}>
-        <strong>Tuvung</strong>
+      <div style={{ marginBottom: '18px' }}>
+        <strong style={{ fontSize: '1.1rem', color: 'var(--primary)' }}>Tuvung</strong>
         <button
-          style={{ marginLeft: '8px', padding: '4px 8px' }}
-          onClick={() => setOpen(false)}
+          style={{
+            padding: '4px 8px',
+            marginLeft: '8px',
+            fontSize: '0.7rem',
+            cursor: 'pointer',
+          }}
+          onClick={() => {}}
         >
-          ✕
+          📚
         </button>
       </div>
 
-      <div style={{ marginBottom: '12px' }}>
-        <strong>Công khai</strong>
-        {publicLessons.length > 0 ? (
-          publicLessons.map((lesson) => (
-            <div
-              key={lesson.ownerId + ':' + lesson.id}
-              style={{ margin: '4px 0', padding: '4px 0', borderBottom: '1px solid' }}
-            >
-              <a
-                href="#"
-                style={{ color: 'var(--text)', textDecoration: 'none' }}
-                onClick={() => {
-                  const key = lesson.ownerId + ':' + lesson.id;
-                  onLessonSelect(lesson);
-                  setOpen(false);
+      {/* --- PHẦN 1: TRANG CHỦ --- */}
+      <div style={{ marginBottom: '18px' }}>
+        <strong style={{ fontSize: '0.85rem', color: 'var(--primary)' }}>Trang chủ</strong>
+
+        {/* Widget bài công khai (🌐) */}
+        {publicLessons.length > 0 && (
+          <div>
+            {publicLessons.map((lesson) => (
+              <div
+                key={lesson.ownerId + ':' + lesson.id}
+                style={{
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '8px',
+                  padding: '10px',
+                  marginBottom: '8px',
+                  cursor: 'pointer',
+                  transition: 'background 0.15s',
                 }}
+                onClick={() => handleSelect(lesson)}
               >
-                {lesson.name}
-              </a>
-            </div>
-          ))
-        ) : (
-          <span>Chưa có bài công khai</span>
+                <span style={{ marginRight: '6px' }}>🌐</span>
+                <strong>{lesson.name}</strong>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  {lesson.items?.length || 0} <span style={{ color: 'var(--text-muted)' }}>từ</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Widget bài chia sẻ cho tôi (👤) */}
+        {sharedLessons.length > 0 && (
+          <div style={{ marginTop: '8px' }}>
+            <strong style={{ fontSize: '0.7rem', color: 'var(--primary)', marginBottom: '4px' }}>
+              Chia sẻ với tôi
+            </strong>
+            {sharedLessons.map((lesson) => (
+              <div
+                key={lesson.ownerId + ':' + lesson.id}
+                style={{
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '8px',
+                  padding: '10px',
+                  marginBottom: '8px',
+                  cursor: 'pointer',
+                  transition: 'background 0.15s',
+                }}
+                onClick={() => handleSelect(lesson)}
+              >
+                <span style={{ marginRight: '6px' }}>👤</span>
+                <strong>{lesson.name}</strong>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  {lesson.items?.length || 0} <span style={{ color: 'var(--text-muted)' }}>từ</span>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
-      {ownLessons.length > 0 ? (
+      {/* --- PHẦN 2: BÀI HỌC CỦA TÔI --- */}
+      {ownLessons.length > 0 && (
         <div>
-          <strong>Bài học của tôi</strong>
+          <strong style={{ fontSize: '0.85rem', color: 'var(--primary)' }}>Bài học của tôi</strong>
           <select
-            style={{ width: '100%', padding: '8px', marginTop: '4px' }}
+            style={{
+              width: '100%',
+              padding: '8px',
+              border: '1px solid var(--border)',
+              borderRadius: '6px',
+              background: 'var(--surface)',
+              color: 'var(--text)',
+              fontSize: '0.82rem',
+              marginTop: '4px',
+            }}
             onChange={(e) => {
               const key = e.target.value;
               if (key && key !== 'none') {
@@ -89,23 +146,30 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
                   (l) => l.ownerId === ownerId && String(l.id) === lessonId
                 );
                 if (lesson) {
-                  onLessonSelect(lesson);
-                  setOpen(false);
+                  handleSelect(lesson);
+                  setActiveKey(lesson.ownerId + ':' + lesson.id);
                 }
               }
             }}
           >
             <option value="none">--- Chọn bài ---</option>
             {ownLessons.map((lesson) => (
-              <option key={lesson.ownerId + ':' + lesson.id} value={lesson.ownerId + ':' + lesson.id}>
+              <option
+                key={lesson.ownerId + ':' + lesson.id}
+                value={lesson.ownerId + ':' + lesson.id}
+              >
                 {lesson.name}
               </option>
             ))}
           </select>
         </div>
-      ) : (
-        <p style={{ margin: '8px 0' }}>Chưa có bài học</p>
+      )}
+
+      {ownLessons.length === 0 && (
+        <p style={{ margin: '8px 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          Chưa có bài học
+        </p>
       )}
     </div>
-  ) : null;
+  );
 };
