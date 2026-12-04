@@ -1,0 +1,57 @@
+# Render Blueprint — 1 repo, 2 service
+# Deploy: Render Dashboard -> New -> Blueprint -> chọn repo này.
+#
+# Sau khi tạo:
+#   1. Điền SUPABASE_URL và SUPABASE_ANON_KEY cho service tuvung-api.
+#   2. AUTH_SECRET được Render tự sinh.
+#   3. Frontend tự nhận URL backend qua fromService.
+services:
+  - type: web
+    name: tuvung-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: NODE_ENV
+        value: production
+      # Khóa Supabase chỉ nằm ở server, không lộ ra trình duyệt.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      # Render tự sinh chuỗi ngẫu nhiên để ký token đăng nhập.
+      - key: AUTH_SECRET
+        generateValue: true
+      # Mặc định cho phép mọi origin. Nên đổi thành URL frontend,
+      # ví dụ https://tuvung-web.onrender.com
+      - key: CORS_ORIGIN
+        value: '*'
+
+  - type: web
+    name: tuvung-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      # RENDER_EXTERNAL_URL là URL công khai của backend,
+      # ví dụ tuvung-api.onrender.com. apiClient tự thêm https://.
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: tuvung-api
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

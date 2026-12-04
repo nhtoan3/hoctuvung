@@ -9,6 +9,10 @@
 > `lessons` mở cho anon key — chỉ phù hợp project cá nhân.
 > File schema chuẩn bây giờ là `supabase-login-users.sql`; các mục "Supabase Auth",
 > "Google OAuth", `profiles`, `is_admin()` bên dưới là thiết kế cũ, giữ để tham khảo.
+>
+> **Pivot 2026-12-04 (backend):** tách thành monorepo `frontend/` (React + Vite) và
+> `backend/` (Node.js + Express + TypeScript). Backend giữ Supabase URL/key, gọi RPC,
+> cấp token HMAC cho frontend. Deploy bằng `render.yaml` (2 service: API + static site).
 
 ## 1. Mục tiêu
 
@@ -16,7 +20,7 @@
 - Bài học từ vựng được tạo và lưu **theo từng user**.
 - **Khách** (chưa đăng nhập) chỉ xem được các bài được chia sẻ **public**.
 - **Admin** có dashboard báo cáo: user nào tạo bao nhiêu bài, ngày/tháng nào, bài gì.
-- Không thêm backend riêng; tiếp tục dùng Supabase.
+- Backend Express giữ toàn bộ truy cập Supabase; frontend chỉ gọi API nội bộ.
 
 ## 2. Quyết định đã chốt
 
@@ -26,7 +30,7 @@
 | Khách | Chỉ đọc bài `is_public = true` |
 | Khách dùng Flashcard/Quiz/Bút thuận | Có, nhưng **không lưu tiến độ** |
 | Admin xem nội dung từ vựng của user khác | Không — chỉ metadata báo cáo |
-| Nguồn xác thực | Supabase Auth (Google + email/password) |
+| Nguồn xác thực | `public.login_users` + token HMAC do backend cấp |
 | Nguồn dữ liệu khi đã đăng nhập | Supabase là nguồn duy nhất, **không cache bài học trong localStorage** |
 | Khóa bài học | Composite `(user_id, id)` |
 | Múi giờ báo cáo | `Asia/Ho_Chi_Minh` |
@@ -45,6 +49,13 @@
 | Xem nội dung từ vựng của user khác | ❌ | ❌ | ❌ |
 
 ## 4. Kiến trúc & mô hình dữ liệu
+
+### 4.0. Monorepo
+
+- `frontend/` — React 19 + Vite, gọi API qua `src/utils/apiClient.ts`, không chứa Supabase key.
+- `backend/` — Express + TypeScript, giữ `SUPABASE_URL` / `SUPABASE_ANON_KEY`, gọi RPC, ký token HMAC.
+- `render.yaml` — Render Blueprint: `tuvung-api` (Node) + `tuvung-web` (static `dist`).
+- Dev: Vite proxy `/api` → `http://localhost:4000`.
 
 ### 4.1. Bảng `profiles`
 

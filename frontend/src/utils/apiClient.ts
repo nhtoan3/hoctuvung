@@ -1,0 +1,222 @@
+import {
+  AdminOverview,
+  AdminReportRow,
+  AdminStatsPoint,
+  AuthUser,
+  Lesson,
+} from '../types';
+
+/** Phiên đăng nhập do API cấp: user + token tự ký. */
+export const AUTH_SESSION_KEY = 'tuvung_auth_session_v2';
+
+export interface ApiSession {
+  user: AuthUser;
+  token: string;
+}
+
+function normalizeApiBase(raw?: string): string {
+  const value = (raw || '').trim().replace(/\/+$/, '');
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
+/**
+ * Để trống => gọi cùng origin (Vite proxy khi dev, hoặc reverse proxy khi
+ * tự host). Trên Render static site, đặt VITE_API_URL = host của backend.
+ */
+export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL as string | undefined);
+
+function isValidUser(value: unknown): value is AuthUser {
+  if (!value || typeof value !== 'object') return false;
+  const user = value as Record<string, unknown>;
+  return typeof user.id === 'string' && typeof user.username === 'string';
+}
+
+export function readStoredSession(): ApiSession | null {
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!isValidUser(parsed.user) || typeof parsed.token !== 'string' || !parsed.token) {
+      return null;
+    }
+    return {
+      user: {
+        id: parsed.user.id,
+        username: parsed.user.username,
+        email: parsed.user.email || '',
+        role: parsed.user.role === 'admin' ? 'admin' : 'user',
+      },
+      token: parsed.token,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredSession(session: ApiSession) {
+  try {
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Bỏ qua lỗi quota / chế độ riêng tư.
+  }
+}
+
+export function clearStoredSession() {
+  try {
+    localStorage.removeItem(AUTH_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+interface ApiErrorBody {
+  error?: unknown;
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const token = readStoredSession()?.token;
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch {
+    throw new Error('Không kết nối được máy chủ API. Kiểm tra mạng và VITE_API_URL.');
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    // Token hết hạn / không hợp lệ: xóa phiên và báo cho AuthProvider.
+    if (response.status === 401 && !path.startsWith('/api/auth/')) {
+      clearStoredSession();
+      window.dispatchEvent(new Event('tuvung:session-expired'));
+    }
+    const body = (data || {}) as ApiErrorBody;
+    const message =
+      typeof body.error === 'string' && body.error
+        ? body.error
+        : `Máy chủ API trả lỗi ${response.status}.`;
+    throw new Error(message);
+  }
+
+  return data as T;
+}
+
+function jsonBody(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+// ============================================================
+// Health
+// ============================================================
+
+export async function checkHealth(): Promise<{ ok: boolean; configured: boolean }> {
+  return request<{ ok: boolean; configured: boolean }>('/api/health');
+}
+
+// ============================================================
+// Auth
+// ============================================================
+
+export async function loginUser(username: string, password: string): Promise<ApiSession> {
+  return request<ApiSession>('/api/auth/login', {
+    method: 'POST',
+    body: jsonBody({ username, password }),
+  });
+}
+
+export async function registerUser(
+  username: string,
+  password: string,
+  email: string
+): Promise<ApiSession> {
+  return request<ApiSession>('/api/auth/register', {
+    method: 'POST',
+    body: jsonBody({ username, password, email }),
+  });
+}
+
+// ============================================================
+// Lessons
+// ============================================================
+
+export async function fetchOwnLessons(): Promise<Lesson[]> {
+  const data = await request<{ lessons: Lesson[] }>('/api/lessons/mine');
+  return data.lessons || [];
+}
+
+export async function fetchPublicLessons(): Promise<Lesson[]> {
+  const data = await request<{ lessons: Lesson[] }>('/api/lessons/public');
+  return data.lessons || [];
+}
+
+export async function upsertLesson(lesson: Lesson): Promise<void> {
+  await request<{ lesson: Lesson }>(`/api/lessons/${encodeURIComponent(lesson.id)}`, {
+    method: 'PUT',
+    body: jsonBody(lesson),
+  });
+}
+
+export async function deleteLesson(id: string): Promise<void> {
+  await request<void>(`/api/lessons/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function syncAllLessons(lessons: Lesson[]): Promise<void> {
+  if (lessons.length === 0) return;
+  await request<{ lessons: Lesson[] }>('/api/lessons/sync', {
+    method: 'POST',
+    body: jsonBody({ lessons }),
+  });
+}
+
+// ============================================================
+// Admin reports
+// ============================================================
+
+export async function fetchAdminOverview(): Promise<AdminOverview> {
+  return request<AdminOverview>('/api/admin/overview');
+}
+
+export async function fetchAdminLessonStats(
+  from: string,
+  to: string,
+  period: 'day' | 'week' | 'month'
+): Promise<AdminStatsPoint[]> {
+  const query = new URLSearchParams({ period });
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  return request<AdminStatsPoint[]>(`/api/admin/stats?${query.toString()}`);
+}
+
+export async function fetchAdminLessonReport(
+  from: string,
+  to: string,
+  limit: number,
+  offset: number
+): Promise<AdminReportRow[]> {
+  const query = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  return request<AdminReportRow[]>(`/api/admin/report?${query.toString()}`);
+}

@@ -26,8 +26,11 @@ function authErrorMessage(err: unknown): string {
   if (/could not find the function|does not exist/i.test(message)) {
     return 'Chưa cài bảng login_users. Hãy chạy file supabase-login-users.sql trên Supabase trước.';
   }
-  if (/supabase chưa được cấu hình/i.test(message)) {
-    return 'Supabase chưa được cấu hình. Hãy cấu hình Supabase trước.';
+  if (/supabase chưa được cấu hình|máy chủ chưa cấu hình/i.test(message)) {
+    return 'Máy chủ chưa cấu hình Supabase. Kiểm tra biến môi trường backend.';
+  }
+  if (/không kết nối được máy chủ api/i.test(message)) {
+    return 'Không kết nối được máy chủ API. Kiểm tra backend hoặc VITE_API_URL.';
   }
   return message;
 }
@@ -109,7 +112,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {!configured && (
             <div className="auth-message error">
-              Supabase chưa được cấu hình. Hãy bấm nút “☁️ Supabase” để cấu hình trước.
+              Máy chủ API chưa sẵn sàng. Kiểm tra backend hoặc biến môi trường trên Render.
             </div>
           )}
 

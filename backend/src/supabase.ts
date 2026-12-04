@@ -1,74 +1,31 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { AuthUser, AdminOverview, AdminReportRow, AdminStatsPoint, Lesson, VocabItem, VocabStatus } from '../types';
+import { ApiError } from './errors.js';
+import { SUPABASE_CONFIGURED, SUPABASE_KEY, SUPABASE_URL } from './config.js';
+import {
+  AdminOverview,
+  AdminReportRow,
+  AdminStatsPoint,
+  AuthUser,
+  Lesson,
+  VocabItem,
+  VocabStatus,
+} from './types.js';
 
-const LS_URL_KEY = 'tuvung_supabase_url';
-const LS_ANON_KEY = 'tuvung_supabase_anon_key';
+export const supabase: SupabaseClient | null = SUPABASE_CONFIGURED
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+  : null;
 
-/** Phiên đăng nhập tự quản lý (bảng public.login_users). */
-export const AUTH_SESSION_KEY = 'tuvung_auth_session_v1';
-
-export function normalizeSupabaseUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  try {
-    return new URL(trimmed).origin;
-  } catch {
-    return trimmed.replace(/\/+$/, '');
+function client(): SupabaseClient {
+  if (!supabase) {
+    throw new ApiError(503, 'Máy chủ chưa cấu hình Supabase (SUPABASE_URL / SUPABASE_ANON_KEY).');
   }
-}
-
-export function getSupabaseConfig(): { url: string; anonKey: string } {
-  const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
-  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
-  if (envUrl.trim() && envKey.trim()) {
-    return { url: normalizeSupabaseUrl(envUrl), anonKey: envKey.trim() };
-  }
-  try {
-    const lsUrl = localStorage.getItem(LS_URL_KEY) || '';
-    const lsKey = localStorage.getItem(LS_ANON_KEY) || '';
-    return { url: normalizeSupabaseUrl(lsUrl), anonKey: lsKey.trim() };
-  } catch {
-    return { url: '', anonKey: '' };
-  }
-}
-
-export function saveSupabaseConfig(url: string, anonKey: string) {
-  localStorage.setItem(LS_URL_KEY, normalizeSupabaseUrl(url));
-  localStorage.setItem(LS_ANON_KEY, anonKey.trim());
-  // Đổi project Supabase => phiên đăng nhập cũ không còn hợp lệ.
-  localStorage.removeItem(AUTH_SESSION_KEY);
-  cachedClient = null;
-  cachedKey = '';
-}
-
-export function clearSupabaseConfig() {
-  localStorage.removeItem(LS_URL_KEY);
-  localStorage.removeItem(LS_ANON_KEY);
-  localStorage.removeItem(AUTH_SESSION_KEY);
-  cachedClient = null;
-  cachedKey = '';
-}
-
-let cachedClient: SupabaseClient | null = null;
-let cachedKey = '';
-
-export function getSupabaseClient(): SupabaseClient | null {
-  const { url, anonKey } = getSupabaseConfig();
-  if (!url || !anonKey) return null;
-  const sig = `${url}|${anonKey}`;
-  if (!cachedClient || cachedKey !== sig) {
-    cachedClient = createClient(url, anonKey);
-    cachedKey = sig;
-  }
-  return cachedClient;
-}
-
-export function isSupabaseConfigured(): boolean {
-  return Boolean(getSupabaseClient());
+  return supabase;
 }
 
 // ============================================================
-// Auth — bảng public.login_users (không dùng Supabase Auth)
+// Auth — public.login_users qua RPC login_user / register_user
 // ============================================================
 
 interface LoginUserRow {
@@ -94,15 +51,13 @@ function firstRow(data: unknown): LoginUserRow | null {
 }
 
 export async function loginUser(username: string, password: string): Promise<AuthUser> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase chưa được cấu hình.');
-  const { data, error } = await client.rpc('login_user', {
+  const { data, error } = await client().rpc('login_user', {
     p_username: username,
     p_password: password,
   });
-  if (error) throw error;
+  if (error) throw new ApiError(400, error.message);
   const row = firstRow(data);
-  if (!row) throw new Error('Sai tên đăng nhập hoặc mật khẩu.');
+  if (!row) throw new ApiError(401, 'Sai tên đăng nhập hoặc mật khẩu.');
   return rowToAuthUser(row);
 }
 
@@ -111,16 +66,14 @@ export async function registerUser(
   password: string,
   email: string
 ): Promise<AuthUser> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase chưa được cấu hình.');
-  const { data, error } = await client.rpc('register_user', {
+  const { data, error } = await client().rpc('register_user', {
     p_username: username,
     p_password: password,
     p_email: email || null,
   });
-  if (error) throw error;
+  if (error) throw new ApiError(400, error.message);
   const row = firstRow(data);
-  if (!row) throw new Error('Không tạo được tài khoản.');
+  if (!row) throw new ApiError(500, 'Không tạo được tài khoản.');
   return rowToAuthUser(row);
 }
 
@@ -166,28 +119,23 @@ function rowToLesson(row: LessonRow, resetStatus = false): Lesson {
   };
 }
 
+const LESSON_COLUMNS = 'user_id, id, name, created_at, items, is_public';
+
 export async function fetchOwnLessons(userId: string): Promise<Lesson[]> {
-  const client = getSupabaseClient();
-  if (!client) return [];
-  const { data, error } = await client
+  const { data, error } = await client()
     .from('lessons')
-    .select('user_id, id, name, created_at, items, is_public')
+    .select(LESSON_COLUMNS)
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
-  if (error) throw error;
+  if (error) throw new ApiError(500, error.message);
   return ((data || []) as LessonRow[]).map((row) => rowToLesson(row));
 }
 
 export async function fetchPublicLessons(excludeUserId?: string): Promise<Lesson[]> {
-  const client = getSupabaseClient();
-  if (!client) return [];
-  let query = client
-    .from('lessons')
-    .select('user_id, id, name, created_at, items, is_public')
-    .eq('is_public', true);
+  let query = client().from('lessons').select(LESSON_COLUMNS).eq('is_public', true);
   if (excludeUserId) query = query.neq('user_id', excludeUserId);
   const { data, error } = await query.order('created_at', { ascending: true });
-  if (error) throw error;
+  if (error) throw new ApiError(500, error.message);
   // Bài public không được lộ trạng thái học của chủ bài.
   return ((data || []) as LessonRow[]).map((row) => rowToLesson(row, true));
 }
@@ -204,36 +152,27 @@ function lessonToRow(lesson: Lesson, userId: string) {
   };
 }
 
-export async function upsertLessonToSupabase(lesson: Lesson, userId: string): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) return;
-  const { error } = await client
+export async function upsertLesson(lesson: Lesson, userId: string): Promise<void> {
+  const { error } = await client()
     .from('lessons')
     .upsert(lessonToRow(lesson, userId), { onConflict: 'user_id,id' });
-  if (error) throw error;
+  if (error) throw new ApiError(500, error.message);
 }
 
-export async function deleteLessonFromSupabase(id: string, userId: string): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) return;
-  const { error } = await client
-    .from('lessons')
-    .delete()
-    .eq('user_id', userId)
-    .eq('id', id);
-  if (error) throw error;
+export async function deleteLesson(id: string, userId: string): Promise<void> {
+  const { error } = await client().from('lessons').delete().eq('user_id', userId).eq('id', id);
+  if (error) throw new ApiError(500, error.message);
 }
 
-export async function syncAllLessonsToSupabase(lessons: Lesson[], userId: string): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client || lessons.length === 0) return;
+export async function syncAllLessons(lessons: Lesson[], userId: string): Promise<void> {
+  if (lessons.length === 0) return;
   const rows = lessons.map((lesson) => lessonToRow(lesson, userId));
-  const { error } = await client.from('lessons').upsert(rows, { onConflict: 'user_id,id' });
-  if (error) throw error;
+  const { error } = await client().from('lessons').upsert(rows, { onConflict: 'user_id,id' });
+  if (error) throw new ApiError(500, error.message);
 }
 
 // ============================================================
-// Admin reports
+// Admin reports — RPC tự kiểm tra p_user_id là admin
 // ============================================================
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -241,10 +180,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 export async function fetchAdminOverview(userId: string): Promise<AdminOverview> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase chưa được cấu hình.');
-  const { data, error } = await client.rpc('admin_overview', { p_user_id: userId });
-  if (error) throw error;
+  const { data, error } = await client().rpc('admin_overview', { p_user_id: userId });
+  if (error) throw new ApiError(403, error.message);
   const row = asRecord(firstRow(data));
   return {
     totalUsers: Number(row.total_users ?? 0),
@@ -260,15 +197,13 @@ export async function fetchAdminLessonStats(
   to: string,
   period: 'day' | 'week' | 'month'
 ): Promise<AdminStatsPoint[]> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase chưa được cấu hình.');
-  const { data, error } = await client.rpc('admin_lesson_stats', {
+  const { data, error } = await client().rpc('admin_lesson_stats', {
     p_user_id: userId,
     p_from: from || null,
     p_to: to || null,
     p_period: period,
   });
-  if (error) throw error;
+  if (error) throw new ApiError(403, error.message);
   return ((data || []) as Record<string, unknown>[]).map((row) => ({
     periodStart: String(row.period_start ?? ''),
     lessons: Number(row.lessons ?? 0),
@@ -284,16 +219,14 @@ export async function fetchAdminLessonReport(
   limit: number,
   offset: number
 ): Promise<AdminReportRow[]> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase chưa được cấu hình.');
-  const { data, error } = await client.rpc('admin_lesson_report', {
+  const { data, error } = await client().rpc('admin_lesson_report', {
     p_user_id: userId,
     p_from: from || null,
     p_to: to || null,
     p_limit: limit,
     p_offset: offset,
   });
-  if (error) throw error;
+  if (error) throw new ApiError(403, error.message);
   return ((data || []) as Record<string, unknown>[]).map((row) => ({
     username: String(row.username ?? ''),
     email: String(row.email ?? ''),

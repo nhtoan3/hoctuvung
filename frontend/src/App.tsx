@@ -6,19 +6,18 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
-import { SupabaseModal } from './components/SupabaseModal';
 import { AdminReports } from './components/AdminReports';
 import { AuthModal } from './components/AuthModal';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { useAuth } from './auth/AuthProvider';
 import {
-  deleteLessonFromSupabase,
+  deleteLesson,
   fetchOwnLessons,
   fetchPublicLessons,
-  syncAllLessonsToSupabase,
-  upsertLessonToSupabase,
-} from './utils/supabaseClient';
+  syncAllLessons,
+  upsertLesson,
+} from './utils/apiClient';
 import {
   isLegacyMigrated,
   loadActiveKey,
@@ -59,7 +58,6 @@ export function App() {
 
   const [strokeModalItem, setStrokeModalItem] = useState<VocabItem | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
-  const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [lessonPrompt, setLessonPrompt] = useState<{
@@ -114,7 +112,7 @@ export function App() {
     } else {
       msg = String(err);
     }
-    setSyncError(`Lỗi đồng bộ Supabase: ${msg}`);
+    setSyncError(`Lỗi máy chủ API: ${msg}`);
   }, []);
 
   // Tải bài public + bài riêng của user. Khách chỉ nhận bài public.
@@ -137,7 +135,7 @@ export function App() {
       }
 
       try {
-        const pub = await fetchPublicLessons(user?.id);
+        const pub = await fetchPublicLessons();
         if (!cancelled) setPublicLessons(pub);
       } catch (err) {
         if (!cancelled) {
@@ -156,7 +154,7 @@ export function App() {
       }
 
       try {
-        let own = await fetchOwnLessons(user.id);
+        let own = await fetchOwnLessons();
         if (cancelled) return;
 
         // Nhập dữ liệu localStorage của phiên bản trước khi có đăng nhập.
@@ -188,7 +186,7 @@ export function App() {
               }));
               try {
                 if (imported.length > 0) {
-                  await syncAllLessonsToSupabase(imported, user.id);
+                  await syncAllLessons(imported);
                   own = [...own, ...imported];
                 }
                 markLegacyMigrated(user.id, 'imported');
@@ -327,7 +325,7 @@ export function App() {
         (lesson) => lesson.id === lessonId && lesson.ownerId === user.id
       );
       if (updated) {
-        upsertLessonToSupabase(updated, user.id)
+        upsertLesson(updated)
           .then(() => setSyncError(''))
           .catch(reportSyncError);
       }
@@ -418,7 +416,7 @@ export function App() {
       setCurrentTab('table');
       setImportModalOpen(true);
 
-      upsertLessonToSupabase(newLesson, user.id)
+      upsertLesson(newLesson)
         .then(() => setSyncError(''))
         .catch(reportSyncError);
       return;
@@ -463,7 +461,7 @@ export function App() {
     ownLessonsRef.current = remaining;
     setOwnLessons(remaining);
     setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
-    deleteLessonFromSupabase(activeLesson.id, user.id)
+    deleteLesson(activeLesson.id)
       .then(() => setSyncError(''))
       .catch(reportSyncError);
   };
@@ -552,10 +550,10 @@ export function App() {
       if (replaceAll) {
         await Promise.all(
           ownLessonsRef.current.map((lesson) =>
-            deleteLessonFromSupabase(lesson.id, user.id)
+            deleteLesson(lesson.id)
           )
         );
-        await syncAllLessonsToSupabase(stamped, user.id);
+        await syncAllLessons(stamped);
         ownLessonsRef.current = stamped;
         setOwnLessons(stamped);
         setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
@@ -577,7 +575,7 @@ export function App() {
         }
 
         if (changed.size > 0) {
-          await syncAllLessonsToSupabase([...changed.values()], user.id);
+          await syncAllLessons([...changed.values()]);
         }
 
         const next = [...merged.values()];
@@ -591,7 +589,7 @@ export function App() {
       reportSyncError(err);
       await requestDialog({
         title: 'Không nhập được backup',
-        message: 'Không thể nhập file backup. Kiểm tra lại file và kết nối Supabase.',
+        message: 'Không thể nhập file backup. Kiểm tra lại file và kết nối máy chủ API.',
         confirmLabel: 'Đóng',
         cancelLabel: null,
       });
@@ -802,10 +800,6 @@ export function App() {
             </button>
           )}
 
-          <button className="btn" onClick={() => setSupabaseModalOpen(true)}>
-            ☁️ Supabase
-          </button>
-
           {user && (
             <button className="btn" onClick={handleExportBackup} title="Xuất toàn bộ bài của bạn">
               💾 Xuất Backup
@@ -842,11 +836,11 @@ export function App() {
       {!configured && (
         <div className="info-banner warn">
           <span>
-            ⚠️ Chưa cấu hình Supabase. Đăng nhập, chia sẻ bài và đồng bộ dữ liệu cần kết nối
-            Supabase.
+            ⚠️ Không kết nối được máy chủ API hoặc backend chưa cấu hình Supabase. Kiểm tra
+            biến môi trường <code>SUPABASE_URL</code> / <code>SUPABASE_ANON_KEY</code> trên Render.
           </span>
-          <button className="btn" onClick={() => setSupabaseModalOpen(true)}>
-            Cấu hình ngay
+          <button className="btn" onClick={() => window.location.reload()}>
+            Thử lại
           </button>
         </div>
       )}
@@ -878,29 +872,29 @@ export function App() {
       )}
 
       {reportsOpen && user && isAdmin ? (
-        <AdminReports userId={user.id} onClose={() => setReportsOpen(false)} />
+        <AdminReports onClose={() => setReportsOpen(false)} />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
       ) : !activeLesson ? (
         <div className="empty-state-card">
           <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
             {!configured
-              ? 'Chưa kết nối Supabase'
+              ? 'Máy chủ chưa sẵn sàng'
               : !user
                 ? 'Chưa có bài học công khai'
                 : 'Bạn chưa có bài học nào'}
           </h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
             {!configured
-              ? 'Cấu hình Supabase để đăng nhập và đồng bộ bài học.'
+              ? 'Không kết nối được API hoặc backend chưa cấu hình Supabase.'
               : !user
                 ? 'Đăng nhập để tạo bài học riêng, hoặc quay lại sau khi có người chia sẻ bài công khai.'
                 : 'Tạo bài học mới hoặc nhập từ Excel / Word / file backup.'}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
             {!configured && (
-              <button className="btn btn-primary" onClick={() => setSupabaseModalOpen(true)}>
-                ☁️ Cấu hình Supabase
+              <button className="btn btn-primary" onClick={() => window.location.reload()}>
+                🔄 Thử lại
               </button>
             )}
             {configured && !user && (
@@ -1044,13 +1038,6 @@ export function App() {
         lessonName={activeLesson?.name || ''}
         onClose={() => setImportModalOpen(false)}
         onSaveRows={handleSaveImportedRows}
-      />
-
-      {/* Supabase Config Modal */}
-      <SupabaseModal
-        isOpen={supabaseModalOpen}
-        onClose={() => setSupabaseModalOpen(false)}
-        isLoggedIn={Boolean(user)}
       />
 
       {/* Auth Modal */}

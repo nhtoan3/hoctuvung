@@ -4,10 +4,9 @@ import {
   fetchAdminLessonReport,
   fetchAdminLessonStats,
   fetchAdminOverview,
-} from '../utils/supabaseClient';
+} from '../utils/apiClient';
 
 interface AdminReportsProps {
-  userId: string;
   onClose: () => void;
 }
 
@@ -32,11 +31,13 @@ function reportErrorMessage(err: unknown): string {
   if (/could not find the function|does not exist/i.test(message)) {
     return 'Chưa cài RPC báo cáo. Chạy lại file supabase-login-users.sql trên Supabase.';
   }
-  if (/supabase chưa được cấu hình/i.test(message)) return 'Supabase chưa được cấu hình.';
+  if (/supabase chưa được cấu hình|máy chủ chưa cấu hình/i.test(message)) {
+    return 'Máy chủ chưa cấu hình Supabase.';
+  }
   return message;
 }
 
-export const AdminReports: React.FC<AdminReportsProps> = ({ userId, onClose }) => {
+export const AdminReports: React.FC<AdminReportsProps> = ({ onClose }) => {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [stats, setStats] = useState<AdminStatsPoint[]>([]);
   const [rows, setRows] = useState<AdminReportRow[]>([]);
@@ -53,9 +54,9 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ userId, onClose }) =
     setError('');
     try {
       const [ov, st, report] = await Promise.all([
-        fetchAdminOverview(userId),
-        fetchAdminLessonStats(userId, from, to, period),
-        fetchAdminLessonReport(userId, from, to, PAGE_SIZE, page * PAGE_SIZE),
+        fetchAdminOverview(),
+        fetchAdminLessonStats(from, to, period),
+        fetchAdminLessonReport(from, to, PAGE_SIZE, page * PAGE_SIZE),
       ]);
       setOverview(ov);
       setStats(st);
@@ -66,7 +67,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ userId, onClose }) =
     } finally {
       setLoading(false);
     }
-  }, [userId, from, to, period, page]);
+  }, [from, to, period, page]);
 
   useEffect(() => {
     load();
