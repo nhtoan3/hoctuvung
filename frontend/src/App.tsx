@@ -315,11 +315,27 @@ export function App() {
     });
   }, [ownLessons, sharedLessons, publicLessons]);
 
+  // Trang chủ cần thấy cả bài công khai của chính mình (API public loại bài của
+  // user đang đăng nhập). Bài của mình lấy từ ownLessons để cập nhật ngay khi
+  // bật/tắt chia sẻ mà không phải tải lại trang.
+  const homePublicLessons = useMemo(() => {
+    const seen = new Set(publicLessons.map((lesson) => lessonKey(lesson)));
+    const ownPublic = ownLessons
+      .filter((lesson) => lesson.isPublic)
+      .map((lesson) => ({
+        ...lesson,
+        items: lesson.items.map((item) => ({ ...item, status: 0 as VocabStatus })),
+      }))
+      .filter((lesson) => !seen.has(lessonKey(lesson)));
+    return [...publicLessons, ...ownPublic];
+  }, [ownLessons, publicLessons]);
+
   const activeLesson =
     allLessons.find((lesson) => lessonKey(lesson) === activeKey) || allLessons[0];
   const items = activeLesson?.items || [];
   const isOwner = Boolean(user && activeLesson?.ownerId === user.id);
-  const canEdit = Boolean(user && isOwner);
+  // Màn hình chi tiết (mở từ widget Trang chủ) luôn ở chế độ chỉ đọc.
+  const canEdit = Boolean(user && isOwner && view === 'lessons');
   const scope = user?.id ?? 'guest';
 
   // Khôi phục bài đang chọn theo từng tài khoản / khách.
@@ -692,7 +708,7 @@ export function App() {
         user={user}
         ownCount={ownLessons.length}
         sharedCount={sharedLessons.length}
-        publicCount={publicLessons.length}
+        publicCount={homePublicLessons.length}
         onGoHome={handleGoHome}
         onGoMyLessons={handleGoMyLessons}
         onSignIn={() => {
@@ -960,7 +976,7 @@ export function App() {
       ) : view === 'home' ? (
         <HomeView
           user={user}
-          publicLessons={publicLessons}
+          publicLessons={homePublicLessons}
           sharedLessons={sharedLessons}
           onOpenLesson={handleOpenHomeLesson}
           onGoMyLessons={handleGoMyLessons}
