@@ -5,15 +5,19 @@ import { SUPABASE_CONFIGURED } from './config.js';
 import { Lesson, VocabItem } from './types.js';
 import {
   deleteLesson,
+  deleteRadical,
   fetchAdminLessonReport,
   fetchAdminLessonStats,
   fetchAdminOverview,
   fetchOwnLessons,
   fetchPublicLessons,
+  fetchRadicals,
   fetchSharedLessons,
+  importRadicals,
   listShareUsers,
   loginUser,
   registerUser,
+  saveRadical,
   syncAllLessons,
   updateLessonSharing,
   upsertLesson,
@@ -79,6 +83,28 @@ function boundedInt(value: unknown, fallback: number, min: number, max: number):
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+/** Chuẩn hóa một dòng bộ thủ từ body / file import. */
+function normalizeRadicalRow(
+  raw: unknown,
+  requireName: boolean
+): { radical: string; variants: string; name: string; meaning: string } {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const radical = str(source.radical).trim().slice(0, 8);
+  const name = str(source.name).trim().slice(0, 100);
+  if (!radical) {
+    throw new ApiError(400, 'Bộ thủ không được để trống.');
+  }
+  if (requireName && !name) {
+    throw new ApiError(400, 'Tên Hán Việt không được để trống.');
+  }
+  return {
+    radical,
+    variants: str(source.variants).trim().slice(0, 60),
+    name: name || radical,
+    meaning: str(source.meaning).trim().slice(0, 500),
+  };
 }
 
 export const apiRouter = Router();
@@ -213,6 +239,63 @@ apiRouter.post(
     const lessons = raw.map((item: unknown) => parseLesson(item, req.authUser!.id));
     await syncAllLessons(lessons, req.authUser!.id);
     res.json({ lessons });
+  })
+);
+
+// ============================================================
+// Thư viện bộ thủ
+// ============================================================
+
+apiRouter.get(
+  '/radicals',
+  asyncHandler(async (_req, res) => {
+    res.json({ radicals: await fetchRadicals() });
+  })
+);
+
+apiRouter.post(
+  '/radicals',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const row = normalizeRadicalRow(req.body, true);
+    const id = str(req.body?.id).trim();
+    const saved = await saveRadical(req.authUser!.id, {
+      id: id || undefined,
+      ...row,
+    });
+    res.json({ radical: saved });
+  })
+);
+
+apiRouter.post(
+  '/radicals/import',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const raw: unknown[] | null = Array.isArray(req.body?.rows)
+      ? (req.body.rows as unknown[])
+      : null;
+    if (!raw) throw new ApiError(400, 'Danh sách bộ thủ không hợp lệ.');
+    if (raw.length > 1000) throw new ApiError(400, 'Mỗi lần chỉ nhập tối đa 1000 bộ thủ.');
+
+    const rows = raw
+      .map((item: unknown) => normalizeRadicalRow(item, false))
+      .filter((row) => row.radical !== '');
+    if (rows.length === 0) throw new ApiError(400, 'Không có bộ thủ hợp lệ để nhập.');
+
+    const count = await importRadicals(req.authUser!.id, rows);
+    res.json({ count });
+  })
+);
+
+apiRouter.delete(
+  '/radicals/:id',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Bộ thủ thiếu id.');
+    const deleted = await deleteRadical(req.authUser!.id, id);
+    if (!deleted) throw new ApiError(404, 'Không tìm thấy bộ thủ.');
+    res.status(204).end();
   })
 );
 

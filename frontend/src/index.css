@@ -575,6 +575,31 @@ td {
   color: var(--primary);
 }
 
+.radical-tag .radical-char {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.radical-tag .radical-name {
+  font-family: inherit;
+  font-weight: 600;
+  color: #34495e;
+  margin-left: 4px;
+}
+
+.radical-tag .radical-meaning {
+  font-family: inherit;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin-left: 5px;
+}
+
+.radical-tag .radical-meaning::before {
+  content: "· ";
+}
+
 .masked {
   filter: blur(5px);
   user-select: none;
@@ -2040,9 +2065,93 @@ td {
   color: var(--text-muted);
 }
 
+/* ================= RADICAL LIBRARY ================= */
+.radical-admin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.radical-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.radical-form-row .auth-label {
+  margin-bottom: 0;
+}
+
+.radical-form .preview-input,
+.radical-import .preview-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.radical-import textarea.preview-input {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.radical-table-wrap {
+  overflow-x: auto;
+}
+
+.radical-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.radical-table th,
+.radical-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.radical-table th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.radical-table .radical-cell {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 700;
+  color: var(--primary);
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+.radical-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.radical-actions .btn {
+  padding: 3px 8px;
+  font-size: 0.78rem;
+}
+
 @media (max-width: 720px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .radical-admin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .radical-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

@@ -4,6 +4,8 @@ import {
   AdminStatsPoint,
   AuthUser,
   Lesson,
+  ParsedRadicalRow,
+  Radical,
   ShareUser,
 } from '../types';
 
@@ -213,6 +215,38 @@ export async function syncAllLessons(lessons: Lesson[]): Promise<void> {
     method: 'POST',
     body: jsonBody({ lessons }),
   });
+}
+
+// ============================================================
+// Thư viện bộ thủ
+// ============================================================
+
+export async function fetchRadicals(): Promise<Radical[]> {
+  const data = await request<{ radicals: Radical[] }>('/api/radicals');
+  return data.radicals || [];
+}
+
+/** Thêm mới (không id) hoặc cập nhật (có id) một bộ thủ. Chỉ admin. */
+export async function saveRadical(
+  input: Omit<Radical, 'id'> & { id?: string }
+): Promise<Radical> {
+  const data = await request<{ radical: Radical }>('/api/radicals', {
+    method: 'POST',
+    body: jsonBody(input),
+  });
+  return data.radical;
+}
+
+export async function deleteRadical(id: string): Promise<void> {
+  await request<void>(`/api/radicals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function importRadicals(rows: ParsedRadicalRow[]): Promise<number> {
+  const data = await request<{ count: number }>('/api/radicals/import', {
+    method: 'POST',
+    body: jsonBody({ rows }),
+  });
+  return Number(data.count) || 0;
 }
 
 // ============================================================

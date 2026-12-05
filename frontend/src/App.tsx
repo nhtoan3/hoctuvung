@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppTab, AudioMode, Lesson, ParsedVocabRow, VocabItem, VocabStatus } from './types';
 import { AUDIO_MODES, playChineseAudio } from './utils/audio';
+import { detectRadicals } from './utils/chineseHelpers';
 import { TableView } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { AdminReports } from './components/AdminReports';
+import { RadicalManager } from './components/RadicalManager';
 import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
 import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
@@ -32,6 +34,7 @@ import {
   purgeCachedLessons,
   saveActiveKey,
 } from './utils/lessonStorage';
+import { ensureRadicalsLoaded } from './utils/radicalLibrary';
 
 function lessonKey(lesson: Lesson): string {
   return `${lesson.ownerId || 'unknown'}:${lesson.id}`;
@@ -50,7 +53,7 @@ function normalizeItems(raw: VocabItem[]): VocabItem[] {
     hanzi: item.hanzi || '',
     pinyin: item.pinyin || '',
     meaning: item.meaning || '',
-    radicals: item.radicals || '',
+    radicals: item.radicals || detectRadicals(item.hanzi || ''),
     status: (item.status === 1 || item.status === 2 ? item.status : 0) as VocabStatus,
   }));
 }
@@ -75,6 +78,7 @@ export function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
+  const [radicalsOpen, setRadicalsOpen] = useState(false);
   const [leftMenuOpen, setLeftMenuOpen] = useState(false);
   const [lessonPrompt, setLessonPrompt] = useState<{
     mode: 'create' | 'rename';
@@ -129,6 +133,11 @@ export function App() {
       msg = String(err);
     }
     setSyncError(`Lỗi máy chủ API: ${msg}`);
+  }, []);
+
+  // Tải thư viện bộ thủ một lần để phân tích từ vựng có tên + nghĩa.
+  useEffect(() => {
+    ensureRadicalsLoaded();
   }, []);
 
   // Tải bài public + bài riêng của user. Khách chỉ nhận bài public.
@@ -888,10 +897,25 @@ export function App() {
           {isAdmin && (
             <button
               className={`btn ${reportsOpen ? 'active' : ''}`}
-              onClick={() => setReportsOpen((open) => !open)}
+              onClick={() => {
+                setReportsOpen((open) => !open);
+                setRadicalsOpen(false);
+              }}
               title="Báo cáo bài học theo người dùng"
             >
               📊 Báo cáo
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              className={`btn ${radicalsOpen ? 'active' : ''}`}
+              onClick={() => {
+                setRadicalsOpen((open) => !open);
+                setReportsOpen(false);
+              }}
+              title="Quản lý thư viện bộ thủ"
+            >
+              🧩 Bộ thủ
             </button>
           )}
 
@@ -969,7 +993,9 @@ export function App() {
         </div>
       )}
 
-      {reportsOpen && user && isAdmin ? (
+      {radicalsOpen && user && isAdmin ? (
+        <RadicalManager onClose={() => setRadicalsOpen(false)} />
+      ) : reportsOpen && user && isAdmin ? (
         <AdminReports onClose={() => setReportsOpen(false)} />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>

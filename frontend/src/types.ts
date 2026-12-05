@@ -29,6 +29,23 @@ export interface ShareUser {
   email: string;
 }
 
+/** Một bộ thủ trong thư viện dùng để phân tích từ vựng. */
+export interface Radical {
+  id: string;
+  radical: string;
+  variants: string;
+  name: string;
+  meaning: string;
+}
+
+/** Dòng bộ thủ đọc từ text / Excel / Word trước khi lưu. */
+export interface ParsedRadicalRow {
+  radical: string;
+  variants: string;
+  name: string;
+  meaning: string;
+}
+
 export interface ParsedVocabRow {
   hanzi: string;
   pinyin: string;

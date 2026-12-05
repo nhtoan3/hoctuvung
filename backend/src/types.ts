@@ -27,6 +27,15 @@ export interface ShareUser {
   email: string;
 }
 
+/** Một bộ thủ trong thư viện do admin quản lý. */
+export interface Radical {
+  id: string;
+  radical: string;
+  variants: string;
+  name: string;
+  meaning: string;
+}
+
 export type UserRole = 'user' | 'admin';
 
 export interface AuthUser {

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
-import { ParsedVocabRow } from '../types';
+import { ParsedRadicalRow, ParsedVocabRow } from '../types';
 import { detectRadicals, generatePinyin } from './chineseHelpers';
 
 const HEADER_KEYWORDS = ['stt', 'từ vựng', 'tu vung', 'hanzi', 'chữ hán', 'chu han', 'nghĩa', 'nghia', 'meaning', 'pinyin'];
@@ -212,6 +212,145 @@ export async function parseWordFile(file: File): Promise<ParsedVocabRow[]> {
   if (results.length === 0) {
     const { value: rawText } = await mammoth.extractRawText({ arrayBuffer: buffer });
     results.push(...parseManualText(rawText));
+  }
+
+  return results;
+}
+
+// ============================================================
+// Import thư viện bộ thủ (Bộ thủ | Biến thể | Tên Hán Việt | Ý nghĩa)
+// ============================================================
+
+const RADICAL_HEADER_HINTS = [
+  'bộ thủ',
+  'bo thu',
+  'biến thể',
+  'bien the',
+  'hán việt',
+  'han viet',
+  'ý nghĩa',
+  'y nghia',
+  'radical',
+  'variant',
+  'meaning',
+];
+
+function isRadicalHeader(cells: string[]): boolean {
+  const labels = cells.map((cell) => cell.trim().toLowerCase()).filter(Boolean);
+  if (labels.length === 0) return false;
+
+  const first = labels[0];
+  if (['bộ thủ', 'bo thu', 'bộ', 'radical', '部首'].includes(first)) return true;
+
+  // Chỉ coi là header khi có ít nhất 2 nhãn cột, tránh bỏ nhầm dòng dữ liệu
+  // có chứa chữ "ý nghĩa" trong phần nghĩa.
+  const matches = labels.filter((label) =>
+    RADICAL_HEADER_HINTS.some((keyword) => label.includes(keyword))
+  );
+  return matches.length >= 2;
+}
+
+function toRadicalRow(rawCells: unknown[]): ParsedRadicalRow | null {
+  let cells = rawCells.map((cell) => String(cell ?? '').trim());
+  while (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
+  if (cells.length === 0) return null;
+
+  // Bỏ cột STT nếu có.
+  if (cells.length >= 3 && /^\d+\.?$/.test(cells[0])) cells = cells.slice(1);
+  if (isRadicalHeader(cells)) return null;
+
+  const [radical = '', variants = '', name = '', meaning = ''] = cells;
+  if (!radical) return null;
+
+  return {
+    radical,
+    variants,
+    name: name || radical,
+    meaning,
+  };
+}
+
+/**
+ * Parse văn bản dán tay, mỗi dòng một bộ thủ:
+ *   日 |  | nhật | mặt trời
+ *   水	氵	thủy	nước
+ *   心 - 忄 - tâm - tim, lòng
+ */
+export function parseRadicalText(text: string): ParsedRadicalRow[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const results: ParsedRadicalRow[] = [];
+  for (const line of lines) {
+    let cells: string[];
+    if (line.includes('|')) {
+      cells = line.split('|');
+    } else if (line.includes('\t')) {
+      cells = line.split('\t');
+    } else if (/\s[-–—]\s/.test(line)) {
+      cells = line.split(/\s[-–—]\s/);
+    } else if (line.includes(';')) {
+      cells = line.split(';');
+    } else if (line.includes(':')) {
+      cells = line.split(':');
+    } else {
+      continue;
+    }
+
+    const row = toRadicalRow(cells);
+    if (row) results.push(row);
+  }
+  return results;
+}
+
+/** Parse file Excel/CSV thành danh sách bộ thủ. */
+export async function parseRadicalExcelFile(file: File): Promise<ParsedRadicalRow[]> {
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) return [];
+
+  const sheet = workbook.Sheets[firstSheetName];
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+  const results: ParsedRadicalRow[] = [];
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    const parsed = toRadicalRow(row);
+    if (parsed) results.push(parsed);
+  }
+  return results;
+}
+
+/** Parse file Word (.docx) thành danh sách bộ thủ. */
+export async function parseRadicalWordFile(file: File): Promise<ParsedRadicalRow[]> {
+  const buffer = await file.arrayBuffer();
+  const { value: html } = await mammoth.convertToHtml({ arrayBuffer: buffer });
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const results: ParsedRadicalRow[] = [];
+
+  doc.querySelectorAll('table tr').forEach((tr) => {
+    const cells = Array.from(tr.querySelectorAll('td, th')).map((td) =>
+      (td.textContent || '').trim()
+    );
+    const parsed = toRadicalRow(cells);
+    if (parsed) results.push(parsed);
+  });
+
+  const textBlocks: string[] = [];
+  doc.querySelectorAll('p, li').forEach((el) => {
+    if (el.closest('table')) return;
+    const txt = (el.textContent || '').trim();
+    if (txt) textBlocks.push(txt);
+  });
+  if (textBlocks.length > 0) {
+    results.push(...parseRadicalText(textBlocks.join('\n')));
+  }
+
+  if (results.length === 0) {
+    const { value: rawText } = await mammoth.extractRawText({ arrayBuffer: buffer });
+    results.push(...parseRadicalText(rawText));
   }
 
   return results;
