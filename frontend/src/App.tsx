@@ -467,6 +467,33 @@ export function App() {
     [updateActiveLessonItems]
   );
 
+  /** Tính lại bộ thủ cho một từ bằng thư viện bộ thủ mới nhất. */
+  const handleRefreshRadicals = useCallback(
+    async (id: number) => {
+      // Chờ thư viện bộ thủ tải xong để lấy đúng tên/nghĩa của admin.
+      await ensureRadicalsLoaded().catch(() => undefined);
+      updateActiveLessonItems((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, radicals: detectRadicals(item.hanzi) || item.radicals }
+            : item
+        )
+      );
+    },
+    [updateActiveLessonItems]
+  );
+
+  /** Tính lại bộ thủ cho toàn bộ từ trong bài học đang mở. */
+  const handleRefreshAllRadicals = useCallback(async () => {
+    await ensureRadicalsLoaded().catch(() => undefined);
+    updateActiveLessonItems((prev) =>
+      prev.map((item) => ({
+        ...item,
+        radicals: detectRadicals(item.hanzi) || item.radicals,
+      }))
+    );
+  }, [updateActiveLessonItems]);
+
   const handleSaveImportedRows = (rows: ParsedVocabRow[], mode: 'append' | 'replace') => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
     updateActiveLessonItems((prev) => {
@@ -1119,6 +1146,8 @@ export function App() {
               onCycleStatus={handleCycleStatus}
               onDeleteWord={handleDeleteWord}
               onDeleteWords={handleDeleteWords}
+              onRefreshRadicals={handleRefreshRadicals}
+              onRefreshAllRadicals={handleRefreshAllRadicals}
               onOpenImport={() => setImportModalOpen(true)}
               readOnly={!canEdit}
             />

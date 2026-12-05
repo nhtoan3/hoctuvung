@@ -559,6 +559,40 @@ td {
 .col-meaning { width: 210px; font-weight: 500; }
 .col-radicals { color: #2C3E50; font-size: 0.9rem; }
 
+.radicals-cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.radical-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.radical-refresh-btn:hover {
+  color: var(--primary);
+  border-color: var(--primary-light);
+  background: var(--primary-soft);
+}
+
+.radical-refresh-btn:active {
+  transform: scale(0.97);
+}
+
 .radical-tag {
   display: inline-block;
   background: #F2F5F7;

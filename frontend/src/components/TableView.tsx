@@ -10,6 +10,10 @@ interface TableViewProps {
   onCycleStatus: (id: number) => void;
   onDeleteWord: (id: number) => void;
   onDeleteWords: (ids: number[]) => void;
+  /** Tính lại bộ thủ cho một từ từ thư viện bộ thủ mới nhất. */
+  onRefreshRadicals: (id: number) => void;
+  /** Tính lại bộ thủ cho toàn bộ từ trong bài. */
+  onRefreshAllRadicals: () => void;
   onOpenImport: () => void;
   /** Khách / bài public của người khác: ẩn mọi thao tác ghi. */
   readOnly?: boolean;
@@ -25,6 +29,8 @@ export const TableView: React.FC<TableViewProps> = ({
   onCycleStatus,
   onDeleteWord,
   onDeleteWords,
+  onRefreshRadicals,
+  onRefreshAllRadicals,
   onOpenImport,
   readOnly = false,
 }) => {
@@ -35,8 +41,34 @@ export const TableView: React.FC<TableViewProps> = ({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [selectedRowIdx, setSelectedRowIdx] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+  const [radicalNotice, setRadicalNotice] = useState('');
+  const radicalNoticeTimer = useRef<number | null>(null);
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(
+    () => () => {
+      if (radicalNoticeTimer.current) window.clearTimeout(radicalNoticeTimer.current);
+    },
+    []
+  );
+
+  const showRadicalNotice = (message: string) => {
+    setRadicalNotice(message);
+    if (radicalNoticeTimer.current) window.clearTimeout(radicalNoticeTimer.current);
+    radicalNoticeTimer.current = window.setTimeout(() => setRadicalNotice(''), 3000);
+  };
+
+  const handleRefreshRadicals = (item: VocabItem) => {
+    onRefreshRadicals(item.id);
+    showRadicalNotice(`Đã cập nhật bộ thủ cho “${item.hanzi}”.`);
+  };
+
+  const handleRefreshAllRadicals = () => {
+    if (items.length === 0) return;
+    onRefreshAllRadicals();
+    showRadicalNotice(`Đã cập nhật bộ thủ cho ${items.length} từ.`);
+  };
 
   const filteredItems = items.filter((item) => {
     if (statusFilter !== 'all' && String(item.status) !== statusFilter) return false;
@@ -194,6 +226,19 @@ export const TableView: React.FC<TableViewProps> = ({
           </button>
           {!readOnly && (
             <>
+              <button
+                className="btn"
+                onClick={handleRefreshAllRadicals}
+                disabled={items.length === 0}
+                title="Tính lại bộ thủ cho toàn bộ từ trong bài bằng thư viện bộ thủ mới nhất"
+              >
+                🔄 Cập nhật bộ thủ
+              </button>
+              {radicalNotice && (
+                <span className="chart-empty" role="status">
+                  {radicalNotice}
+                </span>
+              )}
               {selectedIds.size > 0 && (
                 <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
               )}
@@ -352,7 +397,24 @@ export const TableView: React.FC<TableViewProps> = ({
                       </span>
                     </td>
                     <td className="col-radicals">
-                      <RadicalsDisplay radicals={item.radicals} />
+                      <div className="radicals-cell">
+                        <RadicalsDisplay radicals={item.radicals} />
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="radical-refresh-btn"
+                            title="Cập nhật lại bộ thủ cho từ này"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedRowIdx(idx);
+                              handleRefreshRadicals(item);
+                            }}
+                          >
+                            <span aria-hidden="true">🔄</span>
+                            <span>Bộ thủ</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="col-status">
                       {readOnly ? (
