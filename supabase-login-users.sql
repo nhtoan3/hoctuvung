@@ -555,6 +555,27 @@ $$;
 revoke all on function public.list_share_users(uuid) from public;
 grant execute on function public.list_share_users(uuid) to anon, authenticated;
 
+-- Tên chủ bài để widget Trang chủ hiển thị "người chia sẻ" cho cả khách.
+-- Chỉ trả id + username, không lộ email hay password_hash.
+create or replace function public.lesson_authors()
+returns table (
+  id uuid,
+  username text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select u.id, u.username
+  from public.login_users u
+  where u.is_active
+  order by lower(u.username);
+$$;
+
+revoke all on function public.lesson_authors() from public;
+grant execute on function public.lesson_authors() to anon, authenticated;
+
 commit;
 
 -- ============================================================

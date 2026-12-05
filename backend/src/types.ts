@@ -18,6 +18,8 @@ export interface Lesson {
   isPublic?: boolean;
   /** id các tài khoản được chia sẻ riêng (không gồm chủ bài). */
   sharedWith?: string[];
+  /** Tên đăng nhập của chủ bài, dùng cho widget ở Trang chủ. */
+  authorName?: string;
 }
 
 /** Tài khoản khác dùng trong hộp thoại chia sẻ bài học. */

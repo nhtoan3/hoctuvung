@@ -82,56 +82,41 @@ body {
   gap: 8px;
 }
 
-/* Thanh tiến trình mỗi khi chọn bài khác */
-.lesson-progress {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  z-index: 3000;
-  background: rgba(49, 106, 112, 0.12);
-  overflow: hidden;
-  pointer-events: none;
-  transition: opacity 0.25s ease;
+/* Vòng tiến trình tròn (chuyển bài, cập nhật bộ thủ) */
+.progress-ring {
+  display: inline-flex;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  color: var(--primary);
 }
 
-.lesson-progress.is-done {
-  opacity: 0;
+.progress-ring svg {
+  display: block;
 }
 
-.lesson-progress-fill {
-  height: 100%;
-  width: 0;
-  position: relative;
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(90deg, #3A7E85, #316A70 55%, #5FB3A1);
-  box-shadow: 0 0 10px rgba(49, 106, 112, 0.55);
-  transition: width 0.18s ease-out;
-  overflow: hidden;
+.progress-ring-track {
+  stroke: rgba(49, 106, 112, 0.18);
 }
 
-/* Vệt sáng chạy dọc thanh tiến trình */
-.lesson-progress-fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.55) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  animation: lesson-progress-shine 1s linear infinite;
+.progress-ring-arc {
+  stroke: currentColor;
+  transition: stroke-dasharray 0.18s ease-out;
 }
 
-@keyframes lesson-progress-shine {
-  from {
-    transform: translateX(-100%);
-  }
+.progress-ring.is-spinning svg {
+  animation: progress-ring-rotate 0.9s linear infinite;
+}
+
+@keyframes progress-ring-rotate {
   to {
-    transform: translateX(100%);
+    transform: rotate(360deg);
   }
+}
+
+.btn-with-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Nhãn "Đang tải bài..." trong thanh bài học */
@@ -149,12 +134,8 @@ body {
   animation: lesson-pill-in 0.18s ease-out;
 }
 
-.lesson-loading-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary);
-  animation: lesson-dot-pulse 0.9s ease-in-out infinite;
+.lesson-loading-pill .progress-ring {
+  color: var(--primary);
 }
 
 @keyframes lesson-pill-in {
@@ -168,21 +149,8 @@ body {
   }
 }
 
-@keyframes lesson-dot-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.35;
-    transform: scale(0.6);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .lesson-progress-fill::after,
-  .lesson-loading-dot {
+  .progress-ring.is-spinning svg {
     animation: none;
   }
 }
@@ -558,40 +526,6 @@ td {
 .col-pinyin { width: 135px; font-style: italic; color: #2E4053; font-weight: 500; }
 .col-meaning { width: 210px; font-weight: 500; }
 .col-radicals { color: #2C3E50; font-size: 0.9rem; }
-
-.radicals-cell {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.radical-refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-.radical-refresh-btn:hover {
-  color: var(--primary);
-  border-color: var(--primary-light);
-  background: var(--primary-soft);
-}
-
-.radical-refresh-btn:active {
-  transform: scale(0.97);
-}
 
 .radical-tag {
   display: inline-block;
@@ -2927,6 +2861,33 @@ td {
 
 .lesson-widget-meta strong {
   color: var(--primary);
+}
+
+.lesson-widget-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lesson-widget-author-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-widget.is-shared .lesson-widget-author {
+  background: #f7f1fa;
+  border-color: #e4d5ec;
+  color: #6c3483;
 }
 
 .lesson-widget-arrow {

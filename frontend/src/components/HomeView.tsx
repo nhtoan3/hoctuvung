@@ -13,12 +13,18 @@ interface HomeViewProps {
 interface LessonWidgetProps {
   lesson: Lesson;
   kind: 'public' | 'shared';
+  /** Chủ bài chính là người đang đăng nhập. */
+  isOwn?: boolean;
   onOpen: (lesson: Lesson) => void;
 }
 
-/** Một widget bài học: tên bài + số từ + icon loại chia sẻ. */
-const LessonWidget: React.FC<LessonWidgetProps> = ({ lesson, kind, onOpen }) => {
+/** Một widget bài học: tên bài + số từ + người chia sẻ + icon loại chia sẻ. */
+const LessonWidget: React.FC<LessonWidgetProps> = ({ lesson, kind, isOwn = false, onOpen }) => {
   const isPublic = kind === 'public';
+  const author = lesson.authorName?.trim();
+  const authorLabel = isOwn
+    ? 'Bạn'
+    : author || (isPublic ? 'Thành viên cộng đồng' : 'Người dùng khác');
   return (
     <button
       type="button"
@@ -34,6 +40,10 @@ const LessonWidget: React.FC<LessonWidgetProps> = ({ lesson, kind, onOpen }) => 
         <span className="lesson-widget-meta">
           <strong>{lesson.items?.length || 0}</strong> từ •{' '}
           {isPublic ? 'Công khai' : 'Được chia sẻ với bạn'}
+        </span>
+        <span className="lesson-widget-author" title={`Người chia sẻ: ${authorLabel}`}>
+          <span aria-hidden="true">👤</span>
+          <span className="lesson-widget-author-name">{authorLabel}</span>
         </span>
       </span>
       <span className="lesson-widget-arrow" aria-hidden="true">
@@ -98,6 +108,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={`${lesson.ownerId || 'unknown'}:${lesson.id}`}
                 lesson={lesson}
                 kind="shared"
+                isOwn={Boolean(user && lesson.ownerId === user.id)}
                 onOpen={onOpenLesson}
               />
             ))}
@@ -119,6 +130,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={`${lesson.ownerId || 'unknown'}:${lesson.id}`}
                 lesson={lesson}
                 kind="public"
+                isOwn={Boolean(user && lesson.ownerId === user.id)}
                 onOpen={onOpenLesson}
               />
             ))}

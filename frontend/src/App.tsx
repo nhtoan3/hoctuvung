@@ -7,6 +7,7 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
+import { ProgressRing } from './components/ProgressRing';
 import { AdminManager } from './components/AdminManager';
 import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
@@ -82,7 +83,8 @@ export function App() {
     initial: string;
   } | null>(null);
   const [syncError, setSyncError] = useState<string>('');
-  const [lessonProgress, setLessonProgress] = useState<number | null>(null);
+  const [lessonLoading, setLessonLoading] = useState(false);
+  const lessonLoadingTimer = useRef<number | null>(null);
 
   interface DialogOptions {
     title: string;
@@ -259,28 +261,21 @@ export function App() {
     purgeCachedLessons();
   }, []);
 
-  // Thanh tiến trình nhỏ khi người dùng chọn bài khác.
-  useEffect(() => {
-    if (lessonProgress === null) return;
-    if (lessonProgress >= 100) {
-      const hide = window.setTimeout(() => setLessonProgress(null), 260);
-      return () => window.clearTimeout(hide);
-    }
-    const delay = lessonProgress < 60 ? 70 : 45;
-    const step = lessonProgress < 60 ? 17 : 9;
-    const timer = window.setTimeout(() => {
-      setLessonProgress((current) =>
-        current === null ? null : Math.min(100, current + step)
-      );
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [lessonProgress]);
+  // Vòng quay ngắn khi người dùng chọn bài khác.
+  useEffect(
+    () => () => {
+      if (lessonLoadingTimer.current) window.clearTimeout(lessonLoadingTimer.current);
+    },
+    []
+  );
 
   const handleSelectLesson = useCallback(
     (key: string) => {
       if (!key || key === activeKey) return;
-      setLessonProgress(6);
       setActiveKey(key);
+      setLessonLoading(true);
+      if (lessonLoadingTimer.current) window.clearTimeout(lessonLoadingTimer.current);
+      lessonLoadingTimer.current = window.setTimeout(() => setLessonLoading(false), 700);
     },
     [activeKey]
   );
@@ -336,10 +331,11 @@ export function App() {
       .map((lesson) => ({
         ...lesson,
         items: lesson.items.map((item) => ({ ...item, status: 0 as VocabStatus })),
+        authorName: user?.username || lesson.authorName || '',
       }))
       .filter((lesson) => !seen.has(lessonKey(lesson)));
     return [...publicLessons, ...ownPublic];
-  }, [ownLessons, publicLessons]);
+  }, [ownLessons, publicLessons, user?.username]);
 
   const activeLesson =
     allLessons.find((lesson) => lessonKey(lesson) === activeKey) || allLessons[0];
@@ -463,22 +459,6 @@ export function App() {
       if (ids.length === 0) return;
       const remove = new Set(ids);
       updateActiveLessonItems((prev) => prev.filter((item) => !remove.has(item.id)));
-    },
-    [updateActiveLessonItems]
-  );
-
-  /** Tính lại bộ thủ cho một từ bằng thư viện bộ thủ mới nhất. */
-  const handleRefreshRadicals = useCallback(
-    async (id: number) => {
-      // Chờ thư viện bộ thủ tải xong để lấy đúng tên/nghĩa của admin.
-      await ensureRadicalsLoaded().catch(() => undefined);
-      updateActiveLessonItems((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? { ...item, radicals: detectRadicals(item.hanzi) || item.radicals }
-            : item
-        )
-      );
     },
     [updateActiveLessonItems]
   );
@@ -774,20 +754,6 @@ export function App() {
 
       <div className="app-main">
         <div className="container">
-      {/* Thanh tiến trình khi chuyển bài */}
-      {lessonProgress !== null && (
-        <div
-          className={`lesson-progress ${lessonProgress >= 100 ? 'is-done' : ''}`}
-          role="progressbar"
-          aria-label="Đang tải bài học"
-          aria-valuenow={lessonProgress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div className="lesson-progress-fill" style={{ width: `${lessonProgress}%` }} />
-        </div>
-      )}
-
       {/* App Brand Bar */}
       <div className="brand-bar">
         <button
@@ -890,9 +856,9 @@ export function App() {
             <span className="lesson-empty">Chưa có bài học</span>
           )}
 
-          {lessonProgress !== null && (
-            <span className="lesson-loading-pill" aria-hidden="true">
-              <span className="lesson-loading-dot" />
+          {lessonLoading && (
+            <span className="lesson-loading-pill">
+              <ProgressRing size={14} thickness={2} label="Đang tải bài học" />
               Đang tải bài…
             </span>
           )}
@@ -1146,7 +1112,6 @@ export function App() {
               onCycleStatus={handleCycleStatus}
               onDeleteWord={handleDeleteWord}
               onDeleteWords={handleDeleteWords}
-              onRefreshRadicals={handleRefreshRadicals}
               onRefreshAllRadicals={handleRefreshAllRadicals}
               onOpenImport={() => setImportModalOpen(true)}
               readOnly={!canEdit}

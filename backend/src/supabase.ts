@@ -111,7 +111,12 @@ function normalizeItems(raw: unknown, resetStatus = false): VocabItem[] {
     }));
 }
 
-function rowToLesson(row: LessonRow, resetStatus = false, sharedWith: string[] = []): Lesson {
+function rowToLesson(
+  row: LessonRow,
+  resetStatus = false,
+  sharedWith: string[] = [],
+  authorName = ''
+): Lesson {
   return {
     id: String(row.id),
     name: String(row.name),
@@ -120,10 +125,50 @@ function rowToLesson(row: LessonRow, resetStatus = false, sharedWith: string[] =
     ownerId: String(row.user_id),
     isPublic: Boolean(row.is_public),
     sharedWith,
+    authorName,
   };
 }
 
 const LESSON_COLUMNS = 'user_id, id, name, created_at, items, is_public';
+
+/** null = chưa thử, false = Supabase chưa cài `lesson_authors()`. */
+let lessonAuthorsAvailable: boolean | null = null;
+
+/**
+ * Map id chủ bài -> username để hiển thị "ai chia sẻ" ở Trang chủ.
+ * Client không đọc được login_users nên dùng RPC:
+ *   - người đã đăng nhập: `list_share_users` (trừ chính họ);
+ *   - khách: `lesson_authors()` (tuỳ chọn — chưa cài thì bỏ qua).
+ */
+async function fetchAuthorNames(viewerId?: string): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  try {
+    if (viewerId) {
+      const users = await listShareUsers(viewerId);
+      for (const user of users) {
+        if (user.id && user.username) names.set(user.id, user.username);
+      }
+      return names;
+    }
+
+    // RPC cho khách là tuỳ chọn: nhớ trạng thái thiếu hàm để khỏi gọi lại.
+    if (lessonAuthorsAvailable === false) return names;
+    const { data, error } = await client().rpc('lesson_authors');
+    if (error) {
+      lessonAuthorsAvailable = false;
+      return names;
+    }
+    lessonAuthorsAvailable = true;
+    for (const row of (data || []) as Record<string, unknown>[]) {
+      const id = String(row.id ?? '');
+      const username = String(row.username ?? '');
+      if (id && username) names.set(id, username);
+    }
+  } catch {
+    // Thiếu RPC hoặc lỗi mạng: widget dùng nhãn chung.
+  }
+  return names;
+}
 
 /** Map lesson_id -> danh sách user được chia sẻ, cho toàn bộ bài của một chủ. */
 async function fetchSharesByOwner(userId: string): Promise<Map<string, string[]>> {
@@ -162,8 +207,12 @@ export async function fetchPublicLessons(excludeUserId?: string): Promise<Lesson
   if (excludeUserId) query = query.neq('user_id', excludeUserId);
   const { data, error } = await query.order('created_at', { ascending: true });
   if (error) throw new ApiError(500, error.message);
+  const rows = (data || []) as LessonRow[];
+  const authors = rows.length > 0 ? await fetchAuthorNames(excludeUserId) : new Map<string, string>();
   // Bài public không được lộ trạng thái học của chủ bài.
-  return ((data || []) as LessonRow[]).map((row) => rowToLesson(row, true));
+  return rows.map((row) =>
+    rowToLesson(row, true, [], authors.get(String(row.user_id)) || '')
+  );
 }
 
 /** Bài của người khác được chia sẻ riêng cho user này. */
@@ -187,10 +236,15 @@ export async function fetchSharedLessons(userId: string): Promise<Lesson[]> {
     .order('created_at', { ascending: true });
   if (error) throw new ApiError(500, error.message);
 
+  const rows = ((data || []) as LessonRow[]).filter((row) =>
+    pairs.has(`${row.user_id}:${row.id}`)
+  );
+  const authors = await fetchAuthorNames(userId);
+
   // Không lộ trạng thái học của chủ bài.
-  return ((data || []) as LessonRow[])
-    .filter((row) => pairs.has(`${row.user_id}:${row.id}`))
-    .map((row) => rowToLesson(row, true));
+  return rows.map((row) =>
+    rowToLesson(row, true, [], authors.get(String(row.user_id)) || '')
+  );
 }
 
 /** Danh sách tài khoản đang hoạt động (trừ chính mình) để chọn khi chia sẻ. */

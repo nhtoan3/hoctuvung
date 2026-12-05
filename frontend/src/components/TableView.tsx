@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { VocabItem, VocabStatus } from '../types';
+import { ProgressRing } from './ProgressRing';
 import { RadicalsDisplay } from './RadicalsDisplay';
 
 interface TableViewProps {
@@ -10,10 +11,8 @@ interface TableViewProps {
   onCycleStatus: (id: number) => void;
   onDeleteWord: (id: number) => void;
   onDeleteWords: (ids: number[]) => void;
-  /** Tính lại bộ thủ cho một từ từ thư viện bộ thủ mới nhất. */
-  onRefreshRadicals: (id: number) => void;
   /** Tính lại bộ thủ cho toàn bộ từ trong bài. */
-  onRefreshAllRadicals: () => void;
+  onRefreshAllRadicals: () => Promise<unknown> | void;
   onOpenImport: () => void;
   /** Khách / bài public của người khác: ẩn mọi thao tác ghi. */
   readOnly?: boolean;
@@ -29,7 +28,6 @@ export const TableView: React.FC<TableViewProps> = ({
   onCycleStatus,
   onDeleteWord,
   onDeleteWords,
-  onRefreshRadicals,
   onRefreshAllRadicals,
   onOpenImport,
   readOnly = false,
@@ -41,33 +39,24 @@ export const TableView: React.FC<TableViewProps> = ({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [selectedRowIdx, setSelectedRowIdx] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
-  const [radicalNotice, setRadicalNotice] = useState('');
-  const radicalNoticeTimer = useRef<number | null>(null);
+  const [radicalsBusy, setRadicalsBusy] = useState(false);
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(
-    () => () => {
-      if (radicalNoticeTimer.current) window.clearTimeout(radicalNoticeTimer.current);
-    },
-    []
-  );
-
-  const showRadicalNotice = (message: string) => {
-    setRadicalNotice(message);
-    if (radicalNoticeTimer.current) window.clearTimeout(radicalNoticeTimer.current);
-    radicalNoticeTimer.current = window.setTimeout(() => setRadicalNotice(''), 3000);
-  };
-
-  const handleRefreshRadicals = (item: VocabItem) => {
-    onRefreshRadicals(item.id);
-    showRadicalNotice(`Đã cập nhật bộ thủ cho “${item.hanzi}”.`);
-  };
-
-  const handleRefreshAllRadicals = () => {
-    if (items.length === 0) return;
-    onRefreshAllRadicals();
-    showRadicalNotice(`Đã cập nhật bộ thủ cho ${items.length} từ.`);
+  const handleRefreshAllRadicals = async () => {
+    if (radicalsBusy || items.length === 0) return;
+    setRadicalsBusy(true);
+    const startedAt = performance.now();
+    try {
+      await onRefreshAllRadicals();
+    } finally {
+      // Giữ vòng quay tối thiểu để người dùng thấy phản hồi dù tính rất nhanh.
+      const remaining = 450 - (performance.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
+      }
+      setRadicalsBusy(false);
+    }
   };
 
   const filteredItems = items.filter((item) => {
@@ -227,18 +216,19 @@ export const TableView: React.FC<TableViewProps> = ({
           {!readOnly && (
             <>
               <button
-                className="btn"
+                className="btn btn-with-ring"
                 onClick={handleRefreshAllRadicals}
                 disabled={items.length === 0}
+                aria-busy={radicalsBusy}
                 title="Tính lại bộ thủ cho toàn bộ từ trong bài bằng thư viện bộ thủ mới nhất"
               >
-                🔄 Cập nhật bộ thủ
+                {radicalsBusy ? (
+                  <ProgressRing size={14} thickness={2} label="Đang cập nhật bộ thủ" />
+                ) : (
+                  <span aria-hidden="true">🔄</span>
+                )}
+                <span>{radicalsBusy ? 'Đang cập nhật…' : 'Cập nhật bộ thủ'}</span>
               </button>
-              {radicalNotice && (
-                <span className="chart-empty" role="status">
-                  {radicalNotice}
-                </span>
-              )}
               {selectedIds.size > 0 && (
                 <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
               )}
@@ -397,24 +387,7 @@ export const TableView: React.FC<TableViewProps> = ({
                       </span>
                     </td>
                     <td className="col-radicals">
-                      <div className="radicals-cell">
-                        <RadicalsDisplay radicals={item.radicals} />
-                        {!readOnly && (
-                          <button
-                            type="button"
-                            className="radical-refresh-btn"
-                            title="Cập nhật lại bộ thủ cho từ này"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedRowIdx(idx);
-                              handleRefreshRadicals(item);
-                            }}
-                          >
-                            <span aria-hidden="true">🔄</span>
-                            <span>Bộ thủ</span>
-                          </button>
-                        )}
-                      </div>
+                      <RadicalsDisplay radicals={item.radicals} />
                     </td>
                     <td className="col-status">
                       {readOnly ? (
