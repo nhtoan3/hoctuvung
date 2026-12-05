@@ -7,7 +7,7 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
-import { ProgressRing } from './components/ProgressRing';
+import { LoadingOverlay } from './components/LoadingOverlay';
 import { AdminManager } from './components/AdminManager';
 import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
@@ -337,8 +337,11 @@ export function App() {
     return [...publicLessons, ...ownPublic];
   }, [ownLessons, publicLessons, user?.username]);
 
+  // "Bài học của tôi" chỉ xét bài của chính mình; các màn hình khác (chi tiết
+  // mở từ Trang chủ) xét toàn bộ bài công khai / được chia sẻ.
+  const lessonPool = view === 'lessons' ? ownLessons : allLessons;
   const activeLesson =
-    allLessons.find((lesson) => lessonKey(lesson) === activeKey) || allLessons[0];
+    lessonPool.find((lesson) => lessonKey(lesson) === activeKey) || lessonPool[0];
   const items = activeLesson?.items || [];
   const isOwner = Boolean(user && activeLesson?.ownerId === user.id);
   // Màn hình chi tiết (mở từ widget Trang chủ) luôn ở chế độ chỉ đọc.
@@ -856,13 +859,6 @@ export function App() {
             <span className="lesson-empty">Chưa có bài học</span>
           )}
 
-          {lessonLoading && (
-            <span className="lesson-loading-pill">
-              <ProgressRing size={14} thickness={2} label="Đang tải bài học" />
-              Đang tải bài…
-            </span>
-          )}
-
           {user && (
             <button className="btn" onClick={handleCreateLesson}>
               ➕ Tạo bài mới
@@ -944,7 +940,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -988,7 +984,11 @@ export function App() {
       ) : !activeLesson ? (
         <div className="empty-state-card">
           <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
-            {!configured ? 'Máy chủ chưa sẵn sàng' : 'Bạn chưa có bài học nào'}
+            {!configured
+              ? 'Máy chủ chưa sẵn sàng'
+              : !user
+                ? 'Bạn chưa đăng nhập'
+                : 'Bạn chưa có bài học nào'}
           </h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
             {!configured
@@ -1011,7 +1011,7 @@ export function App() {
             {user && (
               <>
                 <button className="btn btn-primary" onClick={handleCreateLesson}>
-                  ➕ Tạo bài mới
+                  ➕ Tạo bài học
                 </button>
                 <button className="btn" onClick={() => backupInputRef.current?.click()}>
                   📂 Nhập Backup
@@ -1021,7 +1021,8 @@ export function App() {
           </div>
         </div>
       ) : (
-        <>
+        <div className="lesson-content-stage">
+          <LoadingOverlay show={lessonLoading} label="Đang tải bài học…" contained />
           {view === 'detail' && (
             <button type="button" className="btn back-home-btn" onClick={handleGoHome}>
               ← Trang chủ
@@ -1137,7 +1138,7 @@ export function App() {
               readOnly={!canEdit}
             />
           )}
-        </>
+        </div>
       )}
 
       {/* Stroke Order Modal */}

@@ -24,7 +24,7 @@ export const AdminManager: React.FC<AdminManagerProps> = ({ user, onClose }) => 
     <section className="admin-manager">
       <div className="admin-header">
         <div>
-          <h1 style={{ fontSize: '1.35rem' }}>🛡️ Admin manager</h1>
+          <h1 style={{ fontSize: '1.35rem' }}>🛡️ Quản lý hệ thống</h1>
           <p className="subtitle">
             Quản lý báo cáo bài học, tài khoản đăng nhập và thư viện bộ thủ.
           </p>

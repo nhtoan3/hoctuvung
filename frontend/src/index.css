@@ -113,40 +113,64 @@ body {
   }
 }
 
+/* Lớp phủ chờ khi nội dung bài học đang được làm mới */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.55);
+  animation: loading-overlay-in 0.12s ease-out;
+}
+
+.loading-overlay.is-contained {
+  position: absolute;
+  display: block;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* Thẻ xoay luôn nằm giữa khung nhìn, kể cả khi nội dung bài dài. */
+.loading-overlay.is-contained .loading-overlay-card {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.lesson-content-stage {
+  position: relative;
+}
+
+.loading-overlay-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+@keyframes loading-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .btn-with-ring {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-/* Nhãn "Đang tải bài..." trong thanh bài học */
-.lesson-loading-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--primary);
-  background: var(--primary-soft);
-  border: 1px solid rgba(49, 106, 112, 0.25);
-  animation: lesson-pill-in 0.18s ease-out;
-}
-
-.lesson-loading-pill .progress-ring {
-  color: var(--primary);
-}
-
-@keyframes lesson-pill-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

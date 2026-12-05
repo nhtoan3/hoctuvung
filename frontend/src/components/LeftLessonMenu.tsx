@@ -92,7 +92,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             <span className="side-nav-icon" aria-hidden="true">
               🛡️
             </span>
-            <span className="side-nav-label">Admin manager</span>
+            <span className="side-nav-label">Quản lý hệ thống</span>
           </button>
         )}
       </nav>
