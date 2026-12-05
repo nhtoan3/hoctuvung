@@ -1,175 +1,104 @@
 import React from 'react';
-import { Lesson } from '../types';
+import { AuthUser } from '../types';
+
+export type AppView = 'home' | 'lessons' | 'detail';
 
 interface LeftLessonMenuProps {
-  ownLessons: Lesson[];
-  sharedLessons: Lesson[];
-  publicLessons: Lesson[];
-  activeLesson: Lesson | null;
-  setActiveKey: (key: string) => void;
-  user: any | null;
-  isAdmin: boolean;
-  onLessonSelect: (lesson: Lesson) => void;
+  /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */
+  view: AppView;
+  isOpen: boolean;
+  user: AuthUser | null;
+  ownCount: number;
+  sharedCount: number;
+  publicCount: number;
+  onGoHome: () => void;
+  onGoMyLessons: () => void;
+  onSignIn: () => void;
+  onClose: () => void;
 }
 
+/**
+ * Menu điều hướng chính (sidebar).
+ *   - Trang chủ: khám phá bài công khai + bài người khác chia sẻ cho mình.
+ *   - Bài học của tôi: màn hình học / quản lý bài học của chính mình.
+ */
 export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
-  ownLessons,
-  sharedLessons,
-  publicLessons,
-  activeLesson,
-  setActiveKey,
+  view,
+  isOpen,
   user,
-  isAdmin,
-  onLessonSelect,
+  ownCount,
+  sharedCount,
+  publicCount,
+  onGoHome,
+  onGoMyLessons,
+  onSignIn,
+  onClose,
 }) => {
-  /** Xử lý chọn bài học và đóng menu */
-  const handleSelect = (lesson: Lesson) => {
-    const key = lesson.ownerId + ':' + lesson.id;
-    onLessonSelect(lesson);
-    setActiveKey(key);
-  };
-
   return (
-    <div
-      style={{
-        position: 'fixed',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        width: '280px',
-        background: 'var(--bg)',
-        borderRight: '1px solid var(--border)',
-        zIndex: 100,
-        padding: '20px',
-        overflowY: 'auto',
-      }}
-    >
-      <div style={{ marginBottom: '18px' }}>
-        <strong style={{ fontSize: '1.1rem', color: 'var(--primary)' }}>Tuvung</strong>
+    <aside className={`side-nav ${isOpen ? 'open' : ''}`} aria-label="Menu chính">
+      <div className="side-nav-head">
+        <div className="side-nav-brand">
+          <span className="side-nav-logo" aria-hidden="true">
+            文
+          </span>
+          <div>
+            <strong>Tuvung</strong>
+            <small>Từ vựng tiếng Trung</small>
+          </div>
+        </div>
         <button
-          style={{
-            padding: '4px 8px',
-            marginLeft: '8px',
-            fontSize: '0.7rem',
-            cursor: 'pointer',
-          }}
-          onClick={() => {}}
+          type="button"
+          className="side-nav-close"
+          onClick={onClose}
+          aria-label="Đóng menu"
         >
-          📚
+          ✕
         </button>
       </div>
 
-      {/* --- PHẦN 1: TRANG CHỦ --- */}
-      <div style={{ marginBottom: '18px' }}>
-        <strong style={{ fontSize: '0.85rem', color: 'var(--primary)' }}>Trang chủ</strong>
+      <nav className="side-nav-items">
+        <button
+          type="button"
+          className={`side-nav-item ${view !== 'lessons' ? 'active' : ''}`}
+          onClick={onGoHome}
+        >
+          <span className="side-nav-icon" aria-hidden="true">
+            🏠
+          </span>
+          <span className="side-nav-label">Trang chủ</span>
+          <span className="side-nav-count">{publicCount + sharedCount}</span>
+        </button>
 
-        {/* Widget bài công khai (🌐) */}
-        {publicLessons.length > 0 && (
-          <div>
-            {publicLessons.map((lesson) => (
-              <div
-                key={lesson.ownerId + ':' + lesson.id}
-                style={{
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '8px',
-                  padding: '10px',
-                  marginBottom: '8px',
-                  cursor: 'pointer',
-                  transition: 'background 0.15s',
-                }}
-                onClick={() => handleSelect(lesson)}
-              >
-                <span style={{ marginRight: '6px' }}>🌐</span>
-                <strong>{lesson.name}</strong>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                  {lesson.items?.length || 0} <span style={{ color: 'var(--text-muted)' }}>từ</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <button
+          type="button"
+          className={`side-nav-item ${view === 'lessons' ? 'active' : ''}`}
+          onClick={onGoMyLessons}
+        >
+          <span className="side-nav-icon" aria-hidden="true">
+            📚
+          </span>
+          <span className="side-nav-label">Bài học của tôi</span>
+          <span className="side-nav-count">{ownCount}</span>
+        </button>
+      </nav>
 
-        {/* Widget bài chia sẻ cho tôi (👤) */}
-        {sharedLessons.length > 0 && (
-          <div style={{ marginTop: '8px' }}>
-            <strong style={{ fontSize: '0.7rem', color: 'var(--primary)', marginBottom: '4px' }}>
-              Chia sẻ với tôi
-            </strong>
-            {sharedLessons.map((lesson) => (
-              <div
-                key={lesson.ownerId + ':' + lesson.id}
-                style={{
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '8px',
-                  padding: '10px',
-                  marginBottom: '8px',
-                  cursor: 'pointer',
-                  transition: 'background 0.15s',
-                }}
-                onClick={() => handleSelect(lesson)}
-              >
-                <span style={{ marginRight: '6px' }}>👤</span>
-                <strong>{lesson.name}</strong>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                  {lesson.items?.length || 0} <span style={{ color: 'var(--text-muted)' }}>từ</span>
-                </div>
-              </div>
-            ))}
+      <div className="side-nav-foot">
+        {user ? (
+          <div className="side-nav-user">
+            <span className="side-nav-user-icon" aria-hidden="true">
+              👤
+            </span>
+            <div>
+              <strong>{user.username || 'Tài khoản'}</strong>
+              <small>{user.email || 'Đã đăng nhập'}</small>
+            </div>
           </div>
+        ) : (
+          <button type="button" className="btn btn-primary side-nav-signin" onClick={onSignIn}>
+            👤 Đăng nhập
+          </button>
         )}
       </div>
-
-      {/* --- PHẦN 2: BÀI HỌC CỦA TÔI --- */}
-      {ownLessons.length > 0 && (
-        <div>
-          <strong style={{ fontSize: '0.85rem', color: 'var(--primary)' }}>Bài học của tôi</strong>
-          <select
-            style={{
-              width: '100%',
-              padding: '8px',
-              border: '1px solid var(--border)',
-              borderRadius: '6px',
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              fontSize: '0.82rem',
-              marginTop: '4px',
-            }}
-            onChange={(e) => {
-              const key = e.target.value;
-              if (key && key !== 'none') {
-                const parts = key.split(':');
-                const ownerId = parts[0];
-                const lessonId = parts[1];
-                const lesson = ownLessons.find(
-                  (l) => l.ownerId === ownerId && String(l.id) === lessonId
-                );
-                if (lesson) {
-                  handleSelect(lesson);
-                  setActiveKey(lesson.ownerId + ':' + lesson.id);
-                }
-              }
-            }}
-          >
-            <option value="none">--- Chọn bài ---</option>
-            {ownLessons.map((lesson) => (
-              <option
-                key={lesson.ownerId + ':' + lesson.id}
-                value={lesson.ownerId + ':' + lesson.id}
-              >
-                {lesson.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {ownLessons.length === 0 && (
-        <p style={{ margin: '8px 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Chưa có bài học
-        </p>
-      )}
-    </div>
+    </aside>
   );
 };

@@ -9,7 +9,8 @@ import { ImportModal } from './components/ImportModal';
 import { AdminReports } from './components/AdminReports';
 import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
-import { LeftLessonMenu } from './components/LeftLessonMenu';
+import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
+import { HomeView } from './components/HomeView';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { useAuth } from './auth/AuthProvider';
@@ -63,6 +64,7 @@ export function App() {
   const [activeKey, setActiveKey] = useState<string>('');
   const [loadingLessons, setLoadingLessons] = useState(true);
 
+  const [view, setView] = useState<AppView>('home');
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [audioMode, setAudioMode] = useState<AudioMode>(0);
@@ -277,6 +279,32 @@ export function App() {
     [activeKey]
   );
 
+  /** Mở một bài từ widget trang chủ: xem danh sách từ ở chế độ chỉ đọc. */
+  const handleOpenHomeLesson = useCallback((lesson: Lesson) => {
+    setActiveKey(lessonKey(lesson));
+    setCurrentTab('table');
+    setView('detail');
+    setLeftMenuOpen(false);
+  }, []);
+
+  const handleGoHome = useCallback(() => {
+    setView('home');
+    setLeftMenuOpen(false);
+  }, []);
+
+  const handleGoMyLessons = useCallback(() => {
+    setLeftMenuOpen(false);
+    setView('lessons');
+    if (!user) {
+      setActiveKey('');
+      return;
+    }
+    const own = ownLessonsRef.current;
+    if (!own.some((lesson) => lessonKey(lesson) === activeKey)) {
+      setActiveKey(own[0] ? lessonKey(own[0]) : '');
+    }
+  }, [user, activeKey]);
+
   const allLessons = useMemo(() => {
     const seen = new Set<string>();
     return [...ownLessons, ...sharedLessons, ...publicLessons].filter((lesson) => {
@@ -300,16 +328,18 @@ export function App() {
     if (saved) setActiveKey(saved);
   }, [scope]);
 
-  // Đảm bảo activeKey luôn trỏ tới một bài còn tồn tại.
+  // Đảm bảo activeKey luôn trỏ tới một bài còn tồn tại trong ngữ cảnh đang mở:
+  // "Bài học của tôi" chỉ chọn bài của chính mình, các màn hình khác dùng toàn bộ.
   useEffect(() => {
-    if (allLessons.length === 0) {
+    const pool = view === 'lessons' ? ownLessons : allLessons;
+    if (pool.length === 0) {
       if (activeKey) setActiveKey('');
       return;
     }
-    if (!allLessons.some((lesson) => lessonKey(lesson) === activeKey)) {
-      setActiveKey(lessonKey(allLessons[0]));
+    if (!pool.some((lesson) => lessonKey(lesson) === activeKey)) {
+      setActiveKey(lessonKey(pool[0]));
     }
-  }, [allLessons, activeKey]);
+  }, [view, ownLessons, allLessons, activeKey]);
 
   useEffect(() => {
     if (activeKey && allLessons.some((lesson) => lessonKey(lesson) === activeKey)) {
@@ -442,6 +472,7 @@ export function App() {
       setOwnLessons(next);
       setActiveKey(lessonKey(newLesson));
       setCurrentTab('table');
+      setView('lessons');
       setImportModalOpen(true);
 
       upsertLesson(newLesson)
@@ -637,6 +668,8 @@ export function App() {
       setShareOpen(false);
       setStrokeModalItem(null);
       setCurrentTab('table');
+      setView('home');
+      setLeftMenuOpen(false);
       setReportsOpen(false);
     } catch (err) {
       reportSyncError(err);
@@ -652,7 +685,32 @@ export function App() {
   }
 
   return (
-    <div className="container">
+    <div className="app-shell">
+      <LeftLessonMenu
+        view={view}
+        isOpen={leftMenuOpen}
+        user={user}
+        ownCount={ownLessons.length}
+        sharedCount={sharedLessons.length}
+        publicCount={publicLessons.length}
+        onGoHome={handleGoHome}
+        onGoMyLessons={handleGoMyLessons}
+        onSignIn={() => {
+          setLeftMenuOpen(false);
+          setAuthModalOpen(true);
+        }}
+        onClose={() => setLeftMenuOpen(false)}
+      />
+      {leftMenuOpen && (
+        <div
+          className="side-nav-backdrop"
+          aria-hidden="true"
+          onClick={() => setLeftMenuOpen(false)}
+        />
+      )}
+
+      <div className="app-main">
+        <div className="container">
       {/* Thanh tiến trình khi chuyển bài */}
       {lessonProgress !== null && (
         <div
@@ -669,6 +727,14 @@ export function App() {
 
       {/* App Brand Bar */}
       <div className="brand-bar">
+        <button
+          type="button"
+          className="btn nav-toggle"
+          onClick={() => setLeftMenuOpen(true)}
+          aria-label="Mở menu"
+        >
+          ☰
+        </button>
         <div className="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="40" height="40">
             <rect width="64" height="64" rx="14" fill="#316A70" />
@@ -739,44 +805,23 @@ export function App() {
         </div>
       </div>
 
-      {/* Lesson Bar */}
+      {/* Lesson Bar — chỉ hiển thị trong màn hình "Bài học của tôi" */}
+      {view === 'lessons' && (
       <div className="lesson-bar">
         <div className="lesson-bar-left">
-          <span className="lesson-label">📚 Bài học:</span>
-          {allLessons.length > 0 ? (
+          <span className="lesson-label">📚 Bài học của tôi:</span>
+          {ownLessons.length > 0 ? (
             <select
               className="lesson-select"
               value={activeLesson ? lessonKey(activeLesson) : ''}
               onChange={(e) => handleSelectLesson(e.target.value)}
             >
-              {ownLessons.length > 0 && (
-                <optgroup label="Bài của tôi">
-                  {ownLessons.map((lesson) => (
-                    <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
-                      {lesson.name} ({lesson.items.length} từ)
-                      {lessonShareLabel(lesson)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {sharedLessons.length > 0 && (
-                <optgroup label="👥 Được chia sẻ với tôi">
-                  {sharedLessons.map((lesson) => (
-                    <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
-                      {lesson.name} ({lesson.items.length} từ)
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {publicLessons.length > 0 && (
-                <optgroup label="Bài cộng đồng">
-                  {publicLessons.map((lesson) => (
-                    <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
-                      {lesson.name} ({lesson.items.length} từ)
-                    </option>
-                  ))}
-                </optgroup>
-              )}
+              {ownLessons.map((lesson) => (
+                <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
+                  {lesson.name} ({lesson.items.length} từ)
+                  {lessonShareLabel(lesson)}
+                </option>
+              ))}
             </select>
           ) : (
             <span className="lesson-empty">Chưa có bài học</span>
@@ -823,21 +868,6 @@ export function App() {
           )}
         </div>
 
-        <LeftLessonMenu
-          ownLessons={ownLessons}
-          sharedLessons={sharedLessons}
-          publicLessons={publicLessons}
-          activeLesson={activeLesson}
-          setActiveKey={setActiveKey}
-          user={user}
-          isAdmin={isAdmin}
-          onLessonSelect={(lesson) => {
-            const key = lesson.ownerId + ':' + lesson.id;
-            setActiveKey(key);
-            setLeftMenuOpen(false);
-          }}
-        />
-
         <div className="lesson-bar-right">
           {isAdmin && (
             <button
@@ -881,6 +911,7 @@ export function App() {
           />
         </div>
       </div>
+      )}
 
       {!configured && (
         <div className="info-banner warn">
@@ -894,7 +925,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && (
+      {configured && !user && view !== 'home' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -905,7 +936,7 @@ export function App() {
         </div>
       )}
 
-      {user && activeLesson && !canEdit && (
+      {user && activeLesson && !canEdit && view !== 'home' && (
         <div className="info-banner">
           {activeLesson.isPublic
             ? '🌐 Đây là bài công khai của cộng đồng — bạn chỉ có thể xem và học, không sửa được.'
@@ -926,20 +957,25 @@ export function App() {
         <AdminReports onClose={() => setReportsOpen(false)} />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
+      ) : view === 'home' ? (
+        <HomeView
+          user={user}
+          publicLessons={publicLessons}
+          sharedLessons={sharedLessons}
+          onOpenLesson={handleOpenHomeLesson}
+          onGoMyLessons={handleGoMyLessons}
+          onSignIn={() => setAuthModalOpen(true)}
+        />
       ) : !activeLesson ? (
         <div className="empty-state-card">
           <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
-            {!configured
-              ? 'Máy chủ chưa sẵn sàng'
-              : !user
-                ? 'Chưa có bài học công khai'
-                : 'Bạn chưa có bài học nào'}
+            {!configured ? 'Máy chủ chưa sẵn sàng' : 'Bạn chưa có bài học nào'}
           </h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
             {!configured
               ? 'Không kết nối được API hoặc backend chưa cấu hình Supabase.'
               : !user
-                ? 'Đăng nhập để tạo bài học riêng, hoặc quay lại sau khi có người chia sẻ bài công khai.'
+                ? 'Đăng nhập để tạo và quản lý bài học riêng của bạn.'
                 : 'Tạo bài học mới hoặc nhập từ Excel / Word / file backup.'}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -967,6 +1003,11 @@ export function App() {
         </div>
       ) : (
         <>
+          {view === 'detail' && (
+            <button type="button" className="btn back-home-btn" onClick={handleGoHome}>
+              ← Trang chủ
+            </button>
+          )}
           <header>
             <div className="header-top">
               <div>
@@ -1136,6 +1177,8 @@ export function App() {
         onThird={() => finishDialog('third')}
         onCancel={() => finishDialog('cancel')}
       />
+        </div>
+      </div>
     </div>
   );
 }
