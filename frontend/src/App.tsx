@@ -539,19 +539,6 @@ export function App() {
   const handleDeleteLesson = async () => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
 
-    if (ownLessonsRef.current.length <= 1) {
-      const choice = await requestDialog({
-        title: 'Xóa toàn bộ từ vựng?',
-        message: `Bài "${activeLesson.name}" là bài duy nhất còn lại.\nToàn bộ từ vựng trong bài sẽ bị xóa, nhưng bài học vẫn được giữ lại.`,
-        confirmLabel: 'Xóa hết từ',
-        danger: true,
-      });
-      if (choice === 'confirm') {
-        updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, items: [] }));
-      }
-      return;
-    }
-
     const choice = await requestDialog({
       title: 'Xóa bài học?',
       message: `Bạn có chắc muốn xóa bài "${activeLesson.name}"?\nHành động này không hoàn tác được.`,
