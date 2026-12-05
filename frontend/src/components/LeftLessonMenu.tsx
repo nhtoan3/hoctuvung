@@ -1,7 +1,7 @@
 import React from 'react';
 import { AuthUser } from '../types';
 
-export type AppView = 'home' | 'lessons' | 'detail';
+export type AppView = 'home' | 'lessons' | 'detail' | 'admin';
 
 interface LeftLessonMenuProps {
   /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */
@@ -13,6 +13,7 @@ interface LeftLessonMenuProps {
   publicCount: number;
   onGoHome: () => void;
   onGoMyLessons: () => void;
+  onGoAdmin: () => void;
   onSignIn: () => void;
   onClose: () => void;
 }
@@ -31,6 +32,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   publicCount,
   onGoHome,
   onGoMyLessons,
+  onGoAdmin,
   onSignIn,
   onClose,
 }) => {
@@ -59,7 +61,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
       <nav className="side-nav-items">
         <button
           type="button"
-          className={`side-nav-item ${view !== 'lessons' ? 'active' : ''}`}
+          className={`side-nav-item ${view === 'home' || view === 'detail' ? 'active' : ''}`}
           onClick={onGoHome}
         >
           <span className="side-nav-icon" aria-hidden="true">
@@ -80,6 +82,19 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           <span className="side-nav-label">Bài học của tôi</span>
           <span className="side-nav-count">{ownCount}</span>
         </button>
+
+        {user?.role === 'admin' && (
+          <button
+            type="button"
+            className={`side-nav-item ${view === 'admin' ? 'active' : ''}`}
+            onClick={onGoAdmin}
+          >
+            <span className="side-nav-icon" aria-hidden="true">
+              🛡️
+            </span>
+            <span className="side-nav-label">Admin manager</span>
+          </button>
+        )}
       </nav>
 
       <div className="side-nav-foot">

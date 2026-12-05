@@ -7,6 +7,7 @@ import {
   AdminStatsPoint,
   AuthUser,
   Lesson,
+  ManagedUser,
   Radical,
   ShareUser,
   VocabItem,
@@ -364,6 +365,16 @@ export async function deleteRadical(userId: string, id: string): Promise<boolean
   return Boolean(data);
 }
 
+export async function deleteRadicals(userId: string, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const { data, error } = await client().rpc('radical_delete_many', {
+    p_user_id: userId,
+    p_ids: ids,
+  });
+  if (error) radicalRpcError(error);
+  return Number(data) || 0;
+}
+
 export async function importRadicals(
   userId: string,
   rows: Omit<RadicalInput, 'id'>[]
@@ -375,6 +386,86 @@ export async function importRadicals(
   });
   if (error) radicalRpcError(error);
   return Number(data) || 0;
+}
+
+// ============================================================
+// Admin users — RPC tự kiểm tra p_user_id là admin
+// ============================================================
+
+interface ManagedUserRow {
+  id: string;
+  username: string | null;
+  email: string | null;
+  role: string | null;
+  is_active: boolean | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+function rowToManagedUser(row: ManagedUserRow): ManagedUser {
+  return {
+    id: String(row.id),
+    username: String(row.username ?? ''),
+    email: String(row.email ?? ''),
+    role: row.role === 'admin' ? 'admin' : 'user',
+    isActive: Boolean(row.is_active),
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? ''),
+  };
+}
+
+function adminUserRpcError(error: { message?: string }): never {
+  const message = String(error.message || 'Không lưu được tài khoản.');
+  if (/forbidden|42501/i.test(message)) {
+    throw new ApiError(403, 'Chỉ admin mới được quản lý tài khoản.');
+  }
+  if (/duplicate key|unique constraint/i.test(message)) {
+    throw new ApiError(400, 'Tên đăng nhập đã tồn tại.');
+  }
+  throw new ApiError(400, message);
+}
+
+export interface ManagedUserInput {
+  id?: string;
+  username: string;
+  password: string;
+  email: string;
+  role: 'user' | 'admin';
+  isActive: boolean;
+}
+
+export async function fetchManagedUsers(userId: string): Promise<ManagedUser[]> {
+  const { data, error } = await client().rpc('admin_list_users', { p_user_id: userId });
+  if (error) adminUserRpcError(error);
+  return ((data || []) as ManagedUserRow[]).map(rowToManagedUser);
+}
+
+export async function saveManagedUser(
+  userId: string,
+  input: ManagedUserInput
+): Promise<ManagedUser> {
+  const { data, error } = await client().rpc('admin_save_user', {
+    p_user_id: userId,
+    p_id: input.id || null,
+    p_username: input.username,
+    p_password: input.password,
+    p_email: input.email,
+    p_role: input.role,
+    p_is_active: input.isActive,
+  });
+  if (error) adminUserRpcError(error);
+  const row = firstRow(data) as ManagedUserRow | null;
+  if (!row) throw new ApiError(500, 'Không lưu được tài khoản.');
+  return rowToManagedUser(row);
+}
+
+export async function deleteManagedUser(userId: string, id: string): Promise<boolean> {
+  const { data, error } = await client().rpc('admin_delete_user', {
+    p_user_id: userId,
+    p_id: id,
+  });
+  if (error) adminUserRpcError(error);
+  return Boolean(data);
 }
 
 // ============================================================

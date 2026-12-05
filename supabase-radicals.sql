@@ -143,6 +143,38 @@ end;
 $$;
 
 -- ------------------------------------------------------------
+-- RPC: xóa nhiều bộ thủ (dùng cho checkbox chọn nhiều)
+-- ------------------------------------------------------------
+create or replace function public.radical_delete_many(
+  p_user_id uuid,
+  p_ids uuid[]
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer := 0;
+begin
+  if not exists (
+    select 1 from public.login_users u
+    where u.id = p_user_id and u.role = 'admin' and u.is_active
+  ) then
+    raise exception 'Forbidden' using errcode = '42501';
+  end if;
+
+  if p_ids is null or array_length(p_ids, 1) is null then
+    return 0;
+  end if;
+
+  delete from public.radicals r where r.id = any(p_ids);
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+-- ------------------------------------------------------------
 -- RPC: import hàng loạt (trùng bộ thủ thì cập nhật)
 -- ------------------------------------------------------------
 create or replace function public.radical_import(
@@ -204,9 +236,11 @@ $$;
 
 revoke all on function public.radical_upsert(uuid, uuid, text, text, text, text) from public;
 revoke all on function public.radical_delete(uuid, uuid) from public;
+revoke all on function public.radical_delete_many(uuid, uuid[]) from public;
 revoke all on function public.radical_import(uuid, jsonb) from public;
 grant execute on function public.radical_upsert(uuid, uuid, text, text, text, text) to anon, authenticated;
 grant execute on function public.radical_delete(uuid, uuid) to anon, authenticated;
+grant execute on function public.radical_delete_many(uuid, uuid[]) to anon, authenticated;
 grant execute on function public.radical_import(uuid, jsonb) to anon, authenticated;
 
 -- ------------------------------------------------------------

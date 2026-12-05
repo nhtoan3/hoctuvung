@@ -36,6 +36,17 @@ export interface Radical {
   meaning: string;
 }
 
+/** Tài khoản trong login_users, dùng cho màn hình Admin manager. */
+export interface ManagedUser {
+  id: string;
+  username: string;
+  email: string;
+  role: 'user' | 'admin';
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type UserRole = 'user' | 'admin';
 
 export interface AuthUser {

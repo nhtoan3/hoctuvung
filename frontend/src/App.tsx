@@ -7,8 +7,7 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
-import { AdminReports } from './components/AdminReports';
-import { RadicalManager } from './components/RadicalManager';
+import { AdminManager } from './components/AdminManager';
 import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
 import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
@@ -77,8 +76,6 @@ export function App() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [reportsOpen, setReportsOpen] = useState(false);
-  const [radicalsOpen, setRadicalsOpen] = useState(false);
   const [leftMenuOpen, setLeftMenuOpen] = useState(false);
   const [lessonPrompt, setLessonPrompt] = useState<{
     mode: 'create' | 'rename';
@@ -314,6 +311,11 @@ export function App() {
     }
   }, [user, activeKey]);
 
+  const handleGoAdmin = useCallback(() => {
+    setLeftMenuOpen(false);
+    setView('admin');
+  }, []);
+
   const allLessons = useMemo(() => {
     const seen = new Set<string>();
     return [...ownLessons, ...sharedLessons, ...publicLessons].filter((lesson) => {
@@ -452,6 +454,15 @@ export function App() {
   const handleDeleteWord = useCallback(
     (id: number) => {
       updateActiveLessonItems((prev) => prev.filter((item) => item.id !== id));
+    },
+    [updateActiveLessonItems]
+  );
+
+  const handleDeleteWords = useCallback(
+    (ids: number[]) => {
+      if (ids.length === 0) return;
+      const remove = new Set(ids);
+      updateActiveLessonItems((prev) => prev.filter((item) => !remove.has(item.id)));
     },
     [updateActiveLessonItems]
   );
@@ -695,7 +706,6 @@ export function App() {
       setCurrentTab('table');
       setView('home');
       setLeftMenuOpen(false);
-      setReportsOpen(false);
     } catch (err) {
       reportSyncError(err);
     }
@@ -720,6 +730,7 @@ export function App() {
         publicCount={homePublicLessons.length}
         onGoHome={handleGoHome}
         onGoMyLessons={handleGoMyLessons}
+        onGoAdmin={handleGoAdmin}
         onSignIn={() => {
           setLeftMenuOpen(false);
           setAuthModalOpen(true);
@@ -894,31 +905,6 @@ export function App() {
         </div>
 
         <div className="lesson-bar-right">
-          {isAdmin && (
-            <button
-              className={`btn ${reportsOpen ? 'active' : ''}`}
-              onClick={() => {
-                setReportsOpen((open) => !open);
-                setRadicalsOpen(false);
-              }}
-              title="Báo cáo bài học theo người dùng"
-            >
-              📊 Báo cáo
-            </button>
-          )}
-          {isAdmin && (
-            <button
-              className={`btn ${radicalsOpen ? 'active' : ''}`}
-              onClick={() => {
-                setRadicalsOpen((open) => !open);
-                setReportsOpen(false);
-              }}
-              title="Quản lý thư viện bộ thủ"
-            >
-              🧩 Bộ thủ
-            </button>
-          )}
-
           {user && (
             <button className="btn" onClick={handleExportBackup} title="Xuất toàn bộ bài của bạn">
               💾 Xuất Backup
@@ -976,7 +962,7 @@ export function App() {
         </div>
       )}
 
-      {user && activeLesson && !canEdit && view !== 'home' && (
+      {user && activeLesson && !canEdit && view !== 'home' && view !== 'admin' && (
         <div className="info-banner">
           {activeLesson.isPublic
             ? '🌐 Đây là bài công khai của cộng đồng — bạn chỉ có thể xem và học, không sửa được.'
@@ -993,10 +979,8 @@ export function App() {
         </div>
       )}
 
-      {radicalsOpen && user && isAdmin ? (
-        <RadicalManager onClose={() => setRadicalsOpen(false)} />
-      ) : reportsOpen && user && isAdmin ? (
-        <AdminReports onClose={() => setReportsOpen(false)} />
+      {view === 'admin' && user && isAdmin ? (
+        <AdminManager user={user} onClose={handleGoHome} />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
       ) : view === 'home' ? (
@@ -1134,6 +1118,7 @@ export function App() {
               onOpenStroke={(item) => setStrokeModalItem(item)}
               onCycleStatus={handleCycleStatus}
               onDeleteWord={handleDeleteWord}
+              onDeleteWords={handleDeleteWords}
               onOpenImport={() => setImportModalOpen(true)}
               readOnly={!canEdit}
             />

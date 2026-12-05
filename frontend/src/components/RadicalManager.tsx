@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ParsedRadicalRow, Radical } from '../types';
-import { deleteRadical, importRadicals, saveRadical } from '../utils/apiClient';
+import { deleteRadical, deleteRadicals, importRadicals, saveRadical } from '../utils/apiClient';
 import {
   parseRadicalExcelFile,
   parseRadicalText,
@@ -10,6 +10,8 @@ import { applyRadicals, refreshRadicals } from '../utils/radicalLibrary';
 
 interface RadicalManagerProps {
   onClose: () => void;
+  /** Ẩn nút thoát khi được nhúng trong Admin manager. */
+  embedded?: boolean;
 }
 
 interface FormState {
@@ -43,13 +45,14 @@ function adminErrorMessage(err: unknown): string {
   return message;
 }
 
-export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
+export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedded = false }) => {
   const [radicals, setRadicals] = useState<Radical[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
 
@@ -58,12 +61,19 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
   const [fileName, setFileName] = useState('');
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setRadicals(await refreshRadicals());
+      const rows = await refreshRadicals();
+      setRadicals(rows);
+      const valid = new Set(rows.map((row) => row.id));
+      setSelectedIds((prev) => {
+        const next = new Set([...prev].filter((id) => valid.has(id)));
+        return next.size === prev.size ? prev : next;
+      });
     } catch (err) {
       setError(adminErrorMessage(err));
     } finally {
@@ -79,6 +89,11 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
     const sorted = sortRadicals(next);
     setRadicals(sorted);
     applyRadicals(sorted);
+    setSelectedIds((prev) => {
+      const valid = new Set(sorted.map((row) => row.id));
+      const kept = new Set([...prev].filter((id) => valid.has(id)));
+      return kept.size === prev.size ? prev : kept;
+    });
   };
 
   const previewRows = useMemo<ParsedRadicalRow[]>(
@@ -96,6 +111,37 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
         .includes(query)
     );
   }, [radicals, search]);
+
+  const visibleIds = useMemo(() => filtered.map((row) => row.id), [filtered]);
+  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someSelected = visibleIds.some((id) => selectedIds.has(id));
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        visibleIds.forEach((id) => next.delete(id));
+      } else {
+        visibleIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
 
   const startEdit = (row: Radical) => {
     setForm({
@@ -152,8 +198,33 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
     try {
       await deleteRadical(row.id);
       commit(radicals.filter((item) => item.id !== row.id));
+      setSelectedIds((prev) => {
+        if (!prev.has(row.id)) return prev;
+        const next = new Set(prev);
+        next.delete(row.id);
+        return next;
+      });
       if (form.id === row.id) setForm(EMPTY_FORM);
       setNotice('Đã xóa bộ thủ.');
+    } catch (err) {
+      setError(adminErrorMessage(err));
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    const ids = [...selectedIds].filter((id) => radicals.some((row) => row.id === id));
+    if (ids.length === 0) return;
+    if (!window.confirm(`Xóa ${ids.length} bộ thủ đã chọn?`)) return;
+
+    setError('');
+    setNotice('');
+    try {
+      const count = await deleteRadicals(ids);
+      const removed = new Set(ids);
+      commit(radicals.filter((row) => !removed.has(row.id)));
+      if (form.id && removed.has(form.id)) setForm(EMPTY_FORM);
+      setSelectedIds(new Set());
+      setNotice(`Đã xóa ${count || ids.length} bộ thủ.`);
     } catch (err) {
       setError(adminErrorMessage(err));
     }
@@ -215,9 +286,11 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
           <button className="btn" onClick={load} disabled={loading}>
             🔄 Tải lại
           </button>
-          <button className="btn btn-primary" onClick={onClose}>
-            ← Về bài học
-          </button>
+          {!embedded && (
+            <button className="btn btn-primary" onClick={onClose}>
+              ← Về bài học
+            </button>
+          )}
         </div>
       </div>
 
@@ -390,6 +463,21 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
               ✕ Xóa lọc
             </button>
           )}
+          {selectedIds.size > 0 && (
+            <span className="chart-empty">Đã chọn {selectedIds.size} bộ thủ</span>
+          )}
+          <button
+            className="btn btn-danger"
+            onClick={handleDeleteSelected}
+            disabled={selectedIds.size === 0}
+          >
+            🗑️ Xóa đã chọn
+          </button>
+          {selectedIds.size > 0 && (
+            <button className="btn" onClick={() => setSelectedIds(new Set())}>
+              Bỏ chọn
+            </button>
+          )}
         </div>
 
         {filtered.length === 0 ? (
@@ -399,6 +487,16 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
             <table className="radical-table">
               <thead>
                 <tr>
+                  <th className="radical-check">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      title="Chọn tất cả bộ thủ đang hiển thị"
+                      aria-label="Chọn tất cả bộ thủ đang hiển thị"
+                    />
+                  </th>
                   <th>Bộ thủ</th>
                   <th>Biến thể</th>
                   <th>Tên Hán Việt</th>
@@ -408,7 +506,15 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose }) => {
               </thead>
               <tbody>
                 {filtered.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} className={selectedIds.has(row.id) ? 'selected-row' : ''}>
+                    <td className="radical-check">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(row.id)}
+                        onChange={() => toggleOne(row.id)}
+                        aria-label={`Chọn bộ thủ ${row.radical}`}
+                      />
+                    </td>
                     <td className="radical-cell">{row.radical}</td>
                     <td className="radical-cell">{row.variants || '—'}</td>
                     <td>{row.name}</td>

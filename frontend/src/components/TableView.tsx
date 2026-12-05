@@ -9,6 +9,7 @@ interface TableViewProps {
   onOpenStroke: (item: VocabItem) => void;
   onCycleStatus: (id: number) => void;
   onDeleteWord: (id: number) => void;
+  onDeleteWords: (ids: number[]) => void;
   onOpenImport: () => void;
   /** Khách / bài public của người khác: ẩn mọi thao tác ghi. */
   readOnly?: boolean;
@@ -23,6 +24,7 @@ export const TableView: React.FC<TableViewProps> = ({
   onOpenStroke,
   onCycleStatus,
   onDeleteWord,
+  onDeleteWords,
   onOpenImport,
   readOnly = false,
 }) => {
@@ -32,7 +34,9 @@ export const TableView: React.FC<TableViewProps> = ({
   const [hideMeaning, setHideMeaning] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [selectedRowIdx, setSelectedRowIdx] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
 
   const filteredItems = items.filter((item) => {
     if (statusFilter !== 'all' && String(item.status) !== statusFilter) return false;
@@ -51,6 +55,53 @@ export const TableView: React.FC<TableViewProps> = ({
       setSelectedRowIdx(Math.max(0, filteredItems.length - 1));
     }
   }, [filteredItems.length, selectedRowIdx]);
+
+  useEffect(() => {
+    const valid = new Set(items.map((item) => item.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [items]);
+
+  const visibleIds = filteredItems.map((item) => item.id);
+  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someSelected = visibleIds.some((id) => selectedIds.has(id));
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
+  const toggleRowSelected = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        visibleIds.forEach((id) => next.delete(id));
+      } else {
+        visibleIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const handleDeleteSelected = () => {
+    if (selectedIds.size === 0) return;
+    if (!window.confirm(`Xóa ${selectedIds.size} từ đã chọn?`)) return;
+    onDeleteWords([...selectedIds]);
+    setSelectedIds(new Set());
+  };
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -141,6 +192,25 @@ export const TableView: React.FC<TableViewProps> = ({
           >
             {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
           </button>
+          {!readOnly && (
+            <>
+              {selectedIds.size > 0 && (
+                <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
+              )}
+              <button
+                className="btn btn-danger"
+                onClick={handleDeleteSelected}
+                disabled={selectedIds.size === 0}
+              >
+                🗑️ Xóa đã chọn
+              </button>
+              {selectedIds.size > 0 && (
+                <button className="btn" onClick={() => setSelectedIds(new Set())}>
+                  Bỏ chọn
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
@@ -148,6 +218,18 @@ export const TableView: React.FC<TableViewProps> = ({
         <table className="vocab-table">
           <thead>
             <tr>
+              {!readOnly && (
+                <th className="col-check">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleSelectAll}
+                    title="Chọn tất cả từ đang hiển thị"
+                    aria-label="Chọn tất cả từ đang hiển thị"
+                  />
+                </th>
+              )}
               <th className="col-stt">STT</th>
               <th className="col-hanzi">Từ vựng</th>
               <th className="col-audio">Phát âm</th>
@@ -162,7 +244,7 @@ export const TableView: React.FC<TableViewProps> = ({
           <tbody>
             {filteredItems.length === 0 ? (
               <tr>
-                <td colSpan={readOnly ? 8 : 9} style={{ textAlign: 'center', padding: '36px 16px' }}>
+                <td colSpan={readOnly ? 8 : 10} style={{ textAlign: 'center', padding: '36px 16px' }}>
                   <p style={{ color: 'var(--text-muted)', marginBottom: 12, fontWeight: 600 }}>
                     {items.length === 0
                       ? 'Bài học này chưa có từ vựng nào.'
@@ -188,6 +270,17 @@ export const TableView: React.FC<TableViewProps> = ({
                     className={`${isSelected ? 'selected-row' : ''} ${isSpeaking ? 'speaking' : ''}`}
                     onClick={() => setSelectedRowIdx(idx)}
                   >
+                    {!readOnly && (
+                      <td className="col-check">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(item.id)}
+                          onChange={() => toggleRowSelected(item.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Chọn từ ${item.hanzi}`}
+                        />
+                      </td>
+                    )}
                     <td className="col-stt">{idx + 1}</td>
                     <td className="col-hanzi">
                       <button

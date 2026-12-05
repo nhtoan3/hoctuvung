@@ -2116,8 +2116,23 @@ td {
   font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--text-muted);
+  color: rgb(255, 255, 255);
   white-space: nowrap;
+}
+
+.radical-check,
+.col-check {
+  width: 42px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.radical-check input,
+.col-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .radical-table .radical-cell {
@@ -2138,6 +2153,75 @@ td {
 .radical-actions .btn {
   padding: 3px 8px;
   font-size: 0.78rem;
+}
+
+/* ================= ADMIN MANAGER ================= */
+.admin-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-tabs {
+  padding-top: 4px;
+}
+
+.admin-tab-panel > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-user-grid {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.admin-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.admin-checkbox-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.admin-self-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.role-badge.user {
+  background: var(--bg);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.role-badge.admin {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary-light);
+}
+
+@media (max-width: 900px) {
+  .admin-user-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {

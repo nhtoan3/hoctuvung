@@ -46,6 +46,17 @@ export interface ParsedRadicalRow {
   meaning: string;
 }
 
+/** Tài khoản trong login_users, dùng cho Admin manager. */
+export interface ManagedUser {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ParsedVocabRow {
   hanzi: string;
   pinyin: string;

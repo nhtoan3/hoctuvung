@@ -5,10 +5,13 @@ import { SUPABASE_CONFIGURED } from './config.js';
 import { Lesson, VocabItem } from './types.js';
 import {
   deleteLesson,
+  deleteManagedUser,
   deleteRadical,
+  deleteRadicals,
   fetchAdminLessonReport,
   fetchAdminLessonStats,
   fetchAdminOverview,
+  fetchManagedUsers,
   fetchOwnLessons,
   fetchPublicLessons,
   fetchRadicals,
@@ -17,6 +20,7 @@ import {
   listShareUsers,
   loginUser,
   registerUser,
+  saveManagedUser,
   saveRadical,
   syncAllLessons,
   updateLessonSharing,
@@ -105,6 +109,31 @@ function normalizeRadicalRow(
     name: name || radical,
     meaning: str(source.meaning).trim().slice(0, 500),
   };
+}
+
+/** Chuẩn hóa dữ liệu tài khoản từ body Admin manager. */
+function normalizeManagedUser(raw: unknown, requirePassword: boolean) {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const username = str(source.username).trim().toLowerCase().slice(0, 50);
+  const email = str(source.email).trim().slice(0, 200);
+  const password = str(source.password);
+  const role = str(source.role).trim();
+  const isActive = source.isActive === undefined ? true : Boolean(source.isActive);
+
+  if (username.length < 3) {
+    throw new ApiError(400, 'Tên đăng nhập phải có ít nhất 3 ký tự.');
+  }
+  if (role !== 'user' && role !== 'admin') {
+    throw new ApiError(400, 'Vai trò không hợp lệ.');
+  }
+  if (requirePassword && password.length < 6) {
+    throw new ApiError(400, 'Mật khẩu phải có ít nhất 6 ký tự.');
+  }
+  if (password && password.length < 6) {
+    throw new ApiError(400, 'Mật khẩu phải có ít nhất 6 ký tự.');
+  }
+
+  return { username, email, password, role: role as 'user' | 'admin', isActive };
 }
 
 export const apiRouter = Router();
@@ -295,6 +324,62 @@ apiRouter.delete(
     if (!id) throw new ApiError(400, 'Bộ thủ thiếu id.');
     const deleted = await deleteRadical(req.authUser!.id, id);
     if (!deleted) throw new ApiError(404, 'Không tìm thấy bộ thủ.');
+    res.status(204).end();
+  })
+);
+
+apiRouter.post(
+  '/radicals/delete',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const raw: unknown[] | null = Array.isArray(req.body?.ids)
+      ? (req.body.ids as unknown[])
+      : null;
+    if (!raw) throw new ApiError(400, 'Danh sách bộ thủ cần xóa không hợp lệ.');
+    if (raw.length > 1000) throw new ApiError(400, 'Mỗi lần chỉ xóa tối đa 1000 bộ thủ.');
+
+    const ids = raw.map((item) => str(item).trim()).filter(Boolean);
+    if (ids.length === 0) throw new ApiError(400, 'Chưa chọn bộ thủ nào để xóa.');
+
+    const count = await deleteRadicals(req.authUser!.id, ids);
+    res.json({ count });
+  })
+);
+
+// ============================================================
+// Admin users (login_users CRUD)
+// ============================================================
+
+apiRouter.get(
+  '/admin/users',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({ users: await fetchManagedUsers(req.authUser!.id) });
+  })
+);
+
+apiRouter.post(
+  '/admin/users',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.body?.id).trim();
+    const input = normalizeManagedUser(req.body, !id);
+    const user = await saveManagedUser(req.authUser!.id, {
+      id: id || undefined,
+      ...input,
+    });
+    res.json({ user });
+  })
+);
+
+apiRouter.delete(
+  '/admin/users/:id',
+  requireAdmin,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Tài khoản thiếu id.');
+    const deleted = await deleteManagedUser(req.authUser!.id, id);
+    if (!deleted) throw new ApiError(404, 'Không tìm thấy tài khoản.');
     res.status(204).end();
   })
 );

@@ -8,6 +8,8 @@ import {
 
 interface AdminReportsProps {
   onClose: () => void;
+  /** Ẩn nút thoát khi được nhúng trong Admin manager. */
+  embedded?: boolean;
 }
 
 const PAGE_SIZE = 50;
@@ -37,7 +39,7 @@ function reportErrorMessage(err: unknown): string {
   return message;
 }
 
-export const AdminReports: React.FC<AdminReportsProps> = ({ onClose }) => {
+export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = false }) => {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [stats, setStats] = useState<AdminStatsPoint[]>([]);
   const [rows, setRows] = useState<AdminReportRow[]>([]);
@@ -124,9 +126,11 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose }) => {
           <button className="btn" onClick={load} disabled={loading}>
             🔄 Tải lại
           </button>
-          <button className="btn btn-primary" onClick={onClose}>
-            ← Về bài học
-          </button>
+          {!embedded && (
+            <button className="btn btn-primary" onClick={onClose}>
+              ← Về bài học
+            </button>
+          )}
         </div>
       </div>
 

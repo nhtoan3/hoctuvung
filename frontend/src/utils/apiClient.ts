@@ -4,6 +4,7 @@ import {
   AdminStatsPoint,
   AuthUser,
   Lesson,
+  ManagedUser,
   ParsedRadicalRow,
   Radical,
   ShareUser,
@@ -241,12 +242,50 @@ export async function deleteRadical(id: string): Promise<void> {
   await request<void>(`/api/radicals/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+export async function deleteRadicals(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const data = await request<{ count: number }>('/api/radicals/delete', {
+    method: 'POST',
+    body: jsonBody({ ids }),
+  });
+  return Number(data.count) || 0;
+}
+
 export async function importRadicals(rows: ParsedRadicalRow[]): Promise<number> {
   const data = await request<{ count: number }>('/api/radicals/import', {
     method: 'POST',
     body: jsonBody({ rows }),
   });
   return Number(data.count) || 0;
+}
+
+// ============================================================
+// Admin users
+// ============================================================
+
+export async function fetchManagedUsers(): Promise<ManagedUser[]> {
+  const data = await request<{ users: ManagedUser[] }>('/api/admin/users');
+  return data.users || [];
+}
+
+/** Tạo mới (không id) hoặc cập nhật tài khoản login_users. Chỉ admin. */
+export async function saveManagedUser(input: {
+  id?: string;
+  username: string;
+  password: string;
+  email: string;
+  role: 'user' | 'admin';
+  isActive: boolean;
+}): Promise<ManagedUser> {
+  const data = await request<{ user: ManagedUser }>('/api/admin/users', {
+    method: 'POST',
+    body: jsonBody(input),
+  });
+  return data.user;
+}
+
+export async function deleteManagedUser(id: string): Promise<void> {
+  await request<void>(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 // ============================================================

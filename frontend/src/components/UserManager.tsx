@@ -1,0 +1,374 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ManagedUser, UserRole } from '../types';
+import {
+  deleteManagedUser,
+  fetchManagedUsers,
+  saveManagedUser,
+} from '../utils/apiClient';
+
+interface UserManagerProps {
+  /** Tài khoản admin đang đăng nhập — không cho tự xóa/tự khóa. */
+  currentUserId: string;
+}
+
+interface UserForm {
+  id?: string;
+  username: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  isActive: boolean;
+}
+
+const EMPTY_FORM: UserForm = {
+  username: '',
+  email: '',
+  password: '',
+  role: 'user',
+  isActive: true,
+};
+
+function userErrorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/forbidden|42501/i.test(message)) return 'Chỉ admin mới được quản lý tài khoản.';
+  if (/could not find the function|does not exist/i.test(message)) {
+    return 'Chưa cài RPC quản lý tài khoản. Chạy file supabase-admin-users.sql trên Supabase SQL Editor.';
+  }
+  if (/supabase chưa được cấu hình|máy chủ chưa cấu hình/i.test(message)) {
+    return 'Máy chủ chưa cấu hình Supabase.';
+  }
+  return message;
+}
+
+function formatDate(value: string): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('vi-VN');
+}
+
+export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState<UserForm>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setUsers(await fetchManagedUsers());
+    } catch (err) {
+      setError(userErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return users;
+    return users.filter((user) =>
+      [user.username, user.email, user.role].join(' ').toLowerCase().includes(query)
+    );
+  }, [users, search]);
+
+  const isSelf = Boolean(form.id && form.id === currentUserId);
+
+  const startEdit = (user: ManagedUser) => {
+    setForm({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      password: '',
+      role: user.role,
+      isActive: user.isActive,
+    });
+    setError('');
+    setNotice('');
+  };
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const username = form.username.trim();
+    if (username.length < 3) {
+      setError('Tên đăng nhập phải có ít nhất 3 ký tự.');
+      return;
+    }
+    if (!form.id && form.password.length < 6) {
+      setError('Mật khẩu phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (form.password && form.password.length < 6) {
+      setError('Mật khẩu phải có ít nhất 6 ký tự.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const saved = await saveManagedUser({
+        id: form.id,
+        username,
+        password: form.password,
+        email: form.email.trim(),
+        role: form.role,
+        isActive: form.isActive,
+      });
+      setUsers((prev) => {
+        const next = prev.filter((user) => user.id !== saved.id);
+        next.push(saved);
+        return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      });
+      setForm(EMPTY_FORM);
+      setNotice(form.id ? 'Đã cập nhật tài khoản.' : 'Đã tạo tài khoản.');
+    } catch (err) {
+      setError(userErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (user: ManagedUser) => {
+    if (user.id === currentUserId) {
+      setError('Không thể xóa tài khoản đang đăng nhập.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Xóa tài khoản "${user.username}"? Toàn bộ bài học của tài khoản này cũng sẽ bị xóa.`
+      )
+    ) {
+      return;
+    }
+
+    setError('');
+    setNotice('');
+    try {
+      await deleteManagedUser(user.id);
+      setUsers((prev) => prev.filter((item) => item.id !== user.id));
+      if (form.id === user.id) setForm(EMPTY_FORM);
+      setNotice('Đã xóa tài khoản.');
+    } catch (err) {
+      setError(userErrorMessage(err));
+    }
+  };
+
+  return (
+    <section>
+      <div className="admin-header">
+        <div>
+          <h1 style={{ fontSize: '1.25rem' }}>👥 Quản lý tài khoản</h1>
+          <p className="subtitle">
+            Tạo, sửa, khóa và xóa tài khoản trong bảng <code>login_users</code>.
+          </p>
+        </div>
+        <button className="btn" onClick={load} disabled={loading}>
+          🔄 Tải lại
+        </button>
+      </div>
+
+      {(error || notice) && (
+        <div className={error ? 'sync-error-banner' : 'info-banner'}>
+          <span>{error ? `⚠️ ${error}` : `✅ ${notice}`}</span>
+          <button className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
+            Đóng
+          </button>
+        </div>
+      )}
+
+      <div className="admin-user-grid">
+        <form className="chart-card radical-form" onSubmit={handleSave}>
+          <div className="chart-title">
+            {form.id ? '✏️ Sửa tài khoản' : '➕ Tạo tài khoản'}
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-username">
+              Tên đăng nhập *
+            </label>
+            <input
+              id="user-username"
+              className="preview-input"
+              value={form.username}
+              maxLength={50}
+              placeholder="ví dụ: an.nguyen"
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-email">
+              Email
+            </label>
+            <input
+              id="user-email"
+              type="email"
+              className="preview-input"
+              value={form.email}
+              maxLength={200}
+              placeholder="ví dụ: an@example.com"
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-password">
+              Mật khẩu {form.id ? '(để trống nếu giữ nguyên)' : '*'}
+            </label>
+            <input
+              id="user-password"
+              type="password"
+              className="preview-input"
+              value={form.password}
+              placeholder="ít nhất 6 ký tự"
+              autoComplete="new-password"
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-role">
+              Vai trò
+            </label>
+            <select
+              id="user-role"
+              className="preview-input"
+              value={form.role}
+              disabled={isSelf}
+              onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
+            >
+              <option value="user">Người dùng</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+
+          <label className="admin-checkbox-row">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              disabled={isSelf}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+            />
+            <span>Đang hoạt động (cho phép đăng nhập)</span>
+          </label>
+
+          {isSelf && (
+            <p className="chart-empty" style={{ marginBottom: 10 }}>
+              Không thể tự hạ quyền hoặc khóa tài khoản đang đăng nhập.
+            </p>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" type="submit" disabled={saving}>
+              {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Tạo'}
+            </button>
+            {form.id && (
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  setForm(EMPTY_FORM);
+                  setError('');
+                }}
+              >
+                ✕ Hủy sửa
+              </button>
+            )}
+          </div>
+        </form>
+
+        <div className="chart-card">
+          <div className="chart-title">
+            Danh sách tài khoản ({filtered.length}/{users.length})
+            {loading && <span className="chart-loading"> · đang tải…</span>}
+          </div>
+
+          <div className="toolbar-group" style={{ marginBottom: 10 }}>
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Tìm tên đăng nhập, email, vai trò…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button className="btn" onClick={() => setSearch('')}>
+                ✕ Xóa lọc
+              </button>
+            )}
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="chart-empty">Không có tài khoản nào khớp.</p>
+          ) : (
+            <div className="radical-table-wrap">
+              <table className="radical-table">
+                <thead>
+                  <tr>
+                    <th>Tên đăng nhập</th>
+                    <th>Email</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((user) => (
+                    <tr key={user.id}>
+                      <td>
+                        {user.username}
+                        {user.id === currentUserId && (
+                          <span className="admin-self-badge">Bạn</span>
+                        )}
+                      </td>
+                      <td>{user.email || '—'}</td>
+                      <td>
+                        <span className={`role-badge ${user.role === 'admin' ? 'admin' : ''}`}>
+                          {user.role === 'admin' ? 'Admin' : 'Người dùng'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`status-pill ${user.isActive ? 'status-2' : 'status-0'}`}>
+                          {user.isActive ? 'Hoạt động' : 'Đã khóa'}
+                        </span>
+                      </td>
+                      <td>{formatDate(user.createdAt)}</td>
+                      <td className="radical-actions">
+                        <button className="btn" onClick={() => startEdit(user)}>
+                          ✏️ Sửa
+                        </button>
+                        <button
+                          className="btn btn-danger"
+                          onClick={() => handleDelete(user)}
+                          disabled={user.id === currentUserId}
+                          title={
+                            user.id === currentUserId
+                              ? 'Không thể xóa tài khoản đang đăng nhập'
+                              : 'Xóa tài khoản'
+                          }
+                        >
+                          🗑️
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
