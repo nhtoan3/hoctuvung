@@ -22,6 +22,20 @@ export interface Lesson {
   authorName?: string;
 }
 
+/** Tham chiếu tới một bài học (bài của mình hoặc bài được chia sẻ). */
+export interface LessonRef {
+  ownerId: string;
+  lessonId: string;
+}
+
+/** Folder lưu trữ bài học trong màn hình "Bài học của tôi". */
+export interface LessonFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+  items: LessonRef[];
+}
+
 /** Tài khoản khác dùng trong hộp thoại chia sẻ bài học. */
 export interface ShareUser {
   id: string;

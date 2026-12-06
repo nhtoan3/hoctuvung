@@ -4,6 +4,8 @@ import {
   AdminStatsPoint,
   AuthUser,
   Lesson,
+  LessonFolder,
+  LessonRef,
   ManagedUser,
   ParsedRadicalRow,
   Radical,
@@ -216,6 +218,55 @@ export async function syncAllLessons(lessons: Lesson[]): Promise<void> {
     method: 'POST',
     body: jsonBody({ lessons }),
   });
+}
+
+// ============================================================
+// Folder lưu trữ bài học
+// ============================================================
+
+export async function fetchLessonFolders(): Promise<LessonFolder[]> {
+  const data = await request<{ folders: LessonFolder[] }>('/api/folders');
+  return data.folders || [];
+}
+
+/** Tạo folder mới (không id) hoặc đổi tên folder (có id). */
+export async function saveLessonFolder(input: {
+  id?: string;
+  name: string;
+}): Promise<LessonFolder> {
+  const data = await request<{ folder: LessonFolder }>('/api/folders', {
+    method: 'POST',
+    body: jsonBody(input),
+  });
+  return data.folder;
+}
+
+export async function deleteLessonFolder(id: string): Promise<void> {
+  await request<void>(`/api/folders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Thêm/di chuyển bài vào folder; trả về danh sách folder mới nhất. */
+export async function addLessonFolderItems(
+  folderId: string,
+  items: LessonRef[]
+): Promise<LessonFolder[]> {
+  const data = await request<{ folders: LessonFolder[] }>(
+    `/api/folders/${encodeURIComponent(folderId)}/items`,
+    { method: 'POST', body: jsonBody({ items }) }
+  );
+  return data.folders || [];
+}
+
+/** Bỏ một bài khỏi folder; trả về danh sách folder mới nhất. */
+export async function removeLessonFolderItem(
+  folderId: string,
+  item: LessonRef
+): Promise<LessonFolder[]> {
+  const data = await request<{ folders: LessonFolder[] }>(
+    `/api/folders/${encodeURIComponent(folderId)}/items`,
+    { method: 'DELETE', body: jsonBody(item) }
+  );
+  return data.folders || [];
 }
 
 // ============================================================

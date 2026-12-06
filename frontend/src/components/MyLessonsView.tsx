@@ -1,11 +1,18 @@
 import React from 'react';
-import { AuthUser, Lesson } from '../types';
+import { AuthUser, Lesson, LessonFolder } from '../types';
+import { buildLessonMap, resolveFolderLessons } from '../utils/folderHelpers';
 
 interface MyLessonsViewProps {
   user: AuthUser | null;
-  lessons: Lesson[];
+  folders: LessonFolder[];
+  /** Toàn bộ bài user có thể dùng: bài của mình + bài được chia sẻ. */
+  availableLessons: Lesson[];
+  /** Bài của mình chưa nằm trong folder nào. */
+  uncategorizedLessons: Lesson[];
+  foldersError?: string;
+  onOpenFolder: (folder: LessonFolder) => void;
   onOpenLesson: (lesson: Lesson) => void;
-  onCreateLesson: () => void;
+  onCreateFolder: () => void;
   onImportBackup: () => void;
   onExportBackup: () => void;
   onSignIn: () => void;
@@ -17,8 +24,12 @@ interface MyLessonWidgetProps {
   onOpen: (lesson: Lesson) => void;
 }
 
-/** Một widget bài học của tôi: tên bài, người tạo, số từ và vài từ mẫu. */
-const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({ lesson, ownerName, onOpen }) => {
+/** Một widget bài học: tên bài, người tạo, số từ và vài từ mẫu. */
+export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
+  lesson,
+  ownerName,
+  onOpen,
+}) => {
   const items = lesson.items || [];
   // Hiển thị tối đa 2 từ bất kỳ để người dùng nhận ra nội dung bài.
   const samples = items.slice(0, 2);
@@ -75,15 +86,60 @@ const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({ lesson, ownerName, onOp
   );
 };
 
+interface FolderWidgetProps {
+  folder: LessonFolder;
+  lessons: Lesson[];
+  onOpen: (folder: LessonFolder) => void;
+}
+
+/** Widget folder: tên folder + số bài + vài tên bài mẫu. */
+const FolderWidget: React.FC<FolderWidgetProps> = ({ folder, lessons, onOpen }) => {
+  const sampleNames = lessons.slice(0, 2).map((lesson) => lesson.name);
+  return (
+    <button
+      type="button"
+      className="folder-widget"
+      onClick={() => onOpen(folder)}
+      title={`Mở folder "${folder.name}"`}
+    >
+      <span className="folder-widget-icon" aria-hidden="true">
+        📁
+      </span>
+      <span className="folder-widget-body">
+        <span className="folder-widget-title">{folder.name}</span>
+        <span className="folder-widget-meta">
+          <strong>{lessons.length}</strong> bài học
+        </span>
+        {sampleNames.length > 0 ? (
+          <span className="folder-widget-samples">
+            {sampleNames.join(' • ')}
+            {lessons.length > sampleNames.length ? ' …' : ''}
+          </span>
+        ) : (
+          <span className="folder-widget-samples muted">Folder trống</span>
+        )}
+      </span>
+      <span className="lesson-widget-arrow" aria-hidden="true">
+        ›
+      </span>
+    </button>
+  );
+};
+
 /**
- * Màn hình "Bài học của tôi": liệt kê toàn bộ bài dưới dạng widget.
- * Bấm vào một widget mới mở màn hình chi tiết của bài đó.
+ * Màn hình "Bài học của tôi": hiển thị các folder lưu trữ bài học.
+ * Chưa có folder thì hướng dẫn tạo folder; các bài chưa xếp folder vẫn
+ * hiển thị bên dưới để không bị mất quyền truy cập.
  */
 export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   user,
-  lessons,
+  folders,
+  availableLessons,
+  uncategorizedLessons,
+  foldersError,
+  onOpenFolder,
   onOpenLesson,
-  onCreateLesson,
+  onCreateFolder,
   onImportBackup,
   onExportBackup,
   onSignIn,
@@ -93,7 +149,7 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
       <div className="empty-state-card">
         <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Bạn chưa đăng nhập</h2>
         <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-          Đăng nhập để tạo và quản lý bài học riêng của bạn.
+          Đăng nhập để tạo folder và quản lý bài học riêng của bạn.
         </p>
         <button className="btn btn-primary" onClick={onSignIn}>
           👤 Đăng nhập
@@ -103,6 +159,7 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   }
 
   const ownerName = user.username || 'Bạn';
+  const lessonMap = buildLessonMap(availableLessons);
 
   return (
     <div className="my-lessons-view">
@@ -110,14 +167,14 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         <div>
           <h1>📚 Bài học của tôi</h1>
           <p className="subtitle">
-            {lessons.length > 0
-              ? `Bạn có ${lessons.length} bài học. Bấm vào một bài để xem chi tiết.`
-              : 'Chưa có bài học nào. Tạo bài mới hoặc nhập từ Excel / Word / file backup.'}
+            {folders.length > 0
+              ? `Bạn có ${folders.length} folder. Mở folder để xem hoặc thêm bài học.`
+              : 'Tạo folder để lưu trữ và sắp xếp các bài học của bạn.'}
           </p>
         </div>
         <div className="my-lessons-actions">
-          <button type="button" className="btn btn-primary" onClick={onCreateLesson}>
-            ➕ Tạo bài mới
+          <button type="button" className="btn btn-primary" onClick={onCreateFolder}>
+            📁 Tạo folder
           </button>
           <button type="button" className="btn" onClick={onExportBackup}>
             💾 Xuất Backup
@@ -128,32 +185,72 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         </div>
       </div>
 
-      {lessons.length > 0 ? (
-        <div className="my-lesson-widget-grid">
-          {lessons.map((lesson) => (
-            <MyLessonWidget
-              key={`${lesson.ownerId || 'unknown'}:${lesson.id}`}
-              lesson={lesson}
-              ownerName={ownerName}
-              onOpen={onOpenLesson}
-            />
-          ))}
+      {foldersError && (
+        <div className="info-banner warn">
+          <span>
+            ⚠️ Không tải được folder: {foldersError}. Nếu đây là lần đầu dùng tính
+            năng này, hãy chạy file <code>supabase-lesson-folders.sql</code> trong
+            Supabase SQL Editor.
+          </span>
         </div>
-      ) : (
-        <div className="empty-state-card">
-          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Bạn chưa có bài học nào</h2>
-          <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-            Bắt đầu bằng cách tạo bài học mới hoặc nhập từ file backup.
-          </p>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={onCreateLesson}>
-              ➕ Tạo bài học
-            </button>
-            <button className="btn" onClick={onImportBackup}>
-              📂 Nhập Backup
-            </button>
+      )}
+
+      {folders.length > 0 ? (
+        <section className="home-section">
+          <div className="home-section-head">
+            <h2>
+              <span aria-hidden="true">📁</span> Folder của tôi
+            </h2>
+            <span className="home-section-count">{folders.length} folder</span>
           </div>
+          <div className="folder-widget-grid">
+            {folders.map((folder) => (
+              <FolderWidget
+                key={folder.id}
+                folder={folder}
+                lessons={resolveFolderLessons(folder, lessonMap)}
+                onOpen={onOpenFolder}
+              />
+            ))}
+          </div>
+        </section>
+      ) : (
+        <div className="empty-state-card folder-empty-card">
+          <div className="folder-empty-icon" aria-hidden="true">
+            📁
+          </div>
+          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
+            Bạn chưa có folder lưu trữ bài học
+          </h2>
+          <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+            Tạo folder đầu tiên (ví dụ <strong>HSK1</strong>), sau đó bạn có thể tạo bài
+            học mới hoặc thêm các bài đã có vào folder.
+          </p>
+          <button className="btn btn-primary" onClick={onCreateFolder}>
+            📁 Tạo folder đầu tiên
+          </button>
         </div>
+      )}
+
+      {uncategorizedLessons.length > 0 && (
+        <section className="home-section">
+          <div className="home-section-head">
+            <h2>
+              <span aria-hidden="true">📖</span> Bài học chưa xếp folder
+            </h2>
+            <span className="home-section-count">{uncategorizedLessons.length} bài</span>
+          </div>
+          <div className="my-lesson-widget-grid">
+            {uncategorizedLessons.map((lesson) => (
+              <MyLessonWidget
+                key={`${lesson.ownerId || 'unknown'}:${lesson.id}`}
+                lesson={lesson}
+                ownerName={ownerName}
+                onOpen={onOpenLesson}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

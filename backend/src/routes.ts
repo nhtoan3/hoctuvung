@@ -2,15 +2,18 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { ApiError } from './errors.js';
 import { AuthedRequest, optionalAuth, requireAdmin, requireAuth, signToken } from './auth.js';
 import { SUPABASE_CONFIGURED } from './config.js';
-import { Lesson, VocabItem } from './types.js';
+import { Lesson, LessonRef, VocabItem } from './types.js';
 import {
+  addLessonFolderItems,
   deleteLesson,
+  deleteLessonFolder,
   deleteManagedUser,
   deleteRadical,
   deleteRadicals,
   fetchAdminLessonReport,
   fetchAdminLessonStats,
   fetchAdminOverview,
+  fetchLessonFolders,
   fetchManagedUsers,
   fetchOwnLessons,
   fetchPublicLessons,
@@ -20,6 +23,8 @@ import {
   listShareUsers,
   loginUser,
   registerUser,
+  removeLessonFolderItem,
+  saveLessonFolder,
   saveManagedUser,
   saveRadical,
   syncAllLessons,
@@ -67,6 +72,17 @@ function parseLesson(body: unknown, userId: string): Lesson {
     isPublic: Boolean(source.isPublic),
     ownerId: userId,
   };
+}
+
+/** Chuẩn hóa tham chiếu bài học trong body (bài của mình hoặc được chia sẻ). */
+function parseLessonRef(raw: unknown): LessonRef {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const ownerId = str(source.ownerId).trim();
+  const lessonId = str(source.lessonId).trim();
+  if (!ownerId || !lessonId) {
+    throw new ApiError(400, 'Bài học thiếu ownerId hoặc id.');
+  }
+  return { ownerId, lessonId };
 }
 
 function parsePeriod(value: unknown): 'day' | 'week' | 'month' {
@@ -268,6 +284,74 @@ apiRouter.post(
     const lessons = raw.map((item: unknown) => parseLesson(item, req.authUser!.id));
     await syncAllLessons(lessons, req.authUser!.id);
     res.json({ lessons });
+  })
+);
+
+// ============================================================
+// Folder lưu trữ bài học
+// ============================================================
+
+apiRouter.get(
+  '/folders',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({ folders: await fetchLessonFolders(req.authUser!.id) });
+  })
+);
+
+apiRouter.post(
+  '/folders',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.body?.id).trim();
+    const name = str(req.body?.name).trim();
+    if (!name) throw new ApiError(400, 'Tên folder không được để trống.');
+    const folder = await saveLessonFolder(req.authUser!.id, {
+      id: id || undefined,
+      name,
+    });
+    res.json({ folder });
+  })
+);
+
+apiRouter.delete(
+  '/folders/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Folder thiếu id.');
+    const deleted = await deleteLessonFolder(req.authUser!.id, id);
+    if (!deleted) throw new ApiError(404, 'Không tìm thấy folder.');
+    res.status(204).end();
+  })
+);
+
+apiRouter.post(
+  '/folders/:id/items',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const folderId = str(req.params.id).trim();
+    if (!folderId) throw new ApiError(400, 'Folder thiếu id.');
+    const raw: unknown[] | null = Array.isArray(req.body?.items)
+      ? (req.body.items as unknown[])
+      : null;
+    if (!raw) throw new ApiError(400, 'Danh sách bài học không hợp lệ.');
+    if (raw.length > 500) throw new ApiError(400, 'Mỗi lần chỉ thêm tối đa 500 bài.');
+    const items = raw.map((item) => parseLessonRef(item));
+    await addLessonFolderItems(req.authUser!.id, folderId, items);
+    res.json({ folders: await fetchLessonFolders(req.authUser!.id) });
+  })
+);
+
+apiRouter.delete(
+  '/folders/:id/items',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const folderId = str(req.params.id).trim();
+    if (!folderId) throw new ApiError(400, 'Folder thiếu id.');
+    const item = parseLessonRef(req.body);
+    await removeLessonFolderItem(req.authUser!.id, folderId, item);
+    res.json({ folders: await fetchLessonFolders(req.authUser!.id) });
   })
 );
 
