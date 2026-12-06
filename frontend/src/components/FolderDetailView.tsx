@@ -15,7 +15,6 @@ interface FolderDetailViewProps {
   /** Toàn bộ bài có thể thêm: bài của mình + bài được chia sẻ. */
   availableLessons: Lesson[];
   folders: LessonFolder[];
-  onBack: () => void;
   onOpenLesson: (lesson: Lesson) => void;
   onCreateLesson: () => void;
   onRename: () => void;
@@ -156,7 +155,6 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
   lessons,
   availableLessons,
   folders,
-  onBack,
   onOpenLesson,
   onCreateLesson,
   onRename,
@@ -174,9 +172,6 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
   return (
     <div className="my-lessons-view">
       <div className="folder-detail-head">
-        <button type="button" className="btn back-home-btn" onClick={onBack}>
-          ← Danh sách folder
-        </button>
         <div className="folder-detail-title-row">
           <div>
             <h1>

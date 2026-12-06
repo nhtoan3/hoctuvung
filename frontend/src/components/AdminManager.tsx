@@ -29,9 +29,6 @@ export const AdminManager: React.FC<AdminManagerProps> = ({ user, onClose }) => 
             Quản lý báo cáo bài học, tài khoản đăng nhập và thư viện bộ thủ.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={onClose}>
-          ← Về trang chủ
-        </button>
       </div>
 
       <nav className="nav-tabs admin-tabs" aria-label="Chức năng admin">

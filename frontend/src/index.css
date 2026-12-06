@@ -2493,7 +2493,9 @@ td {
   position: sticky;
   top: 0;
   align-self: flex-start;
-  height: 100vh;
+  height: auto;
+  max-height: 100vh;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -2855,8 +2857,60 @@ td {
   font-size: 1.3rem;
 }
 
-.back-home-btn {
+/* Thanh điều hướng chung ở đầu vùng nội dung: nút quay lại + breadcrumb. */
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+}
+
+.page-nav-back {
+  flex-shrink: 0;
+}
+
+.page-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.page-breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.page-breadcrumb a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.page-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.page-breadcrumb span[aria-current='page'] {
+  max-width: 60vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.page-breadcrumb-sep {
+  color: var(--text-muted);
+  opacity: 0.6;
 }
 
 /* ================= MY LESSONS (WIDGET GRID) ================= */
@@ -3183,8 +3237,10 @@ body {
   position: fixed;
   left: 0;
   top: 0;
-  bottom: 0;
-  height: 100vh;
+  bottom: auto;
+  height: auto;
+  max-height: 100vh;
+  max-height: 100dvh;
   width: min(84vw, 288px);
   transform: translateX(-100%);
   transition: transform 0.2s ease;
@@ -4040,7 +4096,9 @@ h1 {
     top: 0;
     bottom: auto;
     left: auto;
-    height: 100vh;
+    height: auto;
+    max-height: 100vh;
+    max-height: 100dvh;
     width: 236px;
     transform: none;
     transition: width 0.18s ease, padding 0.18s ease;

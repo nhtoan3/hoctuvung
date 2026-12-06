@@ -25,6 +25,7 @@ import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
 import { HomeView } from './components/HomeView';
 import { MyLessonsView } from './components/MyLessonsView';
 import { FolderDetailView } from './components/FolderDetailView';
+import { PageNav, BreadcrumbItem } from './components/PageNav';
 import { LessonDropdown } from './components/LessonDropdown';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
@@ -642,6 +643,68 @@ export function App() {
   const canEdit = Boolean(user && isOwner && view === 'lessons');
   const scope = user?.id ?? 'guest';
 
+  // Breadcrumb + nút quay lại dùng chung, đặt ở đầu vùng nội dung.
+  const pageNav = useMemo<{
+    items: BreadcrumbItem[];
+    backTo?: string;
+    backLabel?: string;
+  } | null>(() => {
+    const home: BreadcrumbItem = { label: 'Trang chủ', to: appPaths.home };
+    const myLessons: BreadcrumbItem = { label: 'Bài học của tôi', to: appPaths.lessons };
+    const folderName = activeFolder?.name || 'Folder';
+    const lessonName = activeLesson?.name || 'Bài học';
+
+    switch (route.name) {
+      case 'home':
+      case 'unknown':
+        return null;
+      case 'lessons':
+        return {
+          items: [home, { label: 'Bài học của tôi' }],
+          backTo: appPaths.home,
+          backLabel: 'Trang chủ',
+        };
+      case 'folder':
+        return {
+          items: [home, myLessons, { label: folderName }],
+          backTo: appPaths.lessons,
+          backLabel: 'Bài học của tôi',
+        };
+      case 'lesson':
+        if (activeFolderId) {
+          return {
+            items: [
+              home,
+              myLessons,
+              { label: folderName, to: appPaths.folder(activeFolderId) },
+              { label: lessonName },
+            ],
+            backTo: appPaths.folder(activeFolderId),
+            backLabel: 'Quay lại folder',
+          };
+        }
+        return {
+          items: [home, myLessons, { label: lessonName }],
+          backTo: appPaths.lessons,
+          backLabel: 'Bài học của tôi',
+        };
+      case 'library':
+        return {
+          items: [home, { label: lessonName }],
+          backTo: appPaths.home,
+          backLabel: 'Trang chủ',
+        };
+      case 'admin':
+        return {
+          items: [home, { label: 'Quản lý hệ thống' }],
+          backTo: appPaths.home,
+          backLabel: 'Trang chủ',
+        };
+      default:
+        return null;
+    }
+  }, [route.name, activeFolder, activeFolderId, activeLesson]);
+
   // Khôi phục bài đang chọn theo từng tài khoản / khách (trừ khi URL chỉ định bài).
   useEffect(() => {
     if (routeLessonKey) return;
@@ -1155,6 +1218,8 @@ export function App() {
         </div>
       </div>
 
+      {pageNav && <PageNav {...pageNav} />}
+
       {/* Lesson Bar — chỉ hiển thị trong màn hình chi tiết "Bài học của tôi" */}
       {view === 'lessons' && !myLessonsGrid && (
       <div className="lesson-bar">
@@ -1306,7 +1371,6 @@ export function App() {
             lessons={activeFolderLessons}
             availableLessons={folderLessonsPool}
             folders={folders}
-            onBack={() => navigate(appPaths.lessons)}
             onOpenLesson={handleOpenMyLesson}
             onCreateLesson={() => handleCreateLesson(activeFolder.id)}
             onRename={handleRenameFolder}
@@ -1371,22 +1435,6 @@ export function App() {
       ) : (
         <div className="lesson-content-stage">
           <LoadingOverlay show={lessonLoading} label="Đang tải bài học…" contained />
-          {view === 'detail' && (
-            <button type="button" className="btn back-home-btn" onClick={handleGoHome}>
-              ← Trang chủ
-            </button>
-          )}
-          {view === 'lessons' && !myLessonsGrid && (
-            <button
-              type="button"
-              className="btn back-home-btn"
-              onClick={() =>
-                navigate(activeFolderId ? appPaths.folder(activeFolderId) : appPaths.lessons)
-              }
-            >
-              {activeFolderId ? '← Quay lại folder' : '← Danh sách bài học'}
-            </button>
-          )}
           <header>
             <div className="header-top">
               <div>

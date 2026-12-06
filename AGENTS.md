@@ -9,6 +9,7 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 - `render.yaml` — Render Blueprint for two services: `tuvung-api` (Node) and `tuvung-web` (static).
 - Responsive CSS is mobile-first in `frontend/src/index.css` (end of file) with breakpoints at `min-width` 576 / 768 / 1024 / 1280 / 1536 px. Base (<576px) is the mobile layout: sidebar becomes a drawer and the vocabulary table renders as cards. From 1024px the sidebar is fixed and can be collapsed to an icon rail with the «/» button (state persisted in `tuvung_left_menu_collapsed_v1` via `frontend/src/utils/uiPrefs.ts`).
 - Routing uses `react-router-dom` `HashRouter` (`frontend/src/main.tsx`) so deep links work with the static host + relative `base: './'` assets. URL patterns and parsing live in `frontend/src/routing.ts`: `/` (home), `/lessons`, `/lessons/folders/:folderId`, `/lessons/folders/:folderId/lessons/:ownerId/:lessonId`, `/lessons/:ownerId/:lessonId`, `/library/:ownerId/:lessonId` (read-only from Home), `/admin`.
+- Breadcrumb + back button are rendered once by `frontend/src/components/PageNav.tsx` at the top of the main content (right below the brand bar), driven by the current route in `App.tsx`; views should not render their own back buttons.
 - SQL files at the repo root are run manually in the Supabase SQL editor.
 
 ## Commands
