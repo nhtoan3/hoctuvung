@@ -224,6 +224,120 @@ body {
   border-color: var(--primary);
 }
 
+/* Dropdown chọn bài tự vẽ: danh sách luôn xổ xuống dưới ô chọn. */
+.lesson-dropdown {
+  position: relative;
+  min-width: 240px;
+}
+
+.lesson-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.lesson-dropdown-trigger:hover,
+.lesson-dropdown-trigger.open {
+  border-color: var(--primary);
+}
+
+.lesson-dropdown-current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-dropdown-caret {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  transition: transform 0.15s ease;
+}
+
+.lesson-dropdown-trigger.open .lesson-dropdown-caret {
+  transform: rotate(180deg);
+}
+
+.lesson-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 400;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+  max-height: min(320px, 55vh);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+}
+
+.lesson-dropdown-menu li {
+  margin: 0;
+}
+
+.lesson-dropdown-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lesson-dropdown-option:hover {
+  background: var(--hover);
+}
+
+.lesson-dropdown-option.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.lesson-dropdown-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-dropdown-option-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.lesson-dropdown-option.active .lesson-dropdown-option-meta {
+  color: var(--primary);
+  opacity: 0.85;
+}
+
 .lesson-bar-right {
   display: flex;
   flex-wrap: wrap;
@@ -3175,6 +3289,16 @@ h1 {
   min-width: 0;
 }
 
+.lesson-dropdown {
+  width: 100%;
+  min-width: 0;
+}
+
+.lesson-dropdown-menu {
+  width: 100%;
+  max-width: 100%;
+}
+
 .lesson-bar-left .btn,
 .lesson-bar-right .btn {
   flex: 1 1 auto;
@@ -3686,6 +3810,16 @@ h1 {
   .lesson-select {
     width: auto;
     min-width: 220px;
+  }
+
+  .lesson-dropdown {
+    width: auto;
+    min-width: 240px;
+  }
+
+  .lesson-dropdown-menu {
+    width: max-content;
+    max-width: min(420px, calc(100vw - 24px));
   }
 
   /* Bảng từ vựng trở lại dạng bảng */

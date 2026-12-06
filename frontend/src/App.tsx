@@ -25,6 +25,7 @@ import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
 import { HomeView } from './components/HomeView';
 import { MyLessonsView } from './components/MyLessonsView';
 import { FolderDetailView } from './components/FolderDetailView';
+import { LessonDropdown } from './components/LessonDropdown';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { MixedQuizLessonSelector } from './components/MixedQuizLessonSelector';
@@ -383,15 +384,13 @@ export function App() {
   );
 
   const handleSelectLesson = useCallback(
-    (key: string) => {
+    (lesson: Lesson) => {
+      const key = lessonKey(lesson);
       if (!key || key === activeKey) return;
-      const target = ownLessonsRef.current.find((lesson) => lessonKey(lesson) === key);
       setActiveKey(key);
-      if (target) {
-        navigate(
-          appPaths.lesson(target.ownerId || '', target.id, activeFolderId ?? undefined)
-        );
-      }
+      navigate(
+        appPaths.lesson(lesson.ownerId || '', lesson.id, activeFolderId ?? undefined)
+      );
       // Đổi bài thì rời khỏi phiên trộn để tránh hiển thị đề cũ.
       if (currentTab === 'mixedQuiz') setCurrentTab('table');
       setLessonLoading(true);
@@ -599,6 +598,11 @@ export function App() {
   const activeFolderLessons = useMemo(
     () => (activeFolder ? resolveFolderLessons(activeFolder, folderLessonMap) : []),
     [activeFolder, folderLessonMap]
+  );
+
+  const lessonBarLessons = useMemo(
+    () => (activeFolderId ? activeFolderLessons : ownLessons),
+    [activeFolderId, activeFolderLessons, ownLessons]
   );
 
   const uncategorizedLessons = useMemo(() => {
@@ -1156,19 +1160,13 @@ export function App() {
       <div className="lesson-bar">
         <div className="lesson-bar-left">
           <span className="lesson-label">📚 Bài học của tôi:</span>
-          {ownLessons.length > 0 ? (
-            <select
-              className="lesson-select"
-              value={activeLesson ? lessonKey(activeLesson) : ''}
-              onChange={(e) => handleSelectLesson(e.target.value)}
-            >
-              {ownLessons.map((lesson) => (
-                <option key={lessonKey(lesson)} value={lessonKey(lesson)}>
-                  {lesson.name} ({lesson.items.length} từ)
-                  {lessonShareLabel(lesson)}
-                </option>
-              ))}
-            </select>
+          {lessonBarLessons.length > 0 ? (
+            <LessonDropdown
+              lessons={lessonBarLessons}
+              activeKey={activeLesson ? lessonKey(activeLesson) : ''}
+              onSelect={handleSelectLesson}
+              formatMeta={(lesson) => `${lesson.items.length} từ${lessonShareLabel(lesson)}`}
+            />
           ) : (
             <span className="lesson-empty">Chưa có bài học</span>
           )}
