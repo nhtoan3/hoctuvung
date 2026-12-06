@@ -5,14 +5,13 @@ import {
   fetchAdminLessonStats,
   fetchAdminOverview,
 } from '../utils/apiClient';
+import { TablePagination } from './TablePagination';
 
 interface AdminReportsProps {
   onClose: () => void;
   /** Ẩn nút thoát khi được nhúng trong Admin manager. */
   embedded?: boolean;
 }
-
-const PAGE_SIZE = 50;
 
 const PERIOD_LABELS: Record<'day' | 'week' | 'month', string> = {
   day: 'Ngày',
@@ -45,6 +44,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
   const [rows, setRows] = useState<AdminReportRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -58,7 +58,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
       const [ov, st, report] = await Promise.all([
         fetchAdminOverview(),
         fetchAdminLessonStats(from, to, period),
-        fetchAdminLessonReport(from, to, PAGE_SIZE, page * PAGE_SIZE),
+        fetchAdminLessonReport(from, to, pageSize, page * pageSize),
       ]);
       setOverview(ov);
       setStats(st);
@@ -69,7 +69,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
     } finally {
       setLoading(false);
     }
-  }, [from, to, period, page]);
+  }, [from, to, period, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -79,8 +79,6 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
     () => Math.max(1, ...stats.map((point) => point.lessons)),
     [stats]
   );
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const applyFilter = (updater: () => void) => {
     updater();
@@ -279,27 +277,17 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
         </table>
       </div>
 
-      <div className="pagination">
-        <span>
-          Tổng {total} bài · Trang {page + 1} / {totalPages}
-        </span>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            className="btn"
-            disabled={page === 0 || loading}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            ← Trước
-          </button>
-          <button
-            className="btn"
-            disabled={page + 1 >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Sau →
-          </button>
-        </div>
-      </div>
+      <TablePagination
+        page={page + 1}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={(next) => setPage(Math.max(0, next - 1))}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(0);
+        }}
+        itemLabel="bài"
+      />
     </section>
   );
 };

@@ -29,8 +29,10 @@ export const PageNav: React.FC<PageNavProps> = ({ items, backTo, backLabel }) =>
           type="button"
           className="btn page-nav-back"
           onClick={() => navigate(backTo)}
+          aria-label={backLabel || 'Quay lại'}
+          title={backLabel || 'Quay lại'}
         >
-          <span aria-hidden="true">←</span> {backLabel || 'Quay lại'}
+          <span aria-hidden="true">←</span>
         </button>
       )}
       <ol className="page-breadcrumb">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { VocabItem, VocabStatus } from '../types';
 import { ProgressRing } from './ProgressRing';
 import { RadicalsDisplay } from './RadicalsDisplay';
+import { TablePagination } from './TablePagination';
 
 interface TableViewProps {
   items: VocabItem[];
@@ -448,54 +449,18 @@ export const TableView: React.FC<TableViewProps> = ({
       </div>
 
       {filteredItems.length > 0 && (
-        <div className="table-pagination">
-          <div className="pagination-info">
-            Hiển thị <strong>{pageStart + 1}</strong>–
-            <strong>{Math.min(pageStart + pageSize, filteredItems.length)}</strong> /{' '}
-            {filteredItems.length} từ
-          </div>
-          <div className="pagination-controls">
-            <label className="pagination-size">
-              Số dòng:
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                aria-label="Số dòng mỗi trang"
-              >
-                {[5, 10, 15, 20].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setPage((p) => Math.max(1, p - 1));
-                setSelectedRowIdx(0);
-              }}
-              disabled={currentPage <= 1}
-            >
-              ‹ Trước
-            </button>
-            <span className="pagination-page">
-              Trang {currentPage} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setPage((p) => Math.min(totalPages, p + 1));
-                setSelectedRowIdx(0);
-              }}
-              disabled={currentPage >= totalPages}
-            >
-              Sau ›
-            </button>
-          </div>
-        </div>
+        <TablePagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={filteredItems.length}
+          onPageChange={(next) => {
+            setPage(next);
+            setSelectedRowIdx(0);
+          }}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[5, 10, 15, 20]}
+          itemLabel="từ"
+        />
       )}
 
       <div className="hint-bar">

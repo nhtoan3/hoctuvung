@@ -7,6 +7,8 @@ import {
   parseRadicalWordFile,
 } from '../utils/importParsers';
 import { applyRadicals, refreshRadicals } from '../utils/radicalLibrary';
+import { usePagination } from '../utils/usePagination';
+import { TablePagination } from './TablePagination';
 
 interface RadicalManagerProps {
   onClose: () => void;
@@ -112,7 +114,15 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
     );
   }, [radicals, search]);
 
-  const visibleIds = useMemo(() => filtered.map((row) => row.id), [filtered]);
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    pageItems,
+  } = usePagination(filtered, { initialPageSize: 20, resetKey: search });
+
+  const visibleIds = useMemo(() => pageItems.map((row) => row.id), [pageItems]);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSelected = visibleIds.some((id) => selectedIds.has(id));
 
@@ -493,8 +503,8 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
-                      title="Chọn tất cả bộ thủ đang hiển thị"
-                      aria-label="Chọn tất cả bộ thủ đang hiển thị"
+                      title="Chọn tất cả bộ thủ trên trang này"
+                      aria-label="Chọn tất cả bộ thủ trên trang này"
                     />
                   </th>
                   <th>Bộ thủ</th>
@@ -505,7 +515,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {pageItems.map((row) => (
                   <tr key={row.id} className={selectedIds.has(row.id) ? 'selected-row' : ''}>
                     <td className="radical-check">
                       <input
@@ -533,6 +543,14 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             </table>
           </div>
         )}
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={filtered.length}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="bộ thủ"
+        />
       </div>
     </section>
   );

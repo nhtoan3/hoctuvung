@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx';
 import { ParsedVocabRow } from '../types';
 import { parseExcelFile, parseManualText, parseWordFile } from '../utils/importParsers';
 import { detectRadicals, generatePinyin } from '../utils/chineseHelpers';
+import { usePagination } from '../utils/usePagination';
+import { TablePagination } from './TablePagination';
 
 interface ImportModalProps {
   isOpen: boolean;
@@ -27,6 +29,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [saveMode, setSaveMode] = useState<'append' | 'replace'>('append');
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    pageStart,
+    pageItems,
+  } = usePagination(previewRows, { initialPageSize: 10 });
 
   const excelInputRef = useRef<HTMLInputElement | null>(null);
   const wordInputRef = useRef<HTMLInputElement | null>(null);
@@ -378,56 +388,69 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {previewRows.map((row, idx) => (
-                      <tr key={idx}>
-                        <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                          {idx + 1}
-                        </td>
-                        <td>
-                          <input
-                            className="preview-input hanzi-font"
-                            style={{ fontWeight: 700, fontSize: '1.05rem' }}
-                            value={row.hanzi}
-                            onChange={(e) => updatePreviewRow(idx, 'hanzi', e.target.value)}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="preview-input"
-                            style={{ fontStyle: 'italic' }}
-                            value={row.pinyin}
-                            onChange={(e) => updatePreviewRow(idx, 'pinyin', e.target.value)}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="preview-input"
-                            value={row.meaning}
-                            onChange={(e) => updatePreviewRow(idx, 'meaning', e.target.value)}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="preview-input"
-                            value={row.radicals}
-                            placeholder="vd: bộ nguyệt (月)"
-                            onChange={(e) => updatePreviewRow(idx, 'radicals', e.target.value)}
-                          />
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button
-                            className="row-delete-btn"
-                            onClick={() => removePreviewRow(idx)}
-                            title="Xóa dòng"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {pageItems.map((row, idx) => {
+                      const rowIndex = pageStart + idx;
+                      return (
+                        <tr key={rowIndex}>
+                          <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                            {rowIndex + 1}
+                          </td>
+                          <td>
+                            <input
+                              className="preview-input hanzi-font"
+                              style={{ fontWeight: 700, fontSize: '1.05rem' }}
+                              value={row.hanzi}
+                              onChange={(e) => updatePreviewRow(rowIndex, 'hanzi', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="preview-input"
+                              style={{ fontStyle: 'italic' }}
+                              value={row.pinyin}
+                              onChange={(e) => updatePreviewRow(rowIndex, 'pinyin', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="preview-input"
+                              value={row.meaning}
+                              onChange={(e) => updatePreviewRow(rowIndex, 'meaning', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="preview-input"
+                              value={row.radicals}
+                              placeholder="vd: bộ nguyệt (月)"
+                              onChange={(e) =>
+                                updatePreviewRow(rowIndex, 'radicals', e.target.value)
+                              }
+                            />
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              className="row-delete-btn"
+                              onClick={() => removePreviewRow(rowIndex)}
+                              title="Xóa dòng"
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+              <TablePagination
+                page={page}
+                pageSize={pageSize}
+                total={previewRows.length}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                itemLabel="từ"
+              />
             </div>
           )}
 

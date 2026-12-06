@@ -5,6 +5,8 @@ import {
   fetchManagedUsers,
   saveManagedUser,
 } from '../utils/apiClient';
+import { usePagination } from '../utils/usePagination';
+import { TablePagination } from './TablePagination';
 
 interface UserManagerProps {
   /** Tài khoản admin đang đăng nhập — không cho tự xóa/tự khóa. */
@@ -80,6 +82,14 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
       [user.username, user.email, user.role].join(' ').toLowerCase().includes(query)
     );
   }, [users, search]);
+
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    pageItems,
+  } = usePagination(filtered, { initialPageSize: 20, resetKey: search });
 
   const isSelf = Boolean(form.id && form.id === currentUserId);
 
@@ -324,7 +334,7 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((user) => (
+                  {pageItems.map((user) => (
                     <tr key={user.id}>
                       <td>
                         {user.username}
@@ -367,6 +377,14 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
               </table>
             </div>
           )}
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={filtered.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="tài khoản"
+          />
         </div>
       </div>
     </section>
