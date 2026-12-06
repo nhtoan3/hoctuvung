@@ -2397,6 +2397,36 @@ td {
   gap: 8px;
 }
 
+.side-nav-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Nút thu gọn / mở rộng sidebar (chỉ hiện trên desktop). */
+.side-nav-collapse {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.side-nav-collapse:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary-light);
+}
+
 .side-nav-brand {
   display: flex;
   align-items: center;
@@ -3877,10 +3907,60 @@ h1 {
     bottom: auto;
     left: auto;
     height: 100vh;
-    width: 252px;
+    width: 236px;
     transform: none;
-    transition: none;
+    transition: width 0.18s ease, padding 0.18s ease;
     box-shadow: none;
+  }
+
+  .side-nav-collapse {
+    display: inline-flex;
+  }
+
+  /* Thu gọn thành dải icon */
+  .side-nav.is-collapsed {
+    width: 76px;
+    padding: 20px 10px;
+  }
+
+  .side-nav.is-collapsed .side-nav-head {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .side-nav.is-collapsed .side-nav-brand {
+    justify-content: center;
+  }
+
+  .side-nav.is-collapsed .side-nav-brand-text,
+  .side-nav.is-collapsed .side-nav-label,
+  .side-nav.is-collapsed .side-nav-count,
+  .side-nav.is-collapsed .side-nav-user-text,
+  .side-nav.is-collapsed .side-nav-signin-label {
+    display: none;
+  }
+
+  .side-nav.is-collapsed .side-nav-item {
+    justify-content: center;
+    padding: 11px 0;
+  }
+
+  .side-nav.is-collapsed .side-nav-icon {
+    font-size: 1.35rem;
+  }
+
+  .side-nav.is-collapsed .side-nav-user {
+    justify-content: center;
+  }
+
+  .side-nav.is-collapsed .side-nav-foot {
+    padding-top: 12px;
+  }
+
+  .side-nav.is-collapsed .side-nav-signin {
+    width: auto;
+    padding: 9px 12px;
   }
 
   .side-nav-close {
@@ -3969,8 +4049,13 @@ h1 {
   }
 
   .side-nav {
-    width: 268px;
+    width: 260px;
     padding: 24px 18px;
+  }
+
+  .side-nav.is-collapsed {
+    width: 78px;
+    padding: 24px 10px;
   }
 
   .admin-user-grid {
@@ -3999,6 +4084,11 @@ h1 {
   .side-nav {
     width: 288px;
     padding: 28px 20px;
+  }
+
+  .side-nav.is-collapsed {
+    width: 84px;
+    padding: 28px 12px;
   }
 
   h1,

@@ -7,6 +7,8 @@ interface LeftLessonMenuProps {
   /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */
   view: AppView;
   isOpen: boolean;
+  /** Thu gọn sidebar thành dải icon (chỉ áp dụng trên desktop). */
+  isCollapsed: boolean;
   user: AuthUser | null;
   ownCount: number;
   sharedCount: number;
@@ -16,16 +18,21 @@ interface LeftLessonMenuProps {
   onGoAdmin: () => void;
   onSignIn: () => void;
   onClose: () => void;
+  onToggleCollapse: () => void;
 }
 
 /**
  * Menu điều hướng chính (sidebar).
  *   - Trang chủ: khám phá bài công khai + bài người khác chia sẻ cho mình.
  *   - Bài học của tôi: màn hình học / quản lý bài học của chính mình.
+ *
+ * Trên desktop có thể thu gọn thành dải icon; trên tablet/mobile menu là
+ * drawer trượt nên luôn hiển thị đầy đủ nhãn.
  */
 export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   view,
   isOpen,
+  isCollapsed,
   user,
   ownCount,
   sharedCount,
@@ -35,27 +42,45 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   onGoAdmin,
   onSignIn,
   onClose,
+  onToggleCollapse,
 }) => {
+  const collapseLabel = isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu';
+
   return (
-    <aside className={`side-nav ${isOpen ? 'open' : ''}`} aria-label="Menu chính">
+    <aside
+      className={`side-nav ${isOpen ? 'open' : ''} ${isCollapsed ? 'is-collapsed' : ''}`}
+      aria-label="Menu chính"
+    >
       <div className="side-nav-head">
         <div className="side-nav-brand">
           <span className="side-nav-logo" aria-hidden="true">
             文
           </span>
-          <div>
+          <div className="side-nav-brand-text">
             <strong>Tuvung</strong>
             <small>Từ vựng tiếng Trung</small>
           </div>
         </div>
-        <button
-          type="button"
-          className="side-nav-close"
-          onClick={onClose}
-          aria-label="Đóng menu"
-        >
-          ✕
-        </button>
+        <div className="side-nav-head-actions">
+          <button
+            type="button"
+            className="side-nav-collapse"
+            onClick={onToggleCollapse}
+            aria-label={collapseLabel}
+            aria-expanded={!isCollapsed}
+            title={collapseLabel}
+          >
+            {isCollapsed ? '»' : '«'}
+          </button>
+          <button
+            type="button"
+            className="side-nav-close"
+            onClick={onClose}
+            aria-label="Đóng menu"
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       <nav className="side-nav-items">
@@ -63,6 +88,8 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           type="button"
           className={`side-nav-item ${view === 'home' || view === 'detail' ? 'active' : ''}`}
           onClick={onGoHome}
+          aria-label="Trang chủ"
+          title="Trang chủ"
         >
           <span className="side-nav-icon" aria-hidden="true">
             🏠
@@ -75,6 +102,8 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           type="button"
           className={`side-nav-item ${view === 'lessons' ? 'active' : ''}`}
           onClick={onGoMyLessons}
+          aria-label="Bài học của tôi"
+          title="Bài học của tôi"
         >
           <span className="side-nav-icon" aria-hidden="true">
             📚
@@ -88,6 +117,8 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             type="button"
             className={`side-nav-item ${view === 'admin' ? 'active' : ''}`}
             onClick={onGoAdmin}
+            aria-label="Quản lý hệ thống"
+            title="Quản lý hệ thống"
           >
             <span className="side-nav-icon" aria-hidden="true">
               🛡️
@@ -99,18 +130,27 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
 
       <div className="side-nav-foot">
         {user ? (
-          <div className="side-nav-user">
+          <div
+            className="side-nav-user"
+            title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
+          >
             <span className="side-nav-user-icon" aria-hidden="true">
               👤
             </span>
-            <div>
+            <div className="side-nav-user-text">
               <strong>{user.username || 'Tài khoản'}</strong>
               <small>{user.email || 'Đã đăng nhập'}</small>
             </div>
           </div>
         ) : (
-          <button type="button" className="btn btn-primary side-nav-signin" onClick={onSignIn}>
-            👤 Đăng nhập
+          <button
+            type="button"
+            className="btn btn-primary side-nav-signin"
+            onClick={onSignIn}
+            aria-label="Đăng nhập"
+            title="Đăng nhập"
+          >
+            👤 <span className="side-nav-signin-label">Đăng nhập</span>
           </button>
         )}
       </div>

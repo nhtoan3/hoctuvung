@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AppTab,
   AudioMode,
@@ -52,6 +53,8 @@ import {
   saveActiveKey,
 } from './utils/lessonStorage';
 import { ensureRadicalsLoaded } from './utils/radicalLibrary';
+import { loadLeftMenuCollapsed, saveLeftMenuCollapsed } from './utils/uiPrefs';
+import { appPaths, parseAppRoute } from './routing';
 import {
   buildLessonMap,
   lessonRefKey,
@@ -82,13 +85,36 @@ function normalizeItems(raw: VocabItem[]): VocabItem[] {
 
 export function App() {
   const { user, loading: authLoading, configured, isAdmin, signOut } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // URL là nguồn sự thật cho màn hình đang mở.
+  const route = useMemo(() => parseAppRoute(location.pathname), [location.pathname]);
+  const view: AppView =
+    route.name === 'admin'
+      ? 'admin'
+      : route.name === 'library'
+        ? 'detail'
+        : route.name === 'home' || route.name === 'unknown'
+          ? 'home'
+          : 'lessons';
+  const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
+  const activeFolderId =
+    route.name === 'folder'
+      ? route.folderId
+      : route.name === 'lesson' && route.folderId
+        ? route.folderId
+        : null;
+  const routeLessonKey =
+    route.name === 'lesson' || route.name === 'library'
+      ? `${route.ownerId}:${route.lessonId}`
+      : null;
 
   const [ownLessons, setOwnLessons] = useState<Lesson[]>([]);
   const [sharedLessons, setSharedLessons] = useState<Lesson[]>([]);
   const [publicLessons, setPublicLessons] = useState<Lesson[]>([]);
   const [folders, setFolders] = useState<LessonFolder[]>([]);
   const [foldersError, setFoldersError] = useState('');
-  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [folderPrompt, setFolderPrompt] = useState<{
     mode: 'create' | 'rename';
     folderId?: string;
@@ -97,9 +123,6 @@ export function App() {
   const [activeKey, setActiveKey] = useState<string>('');
   const [loadingLessons, setLoadingLessons] = useState(true);
 
-  const [view, setView] = useState<AppView>('home');
-  /** Trong "Bài học của tôi": hiển thị danh sách widget hay chi tiết một bài. */
-  const [myLessonsGrid, setMyLessonsGrid] = useState(true);
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [audioMode, setAudioMode] = useState<AudioMode>(0);
@@ -110,6 +133,9 @@ export function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [leftMenuOpen, setLeftMenuOpen] = useState(false);
+  const [leftMenuCollapsed, setLeftMenuCollapsed] = useState<boolean>(() =>
+    loadLeftMenuCollapsed()
+  );
   const [mixedQuizOpen, setMixedQuizOpen] = useState(false);
   const [mixedQuizItems, setMixedQuizItems] = useState<VocabItem[]>([]);
   const [mixedQuizLessonNames, setMixedQuizLessonNames] = useState<string[]>([]);
@@ -171,6 +197,38 @@ export function App() {
     setSyncError(`Lỗi máy chủ API: ${msg}`);
   }, []);
 
+  // Ghi nhớ trạng thái thu gọn sidebar giữa các lần vào.
+  useEffect(() => {
+    saveLeftMenuCollapsed(leftMenuCollapsed);
+  }, [leftMenuCollapsed]);
+
+  // Khi chuyển từ mobile/tablet sang desktop thì đóng drawer để sidebar cố định.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = () => {
+      if (mq.matches) setLeftMenuOpen(false);
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  // URL quyết định bài đang mở (hỗ trợ vào thẳng link / tải lại trang).
+  useEffect(() => {
+    if (routeLessonKey) setActiveKey(routeLessonKey);
+  }, [routeLessonKey, loadingLessons]);
+
+  // Route lạ hoặc không đủ quyền thì quay về trang chủ.
+  useEffect(() => {
+    if (route.name === 'unknown') {
+      navigate('/', { replace: true });
+      return;
+    }
+    if (route.name === 'admin' && !authLoading && (!user || !isAdmin)) {
+      navigate('/', { replace: true });
+    }
+  }, [route.name, authLoading, user, isAdmin, navigate]);
+
   // Tải thư viện bộ thủ một lần để phân tích từ vựng có tên + nghĩa.
   useEffect(() => {
     ensureRadicalsLoaded();
@@ -216,7 +274,6 @@ export function App() {
           setSharedLessons([]);
           setFolders([]);
           setFoldersError('');
-          setActiveFolderId(null);
           setLoadingLessons(false);
         }
         return;
@@ -328,23 +385,30 @@ export function App() {
   const handleSelectLesson = useCallback(
     (key: string) => {
       if (!key || key === activeKey) return;
+      const target = ownLessonsRef.current.find((lesson) => lessonKey(lesson) === key);
       setActiveKey(key);
+      if (target) {
+        navigate(
+          appPaths.lesson(target.ownerId || '', target.id, activeFolderId ?? undefined)
+        );
+      }
       // Đổi bài thì rời khỏi phiên trộn để tránh hiển thị đề cũ.
       if (currentTab === 'mixedQuiz') setCurrentTab('table');
       setLessonLoading(true);
       if (lessonLoadingTimer.current) window.clearTimeout(lessonLoadingTimer.current);
       lessonLoadingTimer.current = window.setTimeout(() => setLessonLoading(false), 700);
     },
-    [activeKey, currentTab]
+    [activeKey, activeFolderId, currentTab, navigate]
   );
 
   /** Mở folder lưu trữ bài học trong "Bài học của tôi". */
-  const handleOpenFolder = useCallback((folder: LessonFolder) => {
-    setActiveFolderId(folder.id);
-    setMyLessonsGrid(true);
-    setView('lessons');
-    setLeftMenuOpen(false);
-  }, []);
+  const handleOpenFolder = useCallback(
+    (folder: LessonFolder) => {
+      navigate(appPaths.folder(folder.id));
+      setLeftMenuOpen(false);
+    },
+    [navigate]
+  );
 
   const handleCreateFolder = useCallback(() => {
     if (!user) return;
@@ -368,9 +432,7 @@ export function App() {
         const folder = await saveLessonFolder({ name });
         setFolders((prev) => [...prev, folder]);
         setFoldersError('');
-        setActiveFolderId(folder.id);
-        setView('lessons');
-        setMyLessonsGrid(true);
+        navigate(appPaths.folder(folder.id));
       } else if (prompt.folderId) {
         const updated = await saveLessonFolder({ id: prompt.folderId, name });
         setFolders((prev) =>
@@ -396,7 +458,7 @@ export function App() {
     try {
       await deleteLessonFolder(folder.id);
       setFolders((prev) => prev.filter((item) => item.id !== folder.id));
-      if (activeFolderId === folder.id) setActiveFolderId(null);
+      if (activeFolderId === folder.id) navigate(appPaths.lessons, { replace: true });
     } catch (err) {
       reportSyncError(err);
     }
@@ -422,32 +484,37 @@ export function App() {
   };
 
   /** Mở một bài từ widget trang chủ: xem danh sách từ ở chế độ chỉ đọc. */
-  const handleOpenHomeLesson = useCallback((lesson: Lesson) => {
-    setActiveKey(lessonKey(lesson));
-    setCurrentTab('table');
-    setView('detail');
-    setLeftMenuOpen(false);
-  }, []);
+  const handleOpenHomeLesson = useCallback(
+    (lesson: Lesson) => {
+      setActiveKey(lessonKey(lesson));
+      setCurrentTab('table');
+      navigate(appPaths.library(lesson.ownerId || '', lesson.id));
+      setLeftMenuOpen(false);
+    },
+    [navigate]
+  );
 
   /** Mở chi tiết một bài trong "Bài học của tôi" từ widget danh sách. */
-  const handleOpenMyLesson = useCallback((lesson: Lesson) => {
-    setActiveKey(lessonKey(lesson));
-    setMyLessonsGrid(false);
-    setCurrentTab('table');
-    setView('lessons');
-    setLeftMenuOpen(false);
-  }, []);
+  const handleOpenMyLesson = useCallback(
+    (lesson: Lesson) => {
+      setActiveKey(lessonKey(lesson));
+      setCurrentTab('table');
+      navigate(
+        appPaths.lesson(lesson.ownerId || '', lesson.id, activeFolderId ?? undefined)
+      );
+      setLeftMenuOpen(false);
+    },
+    [activeFolderId, navigate]
+  );
 
   const handleGoHome = useCallback(() => {
-    setView('home');
+    navigate(appPaths.home);
     setLeftMenuOpen(false);
-  }, []);
+  }, [navigate]);
 
   const handleGoMyLessons = useCallback(() => {
     setLeftMenuOpen(false);
-    setView('lessons');
-    setMyLessonsGrid(true);
-    setActiveFolderId(null);
+    navigate(appPaths.lessons);
     if (!user) {
       setActiveKey('');
       return;
@@ -456,12 +523,12 @@ export function App() {
     if (!own.some((lesson) => lessonKey(lesson) === activeKey)) {
       setActiveKey(own[0] ? lessonKey(own[0]) : '');
     }
-  }, [user, activeKey]);
+  }, [user, activeKey, navigate]);
 
   const handleGoAdmin = useCallback(() => {
     setLeftMenuOpen(false);
-    setView('admin');
-  }, []);
+    navigate(appPaths.admin);
+  }, [navigate]);
 
   const handleOpenMixedQuiz = useCallback(() => {
     if (!user) return;
@@ -571,23 +638,31 @@ export function App() {
   const canEdit = Boolean(user && isOwner && view === 'lessons');
   const scope = user?.id ?? 'guest';
 
-  // Khôi phục bài đang chọn theo từng tài khoản / khách.
+  // Khôi phục bài đang chọn theo từng tài khoản / khách (trừ khi URL chỉ định bài).
   useEffect(() => {
+    if (routeLessonKey) return;
     const saved = loadActiveKey(scope);
     if (saved) setActiveKey(saved);
-  }, [scope]);
+  }, [scope, routeLessonKey]);
 
-  // Đảm bảo activeKey luôn trỏ tới một bài còn tồn tại trong ngữ cảnh đang mở.
+  // Đảm bảo activeKey luôn trỏ tới bài đang mở trên URL, hoặc bài còn tồn
+  // tại trong ngữ cảnh đang xem.
   useEffect(() => {
     const pool = view === 'lessons' ? folderLessonsPool : allLessons;
     if (pool.length === 0) {
       if (activeKey) setActiveKey('');
       return;
     }
+    if (routeLessonKey) {
+      if (pool.some((lesson) => lessonKey(lesson) === routeLessonKey)) {
+        if (activeKey !== routeLessonKey) setActiveKey(routeLessonKey);
+        return;
+      }
+    }
     if (!pool.some((lesson) => lessonKey(lesson) === activeKey)) {
       setActiveKey(lessonKey(pool[0]));
     }
-  }, [view, folderLessonsPool, allLessons, activeKey]);
+  }, [view, folderLessonsPool, allLessons, activeKey, routeLessonKey]);
 
   useEffect(() => {
     if (activeKey && allLessons.some((lesson) => lessonKey(lesson) === activeKey)) {
@@ -743,8 +818,9 @@ export function App() {
       setOwnLessons(next);
       setActiveKey(lessonKey(newLesson));
       setCurrentTab('table');
-      setView('lessons');
-      setMyLessonsGrid(false);
+      navigate(
+        appPaths.lesson(user.id, newLesson.id, targetFolderId ?? activeFolderId ?? undefined)
+      );
       setImportModalOpen(true);
 
       upsertLesson(newLesson)
@@ -791,7 +867,13 @@ export function App() {
     ownLessonsRef.current = remaining;
     setOwnLessons(remaining);
     setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
-    if (remaining.length === 0) setMyLessonsGrid(true);
+    if (remaining.length === 0) {
+      navigate(activeFolderId ? appPaths.folder(activeFolderId) : appPaths.lessons);
+    } else {
+      navigate(
+        appPaths.lesson(user.id, remaining[0].id, activeFolderId ?? undefined)
+      );
+    }
     deleteLesson(activeLesson.id)
       .then(() => setSyncError(''))
       .catch(reportSyncError);
@@ -937,7 +1019,6 @@ export function App() {
       setSharedLessons([]);
       setFolders([]);
       setFoldersError('');
-      setActiveFolderId(null);
       setFolderPrompt(null);
       setPendingFolderId(null);
       setActiveKey('');
@@ -945,7 +1026,7 @@ export function App() {
       setShareOpen(false);
       setStrokeModalItem(null);
       setCurrentTab('table');
-      setView('home');
+      navigate(appPaths.home);
       setLeftMenuOpen(false);
     } catch (err) {
       reportSyncError(err);
@@ -965,6 +1046,7 @@ export function App() {
       <LeftLessonMenu
         view={view}
         isOpen={leftMenuOpen}
+        isCollapsed={leftMenuCollapsed}
         user={user}
         ownCount={ownLessons.length}
         sharedCount={sharedLessons.length}
@@ -977,6 +1059,7 @@ export function App() {
           setAuthModalOpen(true);
         }}
         onClose={() => setLeftMenuOpen(false)}
+        onToggleCollapse={() => setLeftMenuCollapsed((prev) => !prev)}
       />
       {leftMenuOpen && (
         <div
@@ -1225,7 +1308,7 @@ export function App() {
             lessons={activeFolderLessons}
             availableLessons={folderLessonsPool}
             folders={folders}
-            onBack={() => setActiveFolderId(null)}
+            onBack={() => navigate(appPaths.lessons)}
             onOpenLesson={handleOpenMyLesson}
             onCreateLesson={() => handleCreateLesson(activeFolder.id)}
             onRename={handleRenameFolder}
@@ -1299,9 +1382,11 @@ export function App() {
             <button
               type="button"
               className="btn back-home-btn"
-              onClick={() => setMyLessonsGrid(true)}
+              onClick={() =>
+                navigate(activeFolderId ? appPaths.folder(activeFolderId) : appPaths.lessons)
+              }
             >
-              ← Danh sách bài học
+              {activeFolderId ? '← Quay lại folder' : '← Danh sách bài học'}
             </button>
           )}
           <header>
