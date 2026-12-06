@@ -120,7 +120,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
     pageSize,
     setPageSize,
     pageItems,
-  } = usePagination(filtered, { initialPageSize: 20, resetKey: search });
+  } = usePagination(filtered, { initialPageSize: 10, resetKey: search });
 
   const visibleIds = useMemo(() => pageItems.map((row) => row.id), [pageItems]);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));

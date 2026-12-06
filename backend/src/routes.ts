@@ -497,7 +497,7 @@ apiRouter.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     const from = str(req.query.from);
     const to = str(req.query.to);
-    const limit = boundedInt(req.query.limit, 50, 1, 200);
+    const limit = boundedInt(req.query.limit, 50, 1, 5000);
     const offset = boundedInt(req.query.offset, 0, 0, 1_000_000);
     res.json(await fetchAdminLessonReport(req.authUser!.id, from, to, limit, offset));
   })

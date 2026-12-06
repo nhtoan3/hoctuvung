@@ -89,7 +89,7 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
     pageSize,
     setPageSize,
     pageItems,
-  } = usePagination(filtered, { initialPageSize: 20, resetKey: search });
+  } = usePagination(filtered, { initialPageSize: 10, resetKey: search });
 
   const isSelf = Boolean(form.id && form.id === currentUserId);
 

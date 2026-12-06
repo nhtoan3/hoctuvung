@@ -21,15 +21,16 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   total,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [10, 20, 50, 100],
+  pageSizeOptions = [5, 10, 15, 20, 0],
   itemLabel = 'dòng',
 }) => {
   if (total <= 0) return null;
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(Math.max(1, page), totalPages);
-  const start = (currentPage - 1) * pageSize + 1;
-  const end = Math.min(currentPage * pageSize, total);
+  const showAll = pageSize <= 0;
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = showAll ? 1 : Math.min(Math.max(1, page), totalPages);
+  const start = showAll ? 1 : (currentPage - 1) * pageSize + 1;
+  const end = showAll ? total : Math.min(currentPage * pageSize, total);
 
   return (
     <div className="table-pagination">
@@ -47,7 +48,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             >
               {pageSizeOptions.map((size) => (
                 <option key={size} value={size}>
-                  {size}
+                  {size <= 0 ? 'Tất cả' : size}
                 </option>
               ))}
             </select>
@@ -57,7 +58,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           type="button"
           className="btn"
           onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage <= 1}
+          disabled={showAll || currentPage <= 1}
         >
           ‹ Trước
         </button>
@@ -68,7 +69,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           type="button"
           className="btn"
           onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage >= totalPages}
+          disabled={showAll || currentPage >= totalPages}
         >
           Sau ›
         </button>

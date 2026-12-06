@@ -74,10 +74,15 @@ export const TableView: React.FC<TableViewProps> = ({
     );
   });
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * pageSize;
-  const pageItems = filteredItems.slice(pageStart, pageStart + pageSize);
+  const showAllRows = pageSize <= 0;
+  const totalPages = showAllRows
+    ? 1
+    : Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const currentPage = showAllRows ? 1 : Math.min(page, totalPages);
+  const pageStart = showAllRows ? 0 : (currentPage - 1) * pageSize;
+  const pageItems = showAllRows
+    ? filteredItems
+    : filteredItems.slice(pageStart, pageStart + pageSize);
 
   // Đổi bộ lọc / số dòng mỗi trang thì quay về trang đầu.
   useEffect(() => {
@@ -458,7 +463,7 @@ export const TableView: React.FC<TableViewProps> = ({
             setSelectedRowIdx(0);
           }}
           onPageSizeChange={setPageSize}
-          pageSizeOptions={[5, 10, 15, 20]}
+          pageSizeOptions={[5, 10, 15, 20, 0]}
           itemLabel="từ"
         />
       )}

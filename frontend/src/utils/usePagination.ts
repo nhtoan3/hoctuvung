@@ -19,11 +19,13 @@ export function usePagination<T>(items: T[], options: UsePaginationOptions = {})
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
+  // pageSize <= 0 nghĩa là hiển thị tất cả dòng trên một trang.
+  const showAll = pageSize <= 0;
   const total = items.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * pageSize;
-  const pageItems = items.slice(pageStart, pageStart + pageSize);
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = showAll ? 1 : Math.min(page, totalPages);
+  const pageStart = showAll ? 0 : (currentPage - 1) * pageSize;
+  const pageItems = showAll ? items : items.slice(pageStart, pageStart + pageSize);
 
   // Đổi bộ lọc hoặc số dòng mỗi trang thì quay về trang đầu.
   useEffect(() => {

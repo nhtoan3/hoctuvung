@@ -13,6 +13,9 @@ interface AdminReportsProps {
   embedded?: boolean;
 }
 
+/** Số dòng tối đa khi chọn "Tất cả" (API giới hạn limit ở mức này). */
+const ALL_REPORT_LIMIT = 5000;
+
 const PERIOD_LABELS: Record<'day' | 'week' | 'month', string> = {
   day: 'Ngày',
   week: 'Tuần',
@@ -44,7 +47,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
   const [rows, setRows] = useState<AdminReportRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -58,7 +61,12 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
       const [ov, st, report] = await Promise.all([
         fetchAdminOverview(),
         fetchAdminLessonStats(from, to, period),
-        fetchAdminLessonReport(from, to, pageSize, page * pageSize),
+        fetchAdminLessonReport(
+          from,
+          to,
+          pageSize > 0 ? pageSize : ALL_REPORT_LIMIT,
+          pageSize > 0 ? page * pageSize : 0
+        ),
       ]);
       setOverview(ov);
       setStats(st);
