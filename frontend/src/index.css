@@ -734,6 +734,113 @@ td {
   padding: 18px 22px 22px;
 }
 
+.modal-hint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--zebra);
+  border-radius: 0 0 14px 14px;
+}
+
+/* Chọn bài cho Kiểm tra trộn */
+.lesson-selector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.lesson-selector-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.lesson-selector-item:hover {
+  border-color: var(--primary-light);
+  background: var(--primary-soft);
+}
+
+.lesson-selector-item.selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.lesson-selector-item input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.lesson-selector-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-selector-count {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.mixed-quiz-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.empty-hint {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.mixed-quiz-banner {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.mixed-quiz-banner-names {
+  color: var(--text-muted);
+}
+
 /* Import Modal Styles */
 .import-tabs {
   display: flex;

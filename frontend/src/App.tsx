@@ -280,11 +280,13 @@ export function App() {
     (key: string) => {
       if (!key || key === activeKey) return;
       setActiveKey(key);
+      // Đổi bài thì rời khỏi phiên trộn để tránh hiển thị đề cũ.
+      if (currentTab === 'mixedQuiz') setCurrentTab('table');
       setLessonLoading(true);
       if (lessonLoadingTimer.current) window.clearTimeout(lessonLoadingTimer.current);
       lessonLoadingTimer.current = window.setTimeout(() => setLessonLoading(false), 700);
     },
-    [activeKey]
+    [activeKey, currentTab]
   );
 
   /** Mở một bài từ widget trang chủ: xem danh sách từ ở chế độ chỉ đọc. */
@@ -359,9 +361,8 @@ export function App() {
     setMixedQuizItems(combinedItems);
     setMixedQuizLessonNames(lessonNames);
     setMixedQuizOpen(false);
-    setCurrentTab('quiz'); // chuyển sang tab quiz
-    setView('detail'); // dùng view detail để hiển thị nội dung bài
-    setActiveKey('__mixed_quiz__'); // key giả để activeLesson không bị reset
+    // Tab riêng để QuizView dùng danh sách từ đã trộn thay vì từ của bài đang mở.
+    setCurrentTab('mixedQuiz');
   }, []);
 
   const allLessons = useMemo(() => {
@@ -1209,13 +1210,25 @@ export function App() {
           )}
 
           {currentTab === 'mixedQuiz' && mixedQuizItems.length > 0 && (
-            <QuizView
-              items={mixedQuizItems}
-              onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
-              onOpenStroke={(item) => setStrokeModalItem(item)}
-              onSetStatus={handleSetStatus}
-              readOnly={true}
-            />
+            <>
+              <div className="mixed-quiz-banner">
+                🎲 Đang trộn <strong>{mixedQuizItems.length}</strong> từ từ{' '}
+                <strong>{mixedQuizLessonNames.length}</strong> bài
+                {mixedQuizLessonNames.length > 0 && (
+                  <span className="mixed-quiz-banner-names">
+                    {' '}
+                    — {mixedQuizLessonNames.join(', ')}
+                  </span>
+                )}
+              </div>
+              <QuizView
+                items={mixedQuizItems}
+                onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
+                onOpenStroke={(item) => setStrokeModalItem(item)}
+                onSetStatus={handleSetStatus}
+                readOnly={true}
+              />
+            </>
           )}
 
           {currentTab === 'mixedQuiz' && mixedQuizItems.length === 0 && (

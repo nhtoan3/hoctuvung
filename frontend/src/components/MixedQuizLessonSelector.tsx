@@ -51,10 +51,18 @@ export const MixedQuizLessonSelector: React.FC<MixedQuizLessonSelectorProps> = (
 
   return (
     <div className="modal-backdrop open" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        style={{ maxWidth: 560 }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
-          <h2>🎯 Chọn bài cho Kiểm tra trộn</h2>
-          <button className="modal-close" onClick={onClose} aria-label="Đóng">
+          <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
+            🎲 Chọn bài cho Kiểm tra trộn
+          </h2>
+          <button className="modal-close-btn" onClick={onClose} aria-label="Đóng" type="button">
             ✕
           </button>
         </div>
@@ -79,7 +87,6 @@ export const MixedQuizLessonSelector: React.FC<MixedQuizLessonSelectorProps> = (
                 <label
                   key={lesson.id}
                   className={`lesson-selector-item ${isSelected ? 'selected' : ''}`}
-                  onClick={() => toggleLesson(lesson.id)}
                 >
                   <input
                     type="checkbox"
