@@ -75,7 +75,7 @@ export interface AuthUser {
 }
 
 export type AudioMode = 0 | 1 | 2; // 0: Tự động, 1: Offline, 2: Online
-export type AppTab = 'table' | 'flashcard' | 'quiz';
+export type AppTab = 'table' | 'flashcard' | 'quiz' | 'mixedQuiz';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
 
 export interface AdminOverview {

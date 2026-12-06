@@ -40,6 +40,8 @@ export const TableView: React.FC<TableViewProps> = ({
   const [selectedRowIdx, setSelectedRowIdx] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [radicalsBusy, setRadicalsBusy] = useState(false);
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
 
@@ -71,11 +73,27 @@ export const TableView: React.FC<TableViewProps> = ({
     );
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * pageSize;
+  const pageItems = filteredItems.slice(pageStart, pageStart + pageSize);
+
+  // Đổi bộ lọc / số dòng mỗi trang thì quay về trang đầu.
   useEffect(() => {
-    if (selectedRowIdx >= filteredItems.length) {
-      setSelectedRowIdx(Math.max(0, filteredItems.length - 1));
+    setPage(1);
+    setSelectedRowIdx(0);
+  }, [searchQuery, statusFilter, pageSize]);
+
+  // Xóa từ có thể làm trang hiện tại vượt quá số trang còn lại.
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  useEffect(() => {
+    if (selectedRowIdx >= pageItems.length) {
+      setSelectedRowIdx(Math.max(0, pageItems.length - 1));
     }
-  }, [filteredItems.length, selectedRowIdx]);
+  }, [pageItems.length, selectedRowIdx]);
 
   useEffect(() => {
     const valid = new Set(items.map((item) => item.id));
@@ -86,7 +104,7 @@ export const TableView: React.FC<TableViewProps> = ({
     });
   }, [items]);
 
-  const visibleIds = filteredItems.map((item) => item.id);
+  const visibleIds = pageItems.map((item) => item.id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSelected = visibleIds.some((id) => selectedIds.has(id));
 
@@ -129,12 +147,12 @@ export const TableView: React.FC<TableViewProps> = ({
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (document.querySelector('.modal-backdrop.open')) return;
-      if (filteredItems.length === 0) return;
+      if (pageItems.length === 0) return;
 
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedRowIdx((prev) => {
-          const next = Math.min(filteredItems.length - 1, prev + 1);
+          const next = Math.min(pageItems.length - 1, prev + 1);
           rowRefs.current[next]?.scrollIntoView({ block: 'nearest' });
           return next;
         });
@@ -147,17 +165,17 @@ export const TableView: React.FC<TableViewProps> = ({
         });
       } else if (e.code === 'Space') {
         e.preventDefault();
-        const target = filteredItems[selectedRowIdx];
+        const target = pageItems[selectedRowIdx];
         if (target) onPlayAudio(target);
       } else if (e.key.toLowerCase() === 'w') {
         e.preventDefault();
-        const target = filteredItems[selectedRowIdx];
+        const target = pageItems[selectedRowIdx];
         if (target) onOpenStroke(target);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [filteredItems, selectedRowIdx, onPlayAudio, onOpenStroke]);
+  }, [pageItems, selectedRowIdx, onPlayAudio, onOpenStroke]);
 
   const toggleReveal = (key: string) => {
     setRevealedIds((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -293,7 +311,7 @@ export const TableView: React.FC<TableViewProps> = ({
                 </td>
               </tr>
             ) : (
-              filteredItems.map((item, idx) => {
+              pageItems.map((item, idx) => {
                 const isSpeaking = speakingId === item.id;
                 const isSelected = idx === selectedRowIdx;
                 return (
@@ -316,7 +334,7 @@ export const TableView: React.FC<TableViewProps> = ({
                         />
                       </td>
                     )}
-                    <td className="col-stt">{idx + 1}</td>
+                    <td className="col-stt">{pageStart + idx + 1}</td>
                     <td className="col-hanzi">
                       <button
                         className="hanzi-btn"
@@ -428,6 +446,57 @@ export const TableView: React.FC<TableViewProps> = ({
           </tbody>
         </table>
       </div>
+
+      {filteredItems.length > 0 && (
+        <div className="table-pagination">
+          <div className="pagination-info">
+            Hiển thị <strong>{pageStart + 1}</strong>–
+            <strong>{Math.min(pageStart + pageSize, filteredItems.length)}</strong> /{' '}
+            {filteredItems.length} từ
+          </div>
+          <div className="pagination-controls">
+            <label className="pagination-size">
+              Số dòng:
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                aria-label="Số dòng mỗi trang"
+              >
+                {[5, 10, 15, 20].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPage((p) => Math.max(1, p - 1));
+                setSelectedRowIdx(0);
+              }}
+              disabled={currentPage <= 1}
+            >
+              ‹ Trước
+            </button>
+            <span className="pagination-page">
+              Trang {currentPage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPage((p) => Math.min(totalPages, p + 1));
+                setSelectedRowIdx(0);
+              }}
+              disabled={currentPage >= totalPages}
+            >
+              Sau ›
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="hint-bar">
         <span>

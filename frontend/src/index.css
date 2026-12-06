@@ -1607,6 +1607,55 @@ td {
   margin-top: 18px;
 }
 
+.table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.pagination-info strong {
+  color: var(--primary);
+}
+
+.pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagination-size select {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pagination-page {
+  min-width: 84px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text);
+}
+
 .hint-bar {
   margin-top: 12px;
   font-size: 0.82rem;
@@ -2921,6 +2970,121 @@ td {
 
 .back-home-btn {
   margin-bottom: 12px;
+}
+
+/* ================= MY LESSONS (WIDGET GRID) ================= */
+.my-lessons-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.my-lessons-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.my-lesson-widget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.my-lesson-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+}
+
+.my-lesson-widget:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.07);
+  border-color: var(--primary-light);
+}
+
+.my-lesson-widget-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.my-lesson-widget-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.my-lesson-widget-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.my-lesson-share-note {
+  color: var(--primary);
+}
+
+.my-lesson-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.my-lesson-sample {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.78rem;
+}
+
+.my-lesson-sample strong {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.my-lesson-sample em {
+  font-style: normal;
+  font-size: 0.74rem;
+  color: var(--primary);
+}
+
+.my-lesson-sample span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.my-lesson-sample-more {
+  align-self: center;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.my-lesson-empty {
+  font-size: 0.78rem;
+  font-style: italic;
+  color: var(--text-muted);
 }
 
 /* Sidebar thành drawer trên tablet / mobile */

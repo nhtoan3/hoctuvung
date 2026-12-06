@@ -13,8 +13,10 @@ import { AuthModal } from './components/AuthModal';
 import { ShareModal } from './components/ShareModal';
 import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
 import { HomeView } from './components/HomeView';
+import { MyLessonsView } from './components/MyLessonsView';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
+import { MixedQuizLessonSelector } from './components/MixedQuizLessonSelector';
 import { useAuth } from './auth/AuthProvider';
 import {
   deleteLesson,
@@ -68,6 +70,8 @@ export function App() {
   const [loadingLessons, setLoadingLessons] = useState(true);
 
   const [view, setView] = useState<AppView>('home');
+  /** Trong "Bài học của tôi": hiển thị danh sách widget hay chi tiết một bài. */
+  const [myLessonsGrid, setMyLessonsGrid] = useState(true);
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [audioMode, setAudioMode] = useState<AudioMode>(0);
@@ -78,6 +82,9 @@ export function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [leftMenuOpen, setLeftMenuOpen] = useState(false);
+  const [mixedQuizOpen, setMixedQuizOpen] = useState(false);
+  const [mixedQuizItems, setMixedQuizItems] = useState<VocabItem[]>([]);
+  const [mixedQuizLessonNames, setMixedQuizLessonNames] = useState<string[]>([]);
   const [lessonPrompt, setLessonPrompt] = useState<{
     mode: 'create' | 'rename';
     initial: string;
@@ -288,6 +295,15 @@ export function App() {
     setLeftMenuOpen(false);
   }, []);
 
+  /** Mở chi tiết một bài trong "Bài học của tôi" từ widget danh sách. */
+  const handleOpenMyLesson = useCallback((lesson: Lesson) => {
+    setActiveKey(lessonKey(lesson));
+    setMyLessonsGrid(false);
+    setCurrentTab('table');
+    setView('lessons');
+    setLeftMenuOpen(false);
+  }, []);
+
   const handleGoHome = useCallback(() => {
     setView('home');
     setLeftMenuOpen(false);
@@ -296,6 +312,7 @@ export function App() {
   const handleGoMyLessons = useCallback(() => {
     setLeftMenuOpen(false);
     setView('lessons');
+    setMyLessonsGrid(true);
     if (!user) {
       setActiveKey('');
       return;
@@ -309,6 +326,42 @@ export function App() {
   const handleGoAdmin = useCallback(() => {
     setLeftMenuOpen(false);
     setView('admin');
+  }, []);
+
+  const handleOpenMixedQuiz = useCallback(() => {
+    if (!user) return;
+    const own = ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0);
+    if (own.length === 0) return;
+    setMixedQuizOpen(true);
+  }, [user]);
+
+  const handleStartMixedQuiz = useCallback((selectedLessons: Lesson[]) => {
+    // Gộp tất cả từ từ các bài được chọn, reset id để tránh trùng
+    const combinedItems: VocabItem[] = [];
+    const lessonNames: string[] = [];
+    let nextId = 1;
+    for (const lesson of selectedLessons) {
+      if (lesson.items?.length) {
+        lessonNames.push(lesson.name);
+        for (const item of lesson.items) {
+          combinedItems.push({
+            ...item,
+            id: nextId++,
+          });
+        }
+      }
+    }
+    // Trộn ngẫu nhiên
+    for (let i = combinedItems.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [combinedItems[i], combinedItems[j]] = [combinedItems[j], combinedItems[i]];
+    }
+    setMixedQuizItems(combinedItems);
+    setMixedQuizLessonNames(lessonNames);
+    setMixedQuizOpen(false);
+    setCurrentTab('quiz'); // chuyển sang tab quiz
+    setView('detail'); // dùng view detail để hiển thị nội dung bài
+    setActiveKey('__mixed_quiz__'); // key giả để activeLesson không bị reset
   }, []);
 
   const allLessons = useMemo(() => {
@@ -519,6 +572,7 @@ export function App() {
       setActiveKey(lessonKey(newLesson));
       setCurrentTab('table');
       setView('lessons');
+      setMyLessonsGrid(false);
       setImportModalOpen(true);
 
       upsertLesson(newLesson)
@@ -553,6 +607,7 @@ export function App() {
     ownLessonsRef.current = remaining;
     setOwnLessons(remaining);
     setActiveKey(remaining[0] ? lessonKey(remaining[0]) : '');
+    if (remaining.length === 0) setMyLessonsGrid(true);
     deleteLesson(activeLesson.id)
       .then(() => setSyncError(''))
       .catch(reportSyncError);
@@ -824,8 +879,8 @@ export function App() {
         </div>
       </div>
 
-      {/* Lesson Bar — chỉ hiển thị trong màn hình "Bài học của tôi" */}
-      {view === 'lessons' && (
+      {/* Lesson Bar — chỉ hiển thị trong màn hình chi tiết "Bài học của tôi" */}
+      {view === 'lessons' && !myLessonsGrid && (
       <div className="lesson-bar">
         <div className="lesson-bar-left">
           <span className="lesson-label">📚 Bài học của tôi:</span>
@@ -968,6 +1023,16 @@ export function App() {
           onGoMyLessons={handleGoMyLessons}
           onSignIn={() => setAuthModalOpen(true)}
         />
+      ) : view === 'lessons' && myLessonsGrid ? (
+        <MyLessonsView
+          user={user}
+          lessons={ownLessons}
+          onOpenLesson={handleOpenMyLesson}
+          onCreateLesson={handleCreateLesson}
+          onImportBackup={() => backupInputRef.current?.click()}
+          onExportBackup={handleExportBackup}
+          onSignIn={() => setAuthModalOpen(true)}
+        />
       ) : !activeLesson ? (
         <div className="empty-state-card">
           <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
@@ -1013,6 +1078,15 @@ export function App() {
           {view === 'detail' && (
             <button type="button" className="btn back-home-btn" onClick={handleGoHome}>
               ← Trang chủ
+            </button>
+          )}
+          {view === 'lessons' && !myLessonsGrid && (
+            <button
+              type="button"
+              className="btn back-home-btn"
+              onClick={() => setMyLessonsGrid(true)}
+            >
+              ← Danh sách bài học
             </button>
           )}
           <header>
@@ -1088,6 +1162,14 @@ export function App() {
               >
                 🎯 Kiểm tra trắc nghiệm
               </button>
+              {user && ownLessonsRef.current.some((l) => (l.items?.length ?? 0) > 0) && (
+                <button
+                  className={`tab-btn ${currentTab === 'mixedQuiz' ? 'active' : ''}`}
+                  onClick={handleOpenMixedQuiz}
+                >
+                  🎲 Kiểm tra trộn
+                </button>
+              )}
             </nav>
           </header>
 
@@ -1125,6 +1207,28 @@ export function App() {
               readOnly={!canEdit}
             />
           )}
+
+          {currentTab === 'mixedQuiz' && mixedQuizItems.length > 0 && (
+            <QuizView
+              items={mixedQuizItems}
+              onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
+              onOpenStroke={(item) => setStrokeModalItem(item)}
+              onSetStatus={handleSetStatus}
+              readOnly={true}
+            />
+          )}
+
+          {currentTab === 'mixedQuiz' && mixedQuizItems.length === 0 && (
+            <div className="empty-state-card" style={{ textAlign: 'center', padding: 40 }}>
+              <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Chưa chọn bài học</h2>
+              <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+                Bấm tab <strong>Kiểm tra trộn</strong> để chọn các bài học cần trộn.
+              </p>
+              <button className="btn btn-primary" onClick={handleOpenMixedQuiz}>
+                🎲 Chọn bài học
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1154,6 +1258,14 @@ export function App() {
         initialSharedWith={activeLesson?.sharedWith || []}
         onClose={() => setShareOpen(false)}
         onSave={handleSaveSharing}
+      />
+
+      {/* Chọn bài cho Kiểm tra trộn */}
+      <MixedQuizLessonSelector
+        isOpen={mixedQuizOpen}
+        onClose={() => setMixedQuizOpen(false)}
+        onStartQuiz={handleStartMixedQuiz}
+        lessons={ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0)}
       />
 
       {/* Tạo / đổi tên bài học (thay cho window.prompt) */}
