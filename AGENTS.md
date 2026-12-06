@@ -7,6 +7,7 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 - `frontend/` — React app, API client in `src/utils/apiClient.ts`, no Supabase SDK/key.
 - `backend/` — Express API, Supabase client + RPC calls in `src/supabase.ts`, HMAC session tokens in `src/auth.ts`, routes in `src/routes.ts`.
 - `render.yaml` — Render Blueprint for two services: `tuvung-api` (Node) and `tuvung-web` (static).
+- Responsive CSS is mobile-first in `frontend/src/index.css` (end of file) with breakpoints at `min-width` 576 / 768 / 1024 / 1280 / 1536 px. Base (<576px) is the mobile layout: sidebar becomes a drawer and the vocabulary table renders as cards.
 - SQL files at the repo root are run manually in the Supabase SQL editor.
 
 ## Commands
