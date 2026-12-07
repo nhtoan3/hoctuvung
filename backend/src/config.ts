@@ -40,3 +40,10 @@ export const AUTH_TOKEN_TTL_SECONDS = Number(process.env.AUTH_TOKEN_TTL_SECONDS)
 
 /** Danh sách origin được phép gọi API, cách nhau bằng dấu phẩy. `*` = tất cả. */
 export const CORS_ORIGIN = trim(process.env.CORS_ORIGIN) || '*';
+
+/**
+ * Dịch / phân tích hội thoại. Đều optional: thiếu key thì API dùng bản dịch
+ * miễn phí của Google Translate; nếu dịch vụ đó lỗi mới trả 502.
+ */
+export const GEMINI_API_KEY = trim(process.env.GEMINI_API_KEY);
+export const GEMINI_MODEL = trim(process.env.GEMINI_MODEL) || 'gemini-2.5-flash-lite';

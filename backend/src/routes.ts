@@ -44,6 +44,7 @@ import {
   upsertLesson,
 } from './supabase.js';
 import { gradeQuestions } from './grading.js';
+import { translateLines } from './translate.js';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
 
@@ -425,6 +426,19 @@ apiRouter.get(
       kind
     );
     res.json({ attempts });
+  })
+);
+
+// ============================================================
+// Bài hội thoại — dịch nhanh từng câu (nhập hàng loạt)
+// ============================================================
+
+apiRouter.post(
+  '/dialogue/translate',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const meanings = await translateLines(req.body?.texts);
+    res.json({ meanings });
   })
 );
 

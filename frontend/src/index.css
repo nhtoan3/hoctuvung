@@ -4560,6 +4560,75 @@ h1 {
   flex: 1;
 }
 
+.dialogue-bulk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface, #fff);
+  border: 1px dashed var(--primary, #316a70);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.dialogue-bulk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dialogue-bulk-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--primary);
+}
+
+.dialogue-bulk-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: rgba(49, 106, 112, 0.1);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.dialogue-bulk-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.dialogue-bulk-hint code {
+  background: rgba(49, 106, 112, 0.1);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.78rem;
+}
+
+.dialogue-bulk-input {
+  width: 100%;
+  resize: vertical;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.dialogue-bulk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dialogue-bulk-replace {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
 @media (max-width: 575px) {
   .dialogue-turn {
     padding: 10px;

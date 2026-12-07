@@ -30,6 +30,12 @@ services:
       # Render tự sinh chuỗi ngẫu nhiên để ký token đăng nhập.
       - key: AUTH_SECRET
         generateValue: true
+      # Tuỳ chọn: dùng Gemini để dịch/phân tích hội thoại chất lượng hơn.
+      # Không điền thì backend tự rơi về Google Translate miễn phí.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
       # Mặc định cho phép mọi origin. Nên đổi thành URL frontend,
       # ví dụ https://tuvung-web.onrender.com
       - key: CORS_ORIGIN

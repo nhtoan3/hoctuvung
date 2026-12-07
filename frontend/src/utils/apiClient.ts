@@ -258,6 +258,20 @@ export async function fetchDialogueAttempts(
 }
 
 // ============================================================
+// Bài hội thoại — dịch nhanh khi nhập hàng loạt
+// ============================================================
+
+/** Dịch danh sách câu tiếng Trung sang tiếng Việt (server gọi Gemini/Google). */
+export async function translateDialogueLines(texts: string[]): Promise<string[]> {
+  if (texts.length === 0) return [];
+  const data = await request<{ meanings: string[] }>('/api/dialogue/translate', {
+    method: 'POST',
+    body: jsonBody({ texts }),
+  });
+  return data.meanings || [];
+}
+
+// ============================================================
 // Folder lưu trữ bài học
 // ============================================================
 

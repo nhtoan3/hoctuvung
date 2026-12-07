@@ -436,6 +436,7 @@ const recorder = new MediaRecorder(stream);      // webm/opus
 **Nghiệm thu:** tạo câu hỏi, làm bài, điểm đúng; short_answer tạm để "chờ AI".
 
 ### Phase C — Phân tích AI
+- [x] Nhập nhanh cả đoạn hội thoại: tách `Nhân vật: câu`, tự sinh pinyin, dịch nghĩa qua `POST /api/dialogue/translate` (Gemini → Google Translate fallback).
 - [ ] `dialogueAi.ts` + `POST /analyze`.
 - [ ] `DialogueAnalysisPanel`, thêm vocab/câu hỏi gợi ý vào bài.
 - [ ] `gradeShortAnswer()` cho câu trả lời ngắn.

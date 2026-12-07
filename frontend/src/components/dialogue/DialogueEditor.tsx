@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DialogueContent, DialogueTurn } from '../../types';
 import { generatePinyin } from '../../utils/chineseHelpers';
+import { translateDialogueLines } from '../../utils/apiClient';
 
 interface DialogueEditorProps {
   value: DialogueContent;
@@ -13,6 +14,37 @@ function nextTurnId(turns: DialogueTurn[]): number {
   return turns.reduce((max, turn) => Math.max(max, turn.id), 0) + 1;
 }
 
+interface ParsedLine {
+  speaker: string;
+  hanzi: string;
+}
+
+/**
+ * Tách đoạn văn bản dán vào thành các lượt nói.
+ * Mỗi dòng dạng `Tên nhân vật: câu tiếng Trung`; dòng không có dấu hai chấm
+ * được nối vào lượt ngay trước (hoặc thành lượt mới với nhãn A).
+ */
+function parseBulkText(text: string): ParsedLine[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const result: ParsedLine[] = [];
+  for (const line of lines) {
+    const match = line.match(/^([^:：]{1,40})[:：]\s*(.+)$/);
+    if (match) {
+      result.push({ speaker: match[1].trim(), hanzi: match[2].trim() });
+    } else if (result.length > 0) {
+      const last = result[result.length - 1];
+      last.hanzi = `${last.hanzi} ${line}`.trim();
+    } else {
+      result.push({ speaker: 'A', hanzi: line });
+    }
+  }
+  return result.filter((row) => row.hanzi);
+}
+
 /** Tạo/sửa nội dung một bài khoá hội thoại. */
 export const DialogueEditor: React.FC<DialogueEditorProps> = ({
   value,
@@ -23,6 +55,12 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
   const [draft, setDraft] = useState<DialogueContent>(value);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<number>(0);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState('');
+  const [bulkError, setBulkError] = useState('');
+  const [bulkReplace, setBulkReplace] = useState(false);
 
   const valueKey = useMemo(() => JSON.stringify(value), [value]);
   useEffect(() => {
@@ -72,6 +110,51 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
   const fillPinyin = (turn: DialogueTurn) => {
     const generated = generatePinyin(turn.hanzi);
     if (generated) updateTurn(turn.id, { pinyin: generated });
+  };
+
+  /**
+   * Nhập cả đoạn hội thoại: tách lượt, tự sinh pinyin và dịch nghĩa qua
+   * backend (Gemini nếu có key, không thì Google Translate).
+   */
+  const handleBulkAnalyze = async () => {
+    const parsed = parseBulkText(bulkText);
+    if (parsed.length === 0) {
+      setBulkError('Chưa có dòng nào hợp lệ. Mỗi dòng nên có dạng “Nhân vật: câu tiếng Trung”.');
+      return;
+    }
+    setBulkBusy(true);
+    setBulkError('');
+    setBulkMessage('');
+
+    let meanings: string[] = [];
+    let translateFailed = false;
+    try {
+      meanings = await translateDialogueLines(parsed.map((row) => row.hanzi));
+    } catch (err) {
+      translateFailed = true;
+      setBulkError(
+        err instanceof Error
+          ? `${err.message} Pinyin vẫn được điền, bạn có thể tự nhập nghĩa.`
+          : 'Không dịch được nghĩa. Pinyin vẫn được điền, bạn có thể tự nhập nghĩa.'
+      );
+    }
+
+    const baseTurns = bulkReplace ? [] : turns;
+    const startId = nextTurnId(baseTurns);
+    const newTurns: DialogueTurn[] = parsed.map((row, index) => ({
+      id: startId + index,
+      speaker: row.speaker || 'A',
+      hanzi: row.hanzi,
+      pinyin: generatePinyin(row.hanzi),
+      meaning: meanings[index] || '',
+    }));
+
+    apply({ ...draft, turns: [...baseTurns, ...newTurns] });
+    setBulkText('');
+    if (!translateFailed) {
+      setBulkMessage(`Đã thêm ${newTurns.length} lượt kèm pinyin và nghĩa. Bấm “Lưu hội thoại” để lưu.`);
+    }
+    setBulkBusy(false);
   };
 
   const handleSave = () => {
@@ -130,6 +213,17 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
           </label>
         </div>
         <div className="dialogue-editor-actions">
+          <button
+            type="button"
+            className={`btn ${bulkOpen ? 'active' : ''}`}
+            onClick={() => {
+              setBulkOpen((open) => !open);
+              setBulkError('');
+              setBulkMessage('');
+            }}
+          >
+            📥 Nhập nhanh
+          </button>
           <button type="button" className="btn" onClick={addTurn}>
             ➕ Thêm lượt
           </button>
@@ -145,10 +239,67 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
         </div>
       </div>
 
+      {bulkOpen && (
+        <div className="dialogue-bulk-card">
+          <div className="dialogue-bulk-head">
+            <h3>📥 Nhập cả đoạn hội thoại</h3>
+            <span className="dialogue-bulk-badge">Tự sinh pinyin + nghĩa</span>
+          </div>
+          <p className="dialogue-bulk-hint">
+            Mỗi dòng theo dạng <code>Tên nhân vật: câu tiếng Trung</code>. Dòng không có dấu hai
+            chấm sẽ được nối vào lượt ngay trước.
+          </p>
+          <textarea
+            className="preview-input hanzi-font dialogue-bulk-input"
+            rows={7}
+            value={bulkText}
+            placeholder={'A: 你好吗？\nB: 我很好，谢谢！'}
+            onChange={(e) => {
+              setBulkText(e.target.value);
+              if (bulkError) setBulkError('');
+              if (bulkMessage) setBulkMessage('');
+            }}
+          />
+          <div className="dialogue-bulk-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleBulkAnalyze}
+              disabled={bulkBusy || !bulkText.trim()}
+            >
+              {bulkBusy ? '⏳ Đang phân tích...' : '✨ Phân tích & thêm'}
+            </button>
+            <label className="dialogue-bulk-replace">
+              <input
+                type="checkbox"
+                checked={bulkReplace}
+                onChange={(e) => setBulkReplace(e.target.checked)}
+                disabled={bulkBusy}
+              />
+              Thay thế các lượt hiện có
+            </label>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setBulkText('');
+                setBulkError('');
+                setBulkMessage('');
+              }}
+              disabled={bulkBusy || !bulkText}
+            >
+              Xoá nội dung
+            </button>
+          </div>
+          {bulkError && <div className="auth-message error">{bulkError}</div>}
+          {bulkMessage && <div className="auth-message info">{bulkMessage}</div>}
+        </div>
+      )}
+
       {turns.length === 0 ? (
         <div className="empty-state-card" style={{ textAlign: 'center', padding: 32 }}>
           <p style={{ color: 'var(--text-muted)', marginBottom: 12 }}>
-            Chưa có lượt nói nào. Bấm “Thêm lượt” để bắt đầu.
+            Chưa có lượt nói nào. Bấm “Thêm lượt” hoặc “Nhập nhanh” để bắt đầu.
           </p>
           <button type="button" className="btn btn-primary" onClick={addTurn}>
             ➕ Thêm lượt đầu tiên
