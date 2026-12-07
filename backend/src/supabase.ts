@@ -6,8 +6,14 @@ import {
   AdminReportRow,
   AdminStatsPoint,
   AuthUser,
+  DialogueAttempt,
+  DialogueContent,
+  DialogueQuestion,
+  DialogueQuestionType,
+  DialogueTurn,
   Lesson,
   LessonFolder,
+  LessonKind,
   LessonRef,
   ManagedUser,
   Radical,
@@ -93,7 +99,77 @@ interface LessonRow {
   created_at: number;
   items: unknown;
   is_public: boolean;
+  kind?: string | null;
+  dialogue?: unknown;
 }
+
+const DIALOGUE_QUESTION_TYPES: DialogueQuestionType[] = [
+  'single_choice',
+  'multi_choice',
+  'true_false',
+  'fill_blank',
+  'ordering',
+  'short_answer',
+];
+
+/** Chuẩn hóa jsonb dialogue đọc từ DB; dữ liệu lỗi được bỏ qua an toàn. */
+function normalizeDialogue(raw: unknown): DialogueContent | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+  const rawTurns = Array.isArray(source.turns) ? source.turns : [];
+  const turns: DialogueTurn[] = rawTurns
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item, idx) => ({
+      id: Number(item.id) || idx + 1,
+      speaker: String(item.speaker ?? ''),
+      hanzi: String(item.hanzi ?? ''),
+      pinyin: String(item.pinyin ?? ''),
+      meaning: String(item.meaning ?? ''),
+      audioUrl: typeof item.audioUrl === 'string' ? item.audioUrl : null,
+    }));
+
+  const rawQuestions = Array.isArray(source.questions) ? source.questions : [];
+  const questions: DialogueQuestion[] = rawQuestions
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item, idx) => {
+      const type = DIALOGUE_QUESTION_TYPES.includes(item.type as DialogueQuestionType)
+        ? (item.type as DialogueQuestionType)
+        : 'single_choice';
+      const question: DialogueQuestion = {
+        id: Number(item.id) || idx + 1,
+        type,
+        prompt: String(item.prompt ?? ''),
+        options: Array.isArray(item.options)
+          ? item.options.map((value) => String(value))
+          : undefined,
+        explanation: typeof item.explanation === 'string' ? item.explanation : undefined,
+        rubric: typeof item.rubric === 'string' ? item.rubric : undefined,
+        points: Number.isFinite(Number(item.points)) ? Number(item.points) : undefined,
+      };
+      if (Array.isArray(item.answer)) {
+        question.answer = item.answer.map((value) =>
+          typeof value === 'number' ? value : String(value)
+        ) as number[] | string[];
+      } else if (typeof item.answer === 'string') {
+        question.answer = item.answer;
+      }
+      return question;
+    });
+
+  return {
+    title: typeof source.title === 'string' ? source.title : undefined,
+    scenario: typeof source.scenario === 'string' ? source.scenario : undefined,
+    level: typeof source.level === 'string' ? source.level : undefined,
+    audioUrl: typeof source.audioUrl === 'string' ? source.audioUrl : null,
+    turns,
+    questions,
+  };
+}
+
+function normalizeKind(value: unknown): LessonKind {
+  return value === 'dialogue' ? 'dialogue' : 'vocab';
+}
+
 
 function normalizeItems(raw: unknown, resetStatus = false): VocabItem[] {
   if (!Array.isArray(raw)) return [];
@@ -124,6 +200,8 @@ function rowToLesson(
     name: String(row.name),
     createdAt: Number(row.created_at) || Date.now(),
     items: normalizeItems(row.items, resetStatus),
+    kind: normalizeKind(row.kind),
+    dialogue: normalizeDialogue(row.dialogue),
     ownerId: String(row.user_id),
     isPublic: Boolean(row.is_public),
     sharedWith,
@@ -131,7 +209,7 @@ function rowToLesson(
   };
 }
 
-const LESSON_COLUMNS = 'user_id, id, name, created_at, items, is_public';
+const LESSON_COLUMNS = 'user_id, id, name, created_at, items, is_public, kind, dialogue';
 
 /** null = chưa thử, false = Supabase chưa cài `lesson_authors()`. */
 let lessonAuthorsAvailable: boolean | null = null;
@@ -249,6 +327,112 @@ export async function fetchSharedLessons(userId: string): Promise<Lesson[]> {
   );
 }
 
+/** Lấy một bài học để xem/làm bài nếu người xem có quyền (chủ, public, được chia sẻ). */
+export async function fetchLessonForViewer(
+  ownerId: string,
+  lessonId: string,
+  viewerId: string
+): Promise<Lesson> {
+  const { data, error } = await client()
+    .from('lessons')
+    .select(LESSON_COLUMNS)
+    .eq('user_id', ownerId)
+    .eq('id', lessonId)
+    .maybeSingle();
+  if (error) throw new ApiError(500, error.message);
+  if (!data) throw new ApiError(404, 'Không tìm thấy bài học.');
+
+  const row = data as LessonRow;
+  const isOwner = String(row.user_id) === viewerId;
+  if (!isOwner && !row.is_public) {
+    const { data: share, error: shareError } = await client()
+      .from('lesson_shares')
+      .select('shared_with')
+      .eq('owner_id', ownerId)
+      .eq('lesson_id', lessonId)
+      .eq('shared_with', viewerId)
+      .maybeSingle();
+    if (shareError) throw new ApiError(500, shareError.message);
+    if (!share) throw new ApiError(403, 'Bạn không có quyền làm bài học này.');
+  }
+
+  return rowToLesson(row, !isOwner);
+}
+
+interface DialogueAttemptRow {
+  id: string;
+  user_id: string;
+  owner_id: string;
+  lesson_id: string;
+  kind: 'pronunciation' | 'questions';
+  score: number | null;
+  payload: unknown;
+  detail: unknown;
+  created_at: string;
+}
+
+const ATTEMPT_COLUMNS = 'id, user_id, owner_id, lesson_id, kind, score, payload, detail, created_at';
+
+function rowToAttempt(row: DialogueAttemptRow): DialogueAttempt {
+  return {
+    id: String(row.id),
+    ownerId: String(row.owner_id),
+    lessonId: String(row.lesson_id),
+    kind: row.kind === 'pronunciation' ? 'pronunciation' : 'questions',
+    score: row.score === null || row.score === undefined ? null : Number(row.score),
+    payload: row.payload,
+    detail: row.detail,
+    createdAt: String(row.created_at),
+  };
+}
+
+/** Lưu một lượt làm bài của user (không phải chủ bài vẫn lưu được). */
+export async function saveDialogueAttempt(input: {
+  userId: string;
+  ownerId: string;
+  lessonId: string;
+  kind: 'pronunciation' | 'questions';
+  score: number | null;
+  payload: unknown;
+  detail: unknown;
+}): Promise<DialogueAttempt> {
+  const { data, error } = await client()
+    .from('dialogue_attempts')
+    .insert({
+      user_id: input.userId,
+      owner_id: input.ownerId,
+      lesson_id: input.lessonId,
+      kind: input.kind,
+      score: input.score,
+      payload: input.payload ?? {},
+      detail: input.detail ?? {},
+    })
+    .select(ATTEMPT_COLUMNS)
+    .single();
+  if (error) throw new ApiError(500, error.message);
+  return rowToAttempt(data as DialogueAttemptRow);
+}
+
+/** Lịch sử làm bài của chính user cho một bài hội thoại. */
+export async function fetchDialogueAttempts(
+  userId: string,
+  ownerId: string,
+  lessonId: string,
+  kind: 'pronunciation' | 'questions'
+): Promise<DialogueAttempt[]> {
+  const { data, error } = await client()
+    .from('dialogue_attempts')
+    .select(ATTEMPT_COLUMNS)
+    .eq('user_id', userId)
+    .eq('owner_id', ownerId)
+    .eq('lesson_id', lessonId)
+    .eq('kind', kind)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw new ApiError(500, error.message);
+  return ((data || []) as DialogueAttemptRow[]).map(rowToAttempt);
+}
+
 /** Danh sách tài khoản đang hoạt động (trừ chính mình) để chọn khi chia sẻ. */
 export async function listShareUsers(userId: string): Promise<ShareUser[]> {
   const { data, error } = await client().rpc('list_share_users', { p_user_id: userId });
@@ -313,12 +497,15 @@ export async function updateLessonSharing(
 }
 
 function lessonToRow(lesson: Lesson, userId: string) {
+  const kind = normalizeKind(lesson.kind);
   return {
     user_id: userId,
     id: lesson.id,
     name: lesson.name,
     created_at: lesson.createdAt,
     items: lesson.items,
+    kind,
+    dialogue: kind === 'dialogue' ? lesson.dialogue ?? null : null,
     is_public: Boolean(lesson.isPublic),
     updated_at: new Date().toISOString(),
   };

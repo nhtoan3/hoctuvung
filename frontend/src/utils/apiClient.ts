@@ -2,7 +2,9 @@ import {
   AdminOverview,
   AdminReportRow,
   AdminStatsPoint,
+  AttemptResult,
   AuthUser,
+  DialogueAttempt,
   Lesson,
   LessonFolder,
   LessonRef,
@@ -218,6 +220,41 @@ export async function syncAllLessons(lessons: Lesson[]): Promise<void> {
     method: 'POST',
     body: jsonBody({ lessons }),
   });
+}
+
+// ============================================================
+// Bài hội thoại — làm bài & chấm điểm
+// ============================================================
+
+export interface DialogueAnswerInput {
+  questionId: number;
+  value: number[] | string[] | string | null;
+}
+
+export async function submitDialogueAttempt(
+  ownerId: string,
+  lessonId: string,
+  answers: DialogueAnswerInput[]
+): Promise<{ result: AttemptResult; attempt: DialogueAttempt }> {
+  return request<{ result: AttemptResult; attempt: DialogueAttempt }>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/attempts`,
+    {
+      method: 'POST',
+      body: jsonBody({ ownerId, answers }),
+    }
+  );
+}
+
+export async function fetchDialogueAttempts(
+  ownerId: string,
+  lessonId: string,
+  kind: 'pronunciation' | 'questions' = 'questions'
+): Promise<DialogueAttempt[]> {
+  const query = new URLSearchParams({ ownerId, kind });
+  const data = await request<{ attempts: DialogueAttempt[] }>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/attempts?${query.toString()}`
+  );
+  return data.attempts || [];
 }
 
 // ============================================================

@@ -119,7 +119,9 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
                     <span className="lesson-selector-name">
                       {lesson.name}
                       <span className="lesson-selector-sub">
-                        {lesson.items.length} từ
+                        {lesson.kind === 'dialogue'
+                          ? `${lesson.dialogue?.turns.length ?? 0} lượt hội thoại`
+                          : `${lesson.items.length} từ`}
                         {currentFolder ? ` • đang ở folder “${currentFolder}”` : ''}
                       </span>
                     </span>

@@ -2,7 +2,16 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { ApiError } from './errors.js';
 import { AuthedRequest, optionalAuth, requireAdmin, requireAuth, signToken } from './auth.js';
 import { SUPABASE_CONFIGURED } from './config.js';
-import { Lesson, LessonRef, VocabItem } from './types.js';
+import {
+  DialogueContent,
+  DialogueQuestion,
+  DialogueQuestionType,
+  DialogueTurn,
+  Lesson,
+  LessonKind,
+  LessonRef,
+  VocabItem,
+} from './types.js';
 import {
   addLessonFolderItems,
   deleteLesson,
@@ -13,7 +22,9 @@ import {
   fetchAdminLessonReport,
   fetchAdminLessonStats,
   fetchAdminOverview,
+  fetchDialogueAttempts,
   fetchLessonFolders,
+  fetchLessonForViewer,
   fetchManagedUsers,
   fetchOwnLessons,
   fetchPublicLessons,
@@ -24,6 +35,7 @@ import {
   loginUser,
   registerUser,
   removeLessonFolderItem,
+  saveDialogueAttempt,
   saveLessonFolder,
   saveManagedUser,
   saveRadical,
@@ -31,6 +43,7 @@ import {
   updateLessonSharing,
   upsertLesson,
 } from './supabase.js';
+import { gradeQuestions } from './grading.js';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
 
@@ -58,17 +71,91 @@ function normalizeItemsInput(raw: unknown): VocabItem[] {
     }));
 }
 
+const DIALOGUE_QUESTION_TYPES: DialogueQuestionType[] = [
+  'single_choice',
+  'multi_choice',
+  'true_false',
+  'fill_blank',
+  'ordering',
+  'short_answer',
+];
+
+function normalizeDialogueInput(raw: unknown): DialogueContent | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+
+  const turns: DialogueTurn[] = (Array.isArray(source.turns) ? source.turns : [])
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .slice(0, 200)
+    .map((item, idx) => ({
+      id: Number(item.id) || idx + 1,
+      speaker: str(item.speaker).slice(0, 40),
+      hanzi: str(item.hanzi).slice(0, 500),
+      pinyin: str(item.pinyin).slice(0, 500),
+      meaning: str(item.meaning).slice(0, 1000),
+      audioUrl: typeof item.audioUrl === 'string' ? item.audioUrl.slice(0, 1000) : null,
+    }));
+
+  const questions: DialogueQuestion[] = (Array.isArray(source.questions) ? source.questions : [])
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .slice(0, 100)
+    .map((item, idx) => {
+      const type = DIALOGUE_QUESTION_TYPES.includes(item.type as DialogueQuestionType)
+        ? (item.type as DialogueQuestionType)
+        : 'single_choice';
+      const question: DialogueQuestion = {
+        id: Number(item.id) || idx + 1,
+        type,
+        prompt: str(item.prompt).slice(0, 2000),
+        options: Array.isArray(item.options)
+          ? item.options.map((value) => str(value).slice(0, 500))
+          : undefined,
+        explanation: typeof item.explanation === 'string'
+          ? item.explanation.slice(0, 2000)
+          : undefined,
+        rubric: typeof item.rubric === 'string' ? item.rubric.slice(0, 2000) : undefined,
+        points: Number.isFinite(Number(item.points))
+          ? Math.max(0, Math.trunc(Number(item.points)))
+          : undefined,
+      };
+      if (Array.isArray(item.answer)) {
+        question.answer = item.answer.map((value) =>
+          typeof value === 'number' ? value : str(value)
+        ) as number[] | string[];
+      } else if (typeof item.answer === 'string') {
+        question.answer = item.answer.slice(0, 2000);
+      }
+      return question;
+    });
+
+  return {
+    title: str(source.title).slice(0, 200) || undefined,
+    scenario: str(source.scenario).slice(0, 1000) || undefined,
+    level: str(source.level).slice(0, 50) || undefined,
+    audioUrl: typeof source.audioUrl === 'string' ? source.audioUrl.slice(0, 1000) : null,
+    turns,
+    questions,
+  };
+}
+
+function normalizeKindInput(raw: unknown): LessonKind {
+  return raw === 'dialogue' ? 'dialogue' : 'vocab';
+}
+
 function parseLesson(body: unknown, userId: string): Lesson {
   const source = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const id = str(source.id).trim();
   const name = str(source.name).trim();
   if (!id) throw new ApiError(400, 'Bài học thiếu id.');
   if (!name) throw new ApiError(400, 'Tên bài học không được để trống.');
+  const kind = normalizeKindInput(source.kind);
   return {
     id,
     name,
     createdAt: Number(source.createdAt) || Date.now(),
     items: normalizeItemsInput(source.items),
+    kind,
+    dialogue: kind === 'dialogue' ? normalizeDialogueInput(source.dialogue) : null,
     isPublic: Boolean(source.isPublic),
     ownerId: userId,
   };
@@ -284,6 +371,60 @@ apiRouter.post(
     const lessons = raw.map((item: unknown) => parseLesson(item, req.authUser!.id));
     await syncAllLessons(lessons, req.authUser!.id);
     res.json({ lessons });
+  })
+);
+
+// ============================================================
+// Bài hội thoại — chấm & lưu lượt làm bài
+// ============================================================
+
+apiRouter.post(
+  '/lessons/:id/attempts',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const lessonId = str(req.params.id).trim();
+    const ownerId = str(req.body?.ownerId).trim();
+    if (!lessonId) throw new ApiError(400, 'Bài học thiếu id.');
+    if (!ownerId) throw new ApiError(400, 'Thiếu ownerId của bài học.');
+
+    const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
+    const lesson = await fetchLessonForViewer(ownerId, lessonId, req.authUser!.id);
+    if (lesson.kind !== 'dialogue' || !lesson.dialogue) {
+      throw new ApiError(400, 'Bài học này không phải bài hội thoại.');
+    }
+
+    const result = gradeQuestions(lesson.dialogue.questions || [], answers);
+    const attempt = await saveDialogueAttempt({
+      userId: req.authUser!.id,
+      ownerId,
+      lessonId,
+      kind: 'questions',
+      score: result.percent,
+      payload: { answers },
+      detail: result,
+    });
+
+    res.json({ result, attempt });
+  })
+);
+
+apiRouter.get(
+  '/lessons/:id/attempts',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const lessonId = str(req.params.id).trim();
+    const ownerId = str(req.query.ownerId).trim();
+    const kind = req.query.kind === 'pronunciation' ? 'pronunciation' : 'questions';
+    if (!lessonId) throw new ApiError(400, 'Bài học thiếu id.');
+    if (!ownerId) throw new ApiError(400, 'Thiếu ownerId của bài học.');
+
+    const attempts = await fetchDialogueAttempts(
+      req.authUser!.id,
+      ownerId,
+      lessonId,
+      kind
+    );
+    res.json({ attempts });
   })
 );
 

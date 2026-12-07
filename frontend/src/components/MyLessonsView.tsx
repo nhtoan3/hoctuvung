@@ -31,6 +31,9 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
   onOpen,
 }) => {
   const items = lesson.items || [];
+  const isDialogue = lesson.kind === 'dialogue';
+  const turns = lesson.dialogue?.turns || [];
+  const dialogueSamples = turns.slice(0, 2);
   // Hiển thị tối đa 2 từ bất kỳ để người dùng nhận ra nội dung bài.
   const samples = items.slice(0, 2);
   const shareNote = lesson.isPublic
@@ -48,12 +51,20 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
     >
       <span className="my-lesson-widget-head">
         <span className="lesson-widget-icon" aria-hidden="true">
-          📖
+          {isDialogue ? '💬' : '📖'}
         </span>
         <span className="my-lesson-widget-heading">
           <span className="lesson-widget-title">{lesson.name}</span>
           <span className="lesson-widget-meta">
-            <strong>{items.length}</strong> từ vựng
+            {isDialogue ? (
+              <>
+                <strong>{turns.length}</strong> lượt hội thoại
+              </>
+            ) : (
+              <>
+                <strong>{items.length}</strong> từ vựng
+              </>
+            )}
             {shareNote && <span className="my-lesson-share-note"> • {shareNote}</span>}
           </span>
         </span>
@@ -66,7 +77,24 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
         <span aria-hidden="true">👤</span> Người tạo: {ownerName}
       </span>
 
-      {samples.length > 0 ? (
+      {isDialogue ? (
+        dialogueSamples.length > 0 ? (
+          <span className="my-lesson-samples">
+            {dialogueSamples.map((turn) => (
+              <span className="my-lesson-sample" key={turn.id}>
+                <strong>{turn.hanzi}</strong>
+                {turn.pinyin && <em>{turn.pinyin}</em>}
+                {turn.meaning && <span>{turn.meaning}</span>}
+              </span>
+            ))}
+            {turns.length > dialogueSamples.length && (
+              <span className="my-lesson-sample-more">+{turns.length - dialogueSamples.length}</span>
+            )}
+          </span>
+        ) : (
+          <span className="my-lesson-empty">Chưa có lượt hội thoại nào</span>
+        )
+      ) : samples.length > 0 ? (
         <span className="my-lesson-samples">
           {samples.map((item) => (
             <span className="my-lesson-sample" key={item.id}>

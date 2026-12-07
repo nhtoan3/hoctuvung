@@ -3,8 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AppTab,
   AudioMode,
+  DialogueContent,
+  DialogueQuestion,
   Lesson,
   LessonFolder,
+  LessonKind,
   LessonRef,
   ParsedVocabRow,
   VocabItem,
@@ -30,6 +33,10 @@ import { LessonDropdown } from './components/LessonDropdown';
 import { TextPromptModal } from './components/TextPromptModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { MixedQuizLessonSelector } from './components/MixedQuizLessonSelector';
+import { DialogueView } from './components/dialogue/DialogueView';
+import { DialogueEditor } from './components/dialogue/DialogueEditor';
+import { DialogueQuizView } from './components/dialogue/DialogueQuizView';
+import { QuestionBuilder } from './components/dialogue/QuestionBuilder';
 import { useAuth } from './auth/AuthProvider';
 import {
   addLessonFolderItems,
@@ -126,6 +133,8 @@ export function App() {
   const [loadingLessons, setLoadingLessons] = useState(true);
 
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
+  /** Tab Câu hỏi của bài hội thoại: chủ bài chuyển giữa làm bài và soạn. */
+  const [questionEditMode, setQuestionEditMode] = useState(false);
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [audioMode, setAudioMode] = useState<AudioMode>(0);
   const [speakingId, setSpeakingId] = useState<number | null>(null);
@@ -144,6 +153,11 @@ export function App() {
   const [lessonPrompt, setLessonPrompt] = useState<{
     mode: 'create' | 'rename';
     initial: string;
+  } | null>(null);
+  /** Chờ chọn loại bài (từ vựng / hội thoại) sau khi đã đặt tên bài mới. */
+  const [lessonTypePrompt, setLessonTypePrompt] = useState<{
+    name: string;
+    folderId?: string | null;
   } | null>(null);
   /** Folder sẽ nhận bài học mới tạo (null = không xếp folder). */
   const [pendingFolderId, setPendingFolderId] = useState<string | null>(null);
@@ -165,6 +179,8 @@ export function App() {
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const ownLessonsRef = useRef<Lesson[]>([]);
   const migrationRef = useRef<string | null>(null);
+  /** Bài đang mở lần trước, để đặt tab mặc định khi chuyển bài. */
+  const lastActiveLessonKeyRef = useRef<string>('');
 
   /** Mở hộp thoại và chờ người dùng chọn (thay cho window.confirm). */
   const requestDialog = useCallback(
@@ -394,6 +410,14 @@ export function App() {
       );
       // Đổi bài thì rời khỏi phiên trộn để tránh hiển thị đề cũ.
       if (currentTab === 'mixedQuiz') setCurrentTab('table');
+      // Bài hội thoại mở tab hội thoại; bài từ vựng rời tab hội thoại.
+      if (lesson.kind === 'dialogue') setCurrentTab('dialogue');
+      else if (
+        currentTab === 'dialogue' ||
+        currentTab === 'dialogueEdit' ||
+        currentTab === 'dialogueQuestions'
+      )
+        setCurrentTab('table');
       setLessonLoading(true);
       if (lessonLoadingTimer.current) window.clearTimeout(lessonLoadingTimer.current);
       lessonLoadingTimer.current = window.setTimeout(() => setLessonLoading(false), 700);
@@ -487,7 +511,7 @@ export function App() {
   const handleOpenHomeLesson = useCallback(
     (lesson: Lesson) => {
       setActiveKey(lessonKey(lesson));
-      setCurrentTab('table');
+      setCurrentTab(lesson.kind === 'dialogue' ? 'dialogue' : 'table');
       navigate(appPaths.library(lesson.ownerId || '', lesson.id));
       setLeftMenuOpen(false);
     },
@@ -498,7 +522,7 @@ export function App() {
   const handleOpenMyLesson = useCallback(
     (lesson: Lesson) => {
       setActiveKey(lessonKey(lesson));
-      setCurrentTab('table');
+      setCurrentTab(lesson.kind === 'dialogue' ? 'dialogue' : 'table');
       navigate(
         appPaths.lesson(lesson.ownerId || '', lesson.id, activeFolderId ?? undefined)
       );
@@ -638,10 +662,38 @@ export function App() {
   const activeLesson =
     lessonPool.find((lesson) => lessonKey(lesson) === activeKey) || lessonPool[0];
   const items = activeLesson?.items || [];
+  const dialogueTurns = activeLesson?.dialogue?.turns.length ?? 0;
+  const dialogueQuestions = activeLesson?.dialogue?.questions.length ?? 0;
   const isOwner = Boolean(user && activeLesson?.ownerId === user.id);
   // Màn hình chi tiết (mở từ widget Trang chủ) luôn ở chế độ chỉ đọc.
   const canEdit = Boolean(user && isOwner && view === 'lessons');
   const scope = user?.id ?? 'guest';
+
+  // Đảm bảo tab đang mở hợp với loại bài (tránh tab trắc nghiệm trên bài hội thoại).
+  useEffect(() => {
+    if (!activeLesson) return;
+    if (activeLesson.kind === 'dialogue') {
+      if (currentTab === 'flashcard' || currentTab === 'quiz' || currentTab === 'mixedQuiz') {
+        setCurrentTab('dialogue');
+      }
+    } else if (
+      currentTab === 'dialogue' ||
+      currentTab === 'dialogueEdit' ||
+      currentTab === 'dialogueQuestions'
+    ) {
+      setCurrentTab('table');
+    }
+  }, [activeLesson, currentTab]);
+
+  // Chuyển sang bài khác thì mở tab mặc định theo loại bài.
+  useEffect(() => {
+    if (!activeLesson) return;
+    const key = lessonKey(activeLesson);
+    if (lastActiveLessonKeyRef.current === key) return;
+    lastActiveLessonKeyRef.current = key;
+    setQuestionEditMode(false);
+    setCurrentTab(activeLesson.kind === 'dialogue' ? 'dialogue' : 'table');
+  }, [activeLesson]);
 
   // Breadcrumb + nút quay lại dùng chung, đặt ở đầu vùng nội dung.
   const pageNav = useMemo<{
@@ -792,6 +844,28 @@ export function App() {
     [user, activeLesson, updateOwnLesson]
   );
 
+  const handleSaveDialogue = useCallback(
+    (dialogue: DialogueContent) => {
+      if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
+      updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, dialogue }));
+    },
+    [user, activeLesson, updateOwnLesson]
+  );
+
+  const handleSaveQuestions = useCallback(
+    (questions: DialogueQuestion[]) => {
+      if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
+      updateOwnLesson(activeLesson.id, (lesson) => ({
+        ...lesson,
+        dialogue: {
+          ...(lesson.dialogue || { turns: [], questions: [] }),
+          questions,
+        },
+      }));
+    },
+    [user, activeLesson, updateOwnLesson]
+  );
+
   const handleCycleStatus = useCallback(
     (id: number) => {
       updateActiveLessonItems((prev) =>
@@ -872,44 +946,62 @@ export function App() {
     if (!user || !mode) return;
 
     if (mode === 'create') {
-      const newLesson: Lesson = {
-        id: `lesson-${Date.now()}`,
-        name,
-        createdAt: Date.now(),
-        items: [],
-        ownerId: user.id,
-        isPublic: false,
-      };
-      const next = [...ownLessonsRef.current, newLesson];
-      ownLessonsRef.current = next;
-      setOwnLessons(next);
-      setActiveKey(lessonKey(newLesson));
-      setCurrentTab('table');
-      navigate(
-        appPaths.lesson(user.id, newLesson.id, targetFolderId ?? activeFolderId ?? undefined)
-      );
-      setImportModalOpen(true);
-
-      upsertLesson(newLesson)
-        .then(() => setSyncError(''))
-        .catch(reportSyncError);
-
-      // Tạo bài từ bên trong folder: thêm bài mới vào folder đó luôn.
-      if (targetFolderId) {
-        addLessonFolderItems(targetFolderId, [
-          { ownerId: user.id, lessonId: newLesson.id },
-        ])
-          .then((list) => {
-            setFolders(list);
-            setFoldersError('');
-          })
-          .catch(reportSyncError);
-      }
+      // Hỏi loại bài trước khi tạo để chọn giao diện phù hợp.
+      setLessonTypePrompt({ name, folderId: targetFolderId });
       return;
     }
 
     if (!activeLesson || activeLesson.ownerId !== user.id) return;
     updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, name }));
+  };
+
+  /** Tạo bài mới sau khi người dùng đã chọn loại (từ vựng / hội thoại). */
+  const handleCreateLessonWithKind = (kind: LessonKind) => {
+    const prompt = lessonTypePrompt;
+    setLessonTypePrompt(null);
+    if (!user || !prompt) return;
+
+    const targetFolderId = prompt.folderId ?? null;
+    const newLesson: Lesson = {
+      id: `lesson-${Date.now()}`,
+      name: prompt.name,
+      createdAt: Date.now(),
+      items: [],
+      kind,
+      dialogue:
+        kind === 'dialogue'
+          ? { title: prompt.name, scenario: '', level: '', turns: [], questions: [] }
+          : null,
+      ownerId: user.id,
+      isPublic: false,
+    };
+    const next = [...ownLessonsRef.current, newLesson];
+    ownLessonsRef.current = next;
+    setOwnLessons(next);
+    setActiveKey(lessonKey(newLesson));
+    lastActiveLessonKeyRef.current = lessonKey(newLesson);
+    setCurrentTab(kind === 'dialogue' ? 'dialogueEdit' : 'table');
+    navigate(
+      appPaths.lesson(user.id, newLesson.id, targetFolderId ?? activeFolderId ?? undefined)
+    );
+    // Bài từ vựng mở luôn hộp nhập từ; bài hội thoại mở trình soạn hội thoại.
+    if (kind === 'vocab') setImportModalOpen(true);
+
+    upsertLesson(newLesson)
+      .then(() => setSyncError(''))
+      .catch(reportSyncError);
+
+    // Tạo bài từ bên trong folder: thêm bài mới vào folder đó luôn.
+    if (targetFolderId) {
+      addLessonFolderItems(targetFolderId, [
+        { ownerId: user.id, lessonId: newLesson.id },
+      ])
+        .then((list) => {
+          setFolders(list);
+          setFoldersError('');
+        })
+        .catch(reportSyncError);
+    }
   };
 
   const handleRenameLesson = () => {
@@ -1019,6 +1111,8 @@ export function App() {
         createdAt: Number(lesson.createdAt) || Date.now(),
         ownerId: user.id,
         isPublic: false,
+        kind: lesson.kind === 'dialogue' ? 'dialogue' : 'vocab',
+        dialogue: lesson.kind === 'dialogue' ? lesson.dialogue ?? null : null,
         items: normalizeItems(lesson.items),
       }));
 
@@ -1230,7 +1324,11 @@ export function App() {
               lessons={lessonBarLessons}
               activeKey={activeLesson ? lessonKey(activeLesson) : ''}
               onSelect={handleSelectLesson}
-              formatMeta={(lesson) => `${lesson.items.length} từ${lessonShareLabel(lesson)}`}
+              formatMeta={(lesson) =>
+                lesson.kind === 'dialogue'
+                  ? `${lesson.dialogue?.turns.length ?? 0} lượt${lessonShareLabel(lesson)}`
+                  : `${lesson.items.length} từ${lessonShareLabel(lesson)}`
+              }
             />
           ) : (
             <span className="lesson-empty">Chưa có bài học</span>
@@ -1440,11 +1538,17 @@ export function App() {
               <div>
                 <h1>{activeLesson.name}</h1>
                 <p className="subtitle">
-                  {canEdit
-                    ? 'Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm 3 kỹ năng'
-                    : activeLesson.isPublic
-                      ? 'Bài công khai của cộng đồng • Chế độ chỉ đọc'
-                      : 'Bài được chia sẻ với bạn • Chế độ chỉ đọc'}
+                  {activeLesson.kind === 'dialogue'
+                    ? canEdit
+                      ? 'Bài khoá hội thoại • Nghe từng lượt • Soạn nội dung và câu hỏi'
+                      : activeLesson.isPublic
+                        ? 'Bài hội thoại công khai • Chế độ chỉ đọc'
+                        : 'Bài hội thoại được chia sẻ • Chế độ chỉ đọc'
+                    : canEdit
+                      ? 'Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm 3 kỹ năng'
+                      : activeLesson.isPublic
+                        ? 'Bài công khai của cộng đồng • Chế độ chỉ đọc'
+                        : 'Bài được chia sẻ với bạn • Chế độ chỉ đọc'}
                 </p>
               </div>
               <div className="header-right">
@@ -1464,7 +1568,7 @@ export function App() {
                     Nguồn: {AUDIO_MODES[audioMode]}
                   </button>
                 </div>
-                {canEdit ? (
+                {canEdit && activeLesson.kind !== 'dialogue' ? (
                   <div className="progress-box">
                     <div className="progress-stats">
                       <span>
@@ -1483,6 +1587,10 @@ export function App() {
                       />
                     </div>
                   </div>
+                ) : canEdit ? (
+                  <span className="readonly-badge">
+                    💬 {activeLesson.dialogue?.turns.length ?? 0} lượt hội thoại
+                  </span>
                 ) : (
                   <span className="readonly-badge">👀 Chỉ đọc</span>
                 )}
@@ -1490,34 +1598,118 @@ export function App() {
             </div>
 
             <nav className="nav-tabs">
-              <button
-                className={`tab-btn ${currentTab === 'table' ? 'active' : ''}`}
-                onClick={() => setCurrentTab('table')}
-              >
-                📋 Bảng từ vựng ({total})
-              </button>
-              <button
-                className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
-                onClick={() => setCurrentTab('flashcard')}
-              >
-                🗂️ Flashcard
-              </button>
-              <button
-                className={`tab-btn ${currentTab === 'quiz' ? 'active' : ''}`}
-                onClick={() => setCurrentTab('quiz')}
-              >
-                🎯 Kiểm tra trắc nghiệm
-              </button>
-              {user && ownLessonsRef.current.some((l) => (l.items?.length ?? 0) > 0) && (
-                <button
-                  className={`tab-btn ${currentTab === 'mixedQuiz' ? 'active' : ''}`}
-                  onClick={handleOpenMixedQuiz}
-                >
-                  🎲 Kiểm tra trộn
-                </button>
+              {activeLesson.kind === 'dialogue' ? (
+                <>
+                  <button
+                    className={`tab-btn ${currentTab === 'dialogue' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('dialogue')}
+                  >
+                    💬 Hội thoại ({dialogueTurns})
+                  </button>
+                  {canEdit && (
+                    <button
+                      className={`tab-btn ${currentTab === 'dialogueEdit' ? 'active' : ''}`}
+                      onClick={() => setCurrentTab('dialogueEdit')}
+                    >
+                      ✏️ Chỉnh sửa
+                    </button>
+                  )}
+                  <button
+                    className={`tab-btn ${currentTab === 'dialogueQuestions' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('dialogueQuestions')}
+                  >
+                    ❓ Câu hỏi ({dialogueQuestions})
+                  </button>
+                  <button
+                    className={`tab-btn ${currentTab === 'table' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('table')}
+                  >
+                    📋 Từ vựng ({total})
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className={`tab-btn ${currentTab === 'table' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('table')}
+                  >
+                    📋 Bảng từ vựng ({total})
+                  </button>
+                  <button
+                    className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('flashcard')}
+                  >
+                    🗂️ Flashcard
+                  </button>
+                  <button
+                    className={`tab-btn ${currentTab === 'quiz' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('quiz')}
+                  >
+                    🎯 Kiểm tra trắc nghiệm
+                  </button>
+                  {user && ownLessonsRef.current.some((l) => (l.items?.length ?? 0) > 0) && (
+                    <button
+                      className={`tab-btn ${currentTab === 'mixedQuiz' ? 'active' : ''}`}
+                      onClick={handleOpenMixedQuiz}
+                    >
+                      🎲 Kiểm tra trộn
+                    </button>
+                  )}
+                </>
               )}
             </nav>
           </header>
+
+          {currentTab === 'dialogue' && activeLesson.kind === 'dialogue' && (
+            <DialogueView
+              content={activeLesson.dialogue || { turns: [], questions: [] }}
+              onPlayAudio={(text) => handlePlayAudio(text)}
+            />
+          )}
+
+          {currentTab === 'dialogueEdit' && canEdit && activeLesson.kind === 'dialogue' && (
+            <DialogueEditor
+              value={activeLesson.dialogue || { turns: [], questions: [] }}
+              onChange={handleSaveDialogue}
+              onPlayAudio={(text) => handlePlayAudio(text)}
+            />
+          )}
+
+          {currentTab === 'dialogueQuestions' && activeLesson.kind === 'dialogue' && (
+            <>
+              {canEdit && (
+                <div className="toolbar-card dialogue-question-toolbar">
+                  <div className="toolbar-group">
+                    <button
+                      className={`btn ${!questionEditMode ? 'active' : ''}`}
+                      onClick={() => setQuestionEditMode(false)}
+                    >
+                      🎯 Làm bài
+                    </button>
+                    <button
+                      className={`btn ${questionEditMode ? 'active' : ''}`}
+                      onClick={() => setQuestionEditMode(true)}
+                    >
+                      ✏️ Soạn câu hỏi
+                    </button>
+                  </div>
+                </div>
+              )}
+              {canEdit && questionEditMode ? (
+                <QuestionBuilder
+                  value={activeLesson.dialogue?.questions || []}
+                  onSave={handleSaveQuestions}
+                />
+              ) : (
+                <DialogueQuizView
+                  questions={activeLesson.dialogue?.questions || []}
+                  ownerId={activeLesson.ownerId || ''}
+                  lessonId={activeLesson.id}
+                  canSubmit={Boolean(user)}
+                />
+              )}
+            </>
+          )}
 
           {currentTab === 'table' && (
             <TableView
@@ -1641,6 +1833,19 @@ export function App() {
         confirmLabel={lessonPrompt?.mode === 'rename' ? 'Đổi tên' : 'Tạo bài'}
         onCancel={() => setLessonPrompt(null)}
         onSubmit={handleSubmitLessonName}
+      />
+
+      {/* Chọn loại bài mới: từ vựng hay hội thoại */}
+      <ConfirmModal
+        isOpen={lessonTypePrompt !== null}
+        title="➕ Chọn loại bài học"
+        message={`Bài "${lessonTypePrompt?.name || ''}" sẽ được tạo.\n\n📖 Từ vựng: danh sách từ kèm bảng tra cứu, flashcard, trắc nghiệm.\n💬 Hội thoại: bài khoá nhiều lượt nói, luyện nghe và soạn câu hỏi (các phase sau).`}
+        confirmLabel="📖 Từ vựng"
+        thirdLabel="💬 Hội thoại"
+        cancelLabel="Hủy"
+        onConfirm={() => handleCreateLessonWithKind('vocab')}
+        onThird={() => handleCreateLessonWithKind('dialogue')}
+        onCancel={() => setLessonTypePrompt(null)}
       />
 
       {/* Tạo / đổi tên folder lưu trữ bài học */}

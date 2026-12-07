@@ -9,11 +9,60 @@ export interface VocabItem {
   status: VocabStatus;
 }
 
+/** Loại bài học: danh sách từ vựng hoặc bài khoá hội thoại. */
+export type LessonKind = 'vocab' | 'dialogue';
+
+/** Một lượt nói trong bài hội thoại. */
+export interface DialogueTurn {
+  id: number;
+  /** Nhãn người nói: A / B / Nhân viên... */
+  speaker: string;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  audioUrl?: string | null;
+}
+
+export type DialogueQuestionType =
+  | 'single_choice'
+  | 'multi_choice'
+  | 'true_false'
+  | 'fill_blank'
+  | 'ordering'
+  | 'short_answer';
+
+/** Câu hỏi do chủ bài định nghĩa cho bài hội thoại. */
+export interface DialogueQuestion {
+  id: number;
+  type: DialogueQuestionType;
+  prompt: string;
+  options?: string[];
+  /** index đáp án đúng (trắc nghiệm) hoặc chuỗi (điền khuyết / trả lời ngắn). */
+  answer?: number[] | string[] | string;
+  explanation?: string;
+  rubric?: string;
+  points?: number;
+}
+
+/** Nội dung jsonb của một bài hội thoại. */
+export interface DialogueContent {
+  title?: string;
+  scenario?: string;
+  level?: string;
+  audioUrl?: string | null;
+  turns: DialogueTurn[];
+  questions: DialogueQuestion[];
+}
+
 export interface Lesson {
   id: string;
   name: string;
   createdAt: number;
   items: VocabItem[];
+  /** Mặc định 'vocab' khi API cũ không trả về. */
+  kind?: LessonKind;
+  /** Chỉ có với bài kind = 'dialogue'. */
+  dialogue?: DialogueContent | null;
   /** id của chủ bài học trong public.login_users. */
   ownerId?: string;
   isPublic?: boolean;
@@ -89,7 +138,14 @@ export interface AuthUser {
 }
 
 export type AudioMode = 0 | 1 | 2; // 0: Tự động, 1: Offline, 2: Online
-export type AppTab = 'table' | 'flashcard' | 'quiz' | 'mixedQuiz';
+export type AppTab =
+  | 'table'
+  | 'flashcard'
+  | 'quiz'
+  | 'mixedQuiz'
+  | 'dialogue'
+  | 'dialogueEdit'
+  | 'dialogueQuestions';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
 
 export interface AdminOverview {
@@ -115,4 +171,37 @@ export interface AdminReportRow {
   isPublic: boolean;
   itemCount: number;
   totalCount: number;
+}
+
+/** Kết quả chấm một câu hỏi. */
+export interface QuestionGradeResult {
+  questionId: number;
+  type: DialogueQuestionType;
+  /** false với short_answer (chấm AI ở Phase C). */
+  graded: boolean;
+  correct: boolean | null;
+  awarded: number;
+  maxPoints: number;
+  correctAnswer?: number[] | string[] | string | null;
+  feedback?: string;
+}
+
+/** Kết quả chấm toàn bộ lượt làm bài. */
+export interface AttemptResult {
+  score: number;
+  maxScore: number;
+  percent: number;
+  results: QuestionGradeResult[];
+}
+
+/** Một lượt làm bài đã lưu trong dialogue_attempts. */
+export interface DialogueAttempt {
+  id: string;
+  ownerId: string;
+  lessonId: string;
+  kind: 'pronunciation' | 'questions';
+  score: number | null;
+  payload: unknown;
+  detail: unknown;
+  createdAt: string;
 }

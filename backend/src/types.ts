@@ -9,11 +9,53 @@ export interface VocabItem {
   status: VocabStatus;
 }
 
+export type LessonKind = 'vocab' | 'dialogue';
+
+export interface DialogueTurn {
+  id: number;
+  speaker: string;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  audioUrl?: string | null;
+}
+
+export type DialogueQuestionType =
+  | 'single_choice'
+  | 'multi_choice'
+  | 'true_false'
+  | 'fill_blank'
+  | 'ordering'
+  | 'short_answer';
+
+export interface DialogueQuestion {
+  id: number;
+  type: DialogueQuestionType;
+  prompt: string;
+  options?: string[];
+  answer?: number[] | string[] | string;
+  explanation?: string;
+  rubric?: string;
+  points?: number;
+}
+
+export interface DialogueContent {
+  title?: string;
+  scenario?: string;
+  level?: string;
+  audioUrl?: string | null;
+  turns: DialogueTurn[];
+  questions: DialogueQuestion[];
+}
+
 export interface Lesson {
   id: string;
   name: string;
   createdAt: number;
   items: VocabItem[];
+  /** Mặc định 'vocab' khi dữ liệu cũ không có. */
+  kind?: LessonKind;
+  dialogue?: DialogueContent | null;
   ownerId?: string;
   isPublic?: boolean;
   /** id các tài khoản được chia sẻ riêng (không gồm chủ bài). */
@@ -95,4 +137,39 @@ export interface AdminReportRow {
   isPublic: boolean;
   itemCount: number;
   totalCount: number;
+}
+
+/** Kết quả chấm một câu hỏi. */
+export interface QuestionGradeResult {
+  questionId: number;
+  type: DialogueQuestionType;
+  /** false với short_answer (chấm AI ở Phase C). */
+  graded: boolean;
+  correct: boolean | null;
+  awarded: number;
+  maxPoints: number;
+  correctAnswer?: number[] | string[] | string | null;
+  feedback?: string;
+}
+
+/** Kết quả chấm toàn bộ lượt làm bài. */
+export interface AttemptResult {
+  /** Điểm đạt được (theo thang điểm của các câu chấm được). */
+  score: number;
+  maxScore: number;
+  /** Điểm phần trăm 0..100. */
+  percent: number;
+  results: QuestionGradeResult[];
+}
+
+/** Một lượt làm bài đã lưu trong dialogue_attempts. */
+export interface DialogueAttempt {
+  id: string;
+  ownerId: string;
+  lessonId: string;
+  kind: 'pronunciation' | 'questions';
+  score: number | null;
+  payload: unknown;
+  detail: unknown;
+  createdAt: string;
 }

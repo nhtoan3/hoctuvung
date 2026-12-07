@@ -38,7 +38,15 @@ const LessonWidget: React.FC<LessonWidgetProps> = ({ lesson, kind, isOwn = false
       <span className="lesson-widget-body">
         <span className="lesson-widget-title">{lesson.name}</span>
         <span className="lesson-widget-meta">
-          <strong>{lesson.items?.length || 0}</strong> từ •{' '}
+          {lesson.kind === 'dialogue' ? (
+            <>
+              <strong>💬 {lesson.dialogue?.turns.length ?? 0}</strong> lượt •{' '}
+            </>
+          ) : (
+            <>
+              <strong>{lesson.items?.length || 0}</strong> từ •{' '}
+            </>
+          )}
           {isPublic ? 'Công khai' : 'Được chia sẻ với bạn'}
         </span>
         <span className="lesson-widget-author" title={`Người chia sẻ: ${authorLabel}`}>
