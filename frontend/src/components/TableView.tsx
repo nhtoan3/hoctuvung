@@ -15,6 +15,9 @@ interface TableViewProps {
   /** Tính lại bộ thủ cho toàn bộ từ trong bài. */
   onRefreshAllRadicals: () => Promise<unknown> | void;
   onOpenImport: () => void;
+  /** Xuất toàn bộ từ của bài ra Excel / TXT. */
+  onExportExcel: () => void;
+  onExportTxt: () => void;
   /** Khách / bài public của người khác: ẩn mọi thao tác ghi. */
   readOnly?: boolean;
 }
@@ -31,6 +34,8 @@ export const TableView: React.FC<TableViewProps> = ({
   onDeleteWords,
   onRefreshAllRadicals,
   onOpenImport,
+  onExportExcel,
+  onExportTxt,
   readOnly = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -236,6 +241,22 @@ export const TableView: React.FC<TableViewProps> = ({
             onClick={() => setHideMeaning((m) => !m)}
           >
             {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
+          </button>
+          <button
+            className="btn"
+            onClick={onExportExcel}
+            disabled={items.length === 0}
+            title="Xuất Excel: Chữ Hán | Pinyin | Nghĩa | Bộ thủ"
+          >
+            ⬇️ Excel
+          </button>
+          <button
+            className="btn"
+            onClick={onExportTxt}
+            disabled={items.length === 0}
+            title="Xuất file .txt: chữ hán - pinyin - nghĩa"
+          >
+            ⬇️ TXT
           </button>
           {!readOnly && (
             <>

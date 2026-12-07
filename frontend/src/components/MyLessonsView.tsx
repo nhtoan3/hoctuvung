@@ -13,8 +13,6 @@ interface MyLessonsViewProps {
   onOpenFolder: (folder: LessonFolder) => void;
   onOpenLesson: (lesson: Lesson) => void;
   onCreateFolder: () => void;
-  onImportBackup: () => void;
-  onExportBackup: () => void;
   onSignIn: () => void;
 }
 
@@ -168,8 +166,6 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   onOpenFolder,
   onOpenLesson,
   onCreateFolder,
-  onImportBackup,
-  onExportBackup,
   onSignIn,
 }) => {
   if (!user) {
@@ -203,12 +199,6 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         <div className="my-lessons-actions">
           <button type="button" className="btn btn-primary" onClick={onCreateFolder}>
             📁 Tạo folder
-          </button>
-          <button type="button" className="btn" onClick={onExportBackup}>
-            💾 Xuất Backup
-          </button>
-          <button type="button" className="btn" onClick={onImportBackup}>
-            📂 Nhập Backup
           </button>
         </div>
       </div>

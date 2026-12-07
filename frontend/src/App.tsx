@@ -62,6 +62,7 @@ import {
   saveActiveKey,
 } from './utils/lessonStorage';
 import { ensureRadicalsLoaded } from './utils/radicalLibrary';
+import { exportLessonExcel, exportLessonTxt } from './utils/lessonExport';
 import { loadLeftMenuCollapsed, saveLeftMenuCollapsed } from './utils/uiPrefs';
 import { appPaths, parseAppRoute } from './routing';
 import {
@@ -176,9 +177,7 @@ export function App() {
   const [dialog, setDialog] = useState<DialogOptions | null>(null);
   const dialogResolveRef = useRef<((result: ConfirmResult) => void) | null>(null);
 
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
-  const ownLessonsRef = useRef<Lesson[]>([]);
-  const migrationRef = useRef<string | null>(null);
+  const ownLessonsRef = useRef<Lesson[]>([]);  const migrationRef = useRef<string | null>(null);
   /** Bài đang mở lần trước, để đặt tab mặc định khi chuyển bài. */
   const lastActiveLessonKeyRef = useRef<string>('');
 
@@ -1052,117 +1051,14 @@ export function App() {
     setSyncError('');
   };
 
-  const handleExportBackup = () => {
-    if (!user) return;
-    const payload = {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      lessons: ownLessonsRef.current,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tu-vung-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportExcel = () => {
+    if (!activeLesson) return;
+    exportLessonExcel(activeLesson.name, activeLesson.items);
   };
 
-  const handleImportBackup = async (file: File) => {
-    if (!user) return;
-    try {
-      const text = await file.text();
-      const data = JSON.parse(text);
-      const importedLessons: Lesson[] = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.lessons)
-          ? data.lessons
-          : [];
-
-      if (
-        importedLessons.length === 0 ||
-        !importedLessons.every(
-          (lesson) => typeof lesson.name === 'string' && Array.isArray(lesson.items)
-        )
-      ) {
-        await requestDialog({
-          title: 'File không hợp lệ',
-          message: 'File backup không đúng định dạng.',
-          confirmLabel: 'Đóng',
-          cancelLabel: null,
-        });
-        return;
-      }
-
-      const choice = await requestDialog({
-        title: 'Nhập file backup',
-        message: `Tìm thấy ${importedLessons.length} bài học trong file backup.\n\nChọn "Thay thế tất cả" để xóa danh sách hiện tại, hoặc "Gộp thêm" để giữ lại và thêm vào.`,
-        confirmLabel: 'Thay thế tất cả',
-        thirdLabel: 'Gộp thêm',
-        cancelLabel: 'Hủy',
-        danger: true,
-      });
-      if (choice === 'cancel') return;
-      const replaceAll = choice === 'confirm';
-
-      const stamped: Lesson[] = importedLessons.map((lesson, idx) => ({
-        id: `lesson-${Date.now()}-${idx}`,
-        name: lesson.name,
-        createdAt: Number(lesson.createdAt) || Date.now(),
-        ownerId: user.id,
-        isPublic: false,
-        kind: lesson.kind === 'dialogue' ? 'dialogue' : 'vocab',
-        dialogue: lesson.kind === 'dialogue' ? lesson.dialogue ?? null : null,
-        items: normalizeItems(lesson.items),
-      }));
-
-      if (replaceAll) {
-        await Promise.all(
-          ownLessonsRef.current.map((lesson) =>
-            deleteLesson(lesson.id)
-          )
-        );
-        await syncAllLessons(stamped);
-        ownLessonsRef.current = stamped;
-        setOwnLessons(stamped);
-        setActiveKey(stamped[0] ? lessonKey(stamped[0]) : '');
-      } else {
-        // Gộp theo tên: bài đã có thì cập nhật nội dung, không tạo bản trùng.
-        const nameKey = (value: string) => value.trim().toLowerCase();
-        const merged = new Map<string, Lesson>();
-        ownLessonsRef.current.forEach((lesson) => merged.set(nameKey(lesson.name), lesson));
-
-        const changed = new Map<string, Lesson>();
-        for (const lesson of stamped) {
-          const key = nameKey(lesson.name);
-          const existing = merged.get(key);
-          const nextLesson = existing
-            ? { ...existing, items: lesson.items }
-            : lesson;
-          merged.set(key, nextLesson);
-          changed.set(nextLesson.id, nextLesson);
-        }
-
-        if (changed.size > 0) {
-          await syncAllLessons([...changed.values()]);
-        }
-
-        const next = [...merged.values()];
-        ownLessonsRef.current = next;
-        setOwnLessons(next);
-        const focus = stamped[0] ? merged.get(nameKey(stamped[0].name)) : undefined;
-        setActiveKey(focus ? lessonKey(focus) : '');
-      }
-      setSyncError('');
-    } catch (err) {
-      reportSyncError(err);
-      await requestDialog({
-        title: 'Không nhập được backup',
-        message: 'Không thể nhập file backup. Kiểm tra lại file và kết nối máy chủ API.',
-        confirmLabel: 'Đóng',
-        cancelLabel: null,
-      });
-    }
+  const handleExportTxt = () => {
+    if (!activeLesson) return;
+    exportLessonTxt(activeLesson.name, activeLesson.items);
   };
 
   const handleSignOut = async () => {
@@ -1369,36 +1265,11 @@ export function App() {
         </div>
 
         <div className="lesson-bar-right">
-          {user && (
-            <button className="btn" onClick={handleExportBackup} title="Xuất toàn bộ bài của bạn">
-              💾 Xuất Backup
-            </button>
-          )}
-          {user && (
-            <button
-              className="btn"
-              onClick={() => backupInputRef.current?.click()}
-              title="Nhập bài từ file JSON backup"
-            >
-              📂 Nhập Backup
-            </button>
-          )}
           {canEdit && (
             <button className="btn btn-primary" onClick={() => setImportModalOpen(true)}>
               📥 Thêm / Import
             </button>
           )}
-          <input
-            ref={backupInputRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleImportBackup(file);
-              e.target.value = '';
-            }}
-          />
         </div>
       </div>
       )}
@@ -1486,8 +1357,6 @@ export function App() {
             onOpenFolder={handleOpenFolder}
             onOpenLesson={handleOpenMyLesson}
             onCreateFolder={handleCreateFolder}
-            onImportBackup={() => backupInputRef.current?.click()}
-            onExportBackup={handleExportBackup}
             onSignIn={() => setAuthModalOpen(true)}
           />
         )
@@ -1505,7 +1374,7 @@ export function App() {
               ? 'Không kết nối được API hoặc backend chưa cấu hình Supabase.'
               : !user
                 ? 'Đăng nhập để tạo và quản lý bài học riêng của bạn.'
-                : 'Tạo bài học mới hoặc nhập từ Excel / Word / file backup.'}
+                : 'Tạo bài học mới hoặc nhập từ Excel / Word.'}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
             {!configured && (
@@ -1519,14 +1388,9 @@ export function App() {
               </button>
             )}
             {user && (
-              <>
-                <button className="btn btn-primary" onClick={() => handleCreateLesson()}>
-                  ➕ Tạo bài học
-                </button>
-                <button className="btn" onClick={() => backupInputRef.current?.click()}>
-                  📂 Nhập Backup
-                </button>
-              </>
+              <button className="btn btn-primary" onClick={() => handleCreateLesson()}>
+                ➕ Tạo bài học
+              </button>
             )}
           </div>
         </div>
@@ -1722,6 +1586,8 @@ export function App() {
               onDeleteWords={handleDeleteWords}
               onRefreshAllRadicals={handleRefreshAllRadicals}
               onOpenImport={() => setImportModalOpen(true)}
+              onExportExcel={handleExportExcel}
+              onExportTxt={handleExportTxt}
               readOnly={!canEdit}
             />
           )}

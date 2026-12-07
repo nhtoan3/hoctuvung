@@ -55,7 +55,7 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 - Local source of truth for a signed-in user is Supabase via the API (no lesson cache in localStorage); guests have no writable store. Defaults come from `frontend/src/data/defaultLessons.ts` (not auto-seeded yet).
 - Every item/lesson mutation fires an immediate `upsertLesson()` call to the API (fire-and-forget with an error banner). Don't add a separate "save" path.
 - **Home lesson widgets:** `fetchPublicLessons()` / `fetchSharedLessons()` attach `authorName` (not stored in the DB) resolved through the existing `list_share_users` RPC when a viewer is signed in, or the optional `lesson_authors()` RPC for guests (absent → empty name). `frontend/src/components/HomeView.tsx` renders it as a small "👤 …" chip under the lesson meta.
-- "Nhập Backup" with **Gộp thêm** merges by trimmed, case-insensitive lesson name: an existing lesson keeps its id and gets the backup's items, so importing the same file twice does not create duplicates. IDs in the file are ignored (`lesson-<timestamp>-<n>`).
+- **Export bài học:** backup JSON (xuất/nhập) đã bị bỏ. `TableView` có nút `⬇️ Excel` (4 cột `Chữ Hán | Pinyin | Nghĩa | Bộ thủ`, dùng `xlsx`) và `⬇️ TXT` (mỗi dòng `chữ hán - pinyin - nghĩa`, UTF-8 BOM) qua `frontend/src/utils/lessonExport.ts`, xuất các từ của bài đang mở.
 - Guest writes are blocked by the UI `readOnly` props and the owner checks in `App.tsx`; the API also scopes lesson writes to the token user. RLS no longer enforces this (open policies for the custom-login design) — keep all layers.
 - `VocabItem.status` is `0` (chưa học) / `1` (đang ôn) / `2` (đã thuộc) and cycles via `% 3`.
 - Item `id`s are numbers, unique only within a lesson; new items use `max(id) + 1`.
