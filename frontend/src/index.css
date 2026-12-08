@@ -3224,7 +3224,16 @@ td {
 /* ---------- BASE: < 576px ---------- */
 html,
 body {
+  /* `hidden` tạo scroll container trên body làm hỏng position: sticky của sidebar;
+     `clip` vẫn chặn tràn ngang mà không tạo scroll container. */
   overflow-x: hidden;
+}
+
+@supports (overflow-x: clip) {
+  html,
+  body {
+    overflow-x: clip;
+  }
 }
 
 .container {
