@@ -5127,3 +5127,149 @@ table.vocab-table {
     padding: 7px 10px;
   }
 }
+
+/* ============================================================
+   Flashcard — chế độ mở rộng toàn màn hình (mobile / tablet)
+   ============================================================ */
+
+/* Nút mở rộng chỉ hiện dưới 1024px: desktop đã đủ chỗ hiển thị thẻ. */
+button.fc-expand-btn.btn {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  button.fc-expand-btn.btn {
+    display: inline-flex;
+  }
+}
+
+.fc-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fc-fullscreen .fc-wrapper {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: 920px;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.fc-fullscreen .toolbar-card {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.fc-fullscreen .toolbar-group {
+  gap: 6px;
+}
+
+.fc-fullscreen .toolbar-group .btn {
+  padding: 7px 10px;
+  font-size: 0.8rem;
+}
+
+.fc-fullscreen .fc-meta {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+}
+
+/* Phím tắt không dùng được trên thiết bị cảm ứng. */
+.fc-fullscreen .fc-meta-hint {
+  display: none;
+}
+
+.fc-fullscreen .fc-collapse-btn.btn {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+/* Phần thân co giãn để thẻ chiếm hết chỗ còn lại. */
+.fc-fullscreen .fc-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fc-fullscreen .fc-scene {
+  position: relative;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 240px;
+  margin-bottom: 10px;
+}
+
+/* Thẻ dùng absolute để không phụ thuộc % height của scene. */
+.fc-fullscreen .fc-card {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.fc-fullscreen .fc-face {
+  padding: 18px 16px;
+}
+
+.fc-fullscreen .fc-hanzi-large {
+  font-size: clamp(3.4rem, 16vw, 6.5rem);
+}
+
+.fc-fullscreen .fc-back-hanzi {
+  font-size: clamp(1.9rem, 8vw, 2.8rem);
+}
+
+.fc-fullscreen .fc-back-pinyin {
+  font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+}
+
+.fc-fullscreen .fc-back-meaning {
+  font-size: clamp(1.15rem, 5vw, 1.6rem);
+}
+
+.fc-fullscreen .fc-nav-row {
+  margin-bottom: 10px;
+}
+
+.fc-fullscreen .fc-rate-box {
+  margin-bottom: 0;
+}
+
+/* Tablet: thẻ rộng hơn, chữ lớn hơn một chút. */
+@media (min-width: 768px) {
+  .fc-fullscreen {
+    padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .fc-fullscreen .fc-wrapper {
+    max-width: 1000px;
+  }
+
+  .fc-fullscreen .fc-face {
+    padding: 24px 28px;
+  }
+
+  .fc-fullscreen .fc-hanzi-large {
+    font-size: clamp(4rem, 11vw, 7rem);
+  }
+
+  .fc-fullscreen .fc-scene {
+    min-height: 300px;
+  }
+}

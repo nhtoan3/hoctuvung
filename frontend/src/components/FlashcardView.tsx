@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { VocabItem, VocabStatus } from '../types';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { AppButton } from '../ui/AppButton';
@@ -27,6 +28,8 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
   const [flipped, setFlipped] = useState(false);
   const [showFrontPinyin, setShowFrontPinyin] = useState(false);
   const [autoAudio, setAutoAudio] = useState(true);
+  /** Chế độ mở rộng toàn màn hình (mobile / tablet). */
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     const filtered = items.filter((item) => {
@@ -96,6 +99,26 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [flipCard, nextCard, prevCard, currentItem, onPlayAudio]);
 
+  // Khoá cuộn nền khi đang mở rộng toàn màn hình.
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [expanded]);
+
+  // Esc để thoát chế độ mở rộng.
+  useEffect(() => {
+    if (!expanded) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [expanded]);
+
   const handleShuffle = () => {
     const copy = [...deck];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -110,9 +133,8 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
     }
   };
 
-  return (
-    <section>
-      <div className="fc-wrapper">
+  const deckContent = (
+    <div className="fc-wrapper">
         <div className="toolbar-card">
           <div className="toolbar-group">
             <AppButton
@@ -150,6 +172,15 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             <AppButton className="btn" onClick={handleShuffle}>
               🔀 Xáo trộn
             </AppButton>
+            {!expanded && (
+              <AppButton
+                className="btn fc-expand-btn"
+                onClick={() => setExpanded(true)}
+                title="Mở rộng toàn màn hình"
+              >
+                ⛶ Mở rộng
+              </AppButton>
+            )}
           </div>
         </div>
 
@@ -163,15 +194,24 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             </AppButton>
           </div>
         ) : (
-          <div>
+          <div className="fc-body">
             <div className="fc-meta">
               <span>
                 Thẻ {index + 1} / {deck.length}
               </span>
-              <span>
+              <span className="fc-meta-hint">
                 Nhấn <strong>Space</strong> để lật • <strong>← / →</strong> chuyển thẻ •{' '}
                 <strong>A</strong> nghe lại
               </span>
+              {expanded && (
+                <AppButton
+                  className="btn fc-collapse-btn"
+                  onClick={() => setExpanded(false)}
+                  title="Thoát toàn màn hình"
+                >
+                  ⤡ Thu nhỏ
+                </AppButton>
+              )}
             </div>
 
             <div className="fc-scene">
@@ -268,7 +308,24 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             )}
           </div>
         )}
-      </div>
+    </div>
+  );
+
+  if (!expanded) return <section>{deckContent}</section>;
+
+  return (
+    <section>
+      {createPortal(
+        <div
+          className="fc-fullscreen"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Flashcard toàn màn hình"
+        >
+          {deckContent}
+        </div>,
+        document.body
+      )}
     </section>
   );
 };
