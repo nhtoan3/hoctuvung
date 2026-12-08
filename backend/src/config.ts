@@ -47,3 +47,36 @@ export const CORS_ORIGIN = trim(process.env.CORS_ORIGIN) || '*';
  */
 export const GEMINI_API_KEY = trim(process.env.GEMINI_API_KEY);
 export const GEMINI_MODEL = trim(process.env.GEMINI_MODEL) || 'gemini-2.5-flash-lite';
+
+// ============================================================
+// Đăng nhập Google + mã xác thực gửi qua Gmail
+// ============================================================
+
+/**
+ * OAuth Client ID của Google (loại "Web application"). Không phải bí mật —
+ * frontend nhận giá trị này qua /api/health để hiện nút "Đăng nhập Google".
+ * Để trống => ẩn nút Google, chỉ còn đăng nhập bằng tài khoản/mật khẩu.
+ */
+export const GOOGLE_CLIENT_ID = trim(process.env.GOOGLE_CLIENT_ID);
+export const GOOGLE_CONFIGURED = Boolean(GOOGLE_CLIENT_ID);
+
+/**
+ * Gmail SMTP dùng App Password (myaccount.google.com/apppasswords).
+ * Đủ cả hai biến => bật xác thực 2 lớp bằng mã 6 số gửi qua email.
+ */
+export const GMAIL_USER = trim(process.env.GMAIL_USER);
+export const GMAIL_APP_PASSWORD = trim(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+export const MAIL_FROM = trim(process.env.MAIL_FROM) || (GMAIL_USER ? `Từ vựng tiếng Trung <${GMAIL_USER}>` : '');
+
+export const TWO_FACTOR_ENABLED = Boolean(GMAIL_USER && GMAIL_APP_PASSWORD);
+
+/** Thời gian sống của mã xác thực (giây), mặc định 10 phút. */
+export const OTP_TTL_SECONDS = Number(process.env.OTP_TTL_SECONDS) || 10 * 60;
+
+/** Số lần nhập sai tối đa cho mỗi mã. */
+export const OTP_MAX_ATTEMPTS = 5;
+
+/** Số lần gửi mã tối đa cho mỗi email trong cửa sổ 15 phút. */
+export const OTP_MAX_SENDS_PER_WINDOW = Number(process.env.OTP_MAX_SENDS_PER_WINDOW) || 5;
+export const OTP_SEND_WINDOW_SECONDS = 15 * 60;
+

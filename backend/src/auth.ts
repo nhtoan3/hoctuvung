@@ -23,6 +23,11 @@ function secret(): string {
   return AUTH_SECRET;
 }
 
+/** Bí mật dùng chung cho token đăng nhập và mã xác thực 2 lớp. */
+export function authSecret(): string {
+  return secret();
+}
+
 function sign(encodedPayload: string): string {
   return createHmac('sha256', secret()).update(encodedPayload).digest('base64url');
 }
