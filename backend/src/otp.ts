@@ -81,6 +81,19 @@ export function maskEmail(email: string): string {
 }
 
 /**
+ * Email có thể nhận mã thật. Bỏ qua địa chỉ nội bộ/giả lập (vd. admin mặc
+ * định admin@tuvung.local) để không chặn đăng nhập khi bật 2FA.
+ */
+const UNDELIVERABLE_DOMAIN =
+  /@(?:[^@\s]*\.local|localhost|[^@\s]*\.localhost|[^@\s]*\.internal|[^@\s]*\.invalid|[^@\s]*\.test)$/i;
+
+export function canReceiveOtp(email: string): boolean {
+  const value = (email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(value)) return false;
+  return !UNDELIVERABLE_DOMAIN.test(value);
+}
+
+/**
  * Giới hạn số lần gửi mã theo email (bộ nhớ tiến trình). Đủ để chặn spam
  * trong một instance; khởi động lại server sẽ reset bộ đếm.
  */

@@ -9,7 +9,7 @@ import {
 } from './config.js';
 import { verifyGoogleCredential } from './google.js';
 import { sendOtpEmail } from './mailer.js';
-import { issueOtp, maskEmail, resendOtp, verifyOtp } from './otp.js';
+import { issueOtp, canReceiveOtp, maskEmail, resendOtp, verifyOtp } from './otp.js';
 import {
   AuthUser,
   DialogueContent,
@@ -289,7 +289,7 @@ apiRouter.get(
  * Mã 6 số gửi qua Gmail SMTP; frontend chỉ nhận challengeId + email đã ẩn.
  */
 async function respondWithSession(user: AuthUser, res: Response): Promise<void> {
-  if (TWO_FACTOR_ENABLED && user.email) {
+  if (TWO_FACTOR_ENABLED && canReceiveOtp(user.email)) {
     const challenge = await issueOtp(user);
     await sendOtpEmail(challenge.email, challenge.code);
     res.json({
