@@ -1,5 +1,6 @@
 import React from 'react';
 import { AuthUser, Lesson } from '../types';
+import { AppButton } from '../ui/AppButton';
 
 interface HomeViewProps {
   user: AuthUser | null;
@@ -85,9 +86,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </p>
         </div>
         {user && (
-          <button type="button" className="btn" onClick={onGoMyLessons}>
+          <AppButton type="button" className="btn" onClick={onGoMyLessons}>
             📚 Bài học của tôi
-          </button>
+          </AppButton>
         )}
       </div>
 
@@ -96,9 +97,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
           </span>
-          <button type="button" className="btn btn-primary" onClick={onSignIn}>
+          <AppButton type="button" className="btn btn-primary" onClick={onSignIn}>
             Đăng nhập
-          </button>
+          </AppButton>
         </div>
       )}
 

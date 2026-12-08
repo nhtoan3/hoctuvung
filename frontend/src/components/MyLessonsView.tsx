@@ -1,6 +1,7 @@
 import React from 'react';
 import { AuthUser, Lesson, LessonFolder } from '../types';
 import { buildLessonMap, resolveFolderLessons } from '../utils/folderHelpers';
+import { AppButton } from '../ui/AppButton';
 
 interface MyLessonsViewProps {
   user: AuthUser | null;
@@ -175,9 +176,9 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
           Đăng nhập để tạo folder và quản lý bài học riêng của bạn.
         </p>
-        <button className="btn btn-primary" onClick={onSignIn}>
+        <AppButton className="btn btn-primary" onClick={onSignIn}>
           👤 Đăng nhập
-        </button>
+        </AppButton>
       </div>
     );
   }
@@ -197,9 +198,9 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
           </p>
         </div>
         <div className="my-lessons-actions">
-          <button type="button" className="btn btn-primary" onClick={onCreateFolder}>
+          <AppButton type="button" className="btn btn-primary" onClick={onCreateFolder}>
             📁 Tạo folder
-          </button>
+          </AppButton>
         </div>
       </div>
 
@@ -244,9 +245,9 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
             Tạo folder đầu tiên (ví dụ <strong>HSK1</strong>), sau đó bạn có thể tạo bài
             học mới hoặc thêm các bài đã có vào folder.
           </p>
-          <button className="btn btn-primary" onClick={onCreateFolder}>
+          <AppButton className="btn btn-primary" onClick={onCreateFolder}>
             📁 Tạo folder đầu tiên
-          </button>
+          </AppButton>
         </div>
       )}
 

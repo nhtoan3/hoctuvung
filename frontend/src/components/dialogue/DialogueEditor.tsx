@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { DialogueContent, DialogueTurn } from '../../types';
 import { generatePinyin } from '../../utils/chineseHelpers';
 import { translateDialogueLines } from '../../utils/apiClient';
+import { AppButton } from '../../ui/AppButton';
 
 interface DialogueEditorProps {
   value: DialogueContent;
@@ -213,7 +214,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
           </label>
         </div>
         <div className="dialogue-editor-actions">
-          <button
+          <AppButton
             type="button"
             className={`btn ${bulkOpen ? 'active' : ''}`}
             onClick={() => {
@@ -223,18 +224,18 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
             }}
           >
             📥 Nhập nhanh
-          </button>
-          <button type="button" className="btn" onClick={addTurn}>
+          </AppButton>
+          <AppButton type="button" className="btn" onClick={addTurn}>
             ➕ Thêm lượt
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             type="button"
             className="btn btn-primary"
             onClick={handleSave}
             disabled={!dirty}
           >
             💾 Lưu hội thoại
-          </button>
+          </AppButton>
           {!dirty && savedAt > 0 && <span className="dialogue-saved-hint">Đã lưu</span>}
         </div>
       </div>
@@ -261,14 +262,14 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
             }}
           />
           <div className="dialogue-bulk-actions">
-            <button
+            <AppButton
               type="button"
               className="btn btn-primary"
               onClick={handleBulkAnalyze}
               disabled={bulkBusy || !bulkText.trim()}
             >
               {bulkBusy ? '⏳ Đang phân tích...' : '✨ Phân tích & thêm'}
-            </button>
+            </AppButton>
             <label className="dialogue-bulk-replace">
               <input
                 type="checkbox"
@@ -278,7 +279,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
               />
               Thay thế các lượt hiện có
             </label>
-            <button
+            <AppButton
               type="button"
               className="btn"
               onClick={() => {
@@ -289,7 +290,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
               disabled={bulkBusy || !bulkText}
             >
               Xoá nội dung
-            </button>
+            </AppButton>
           </div>
           {bulkError && <div className="auth-message error">{bulkError}</div>}
           {bulkMessage && <div className="auth-message info">{bulkMessage}</div>}
@@ -301,9 +302,9 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
           <p style={{ color: 'var(--text-muted)', marginBottom: 12 }}>
             Chưa có lượt nói nào. Bấm “Thêm lượt” hoặc “Nhập nhanh” để bắt đầu.
           </p>
-          <button type="button" className="btn btn-primary" onClick={addTurn}>
+          <AppButton type="button" className="btn btn-primary" onClick={addTurn}>
             ➕ Thêm lượt đầu tiên
-          </button>
+          </AppButton>
         </div>
       ) : (
         <ol className="dialogue-edit-list">
@@ -320,7 +321,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                   title="Nhãn người nói"
                 />
                 <div className="dialogue-edit-row-actions">
-                  <button
+                  <AppButton
                     type="button"
                     className="btn"
                     onClick={() => onPlayAudio(turn.hanzi)}
@@ -328,8 +329,8 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                     title="Nghe lượt này"
                   >
                     🔊
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     type="button"
                     className="btn"
                     onClick={() => moveTurn(index, -1)}
@@ -337,8 +338,8 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                     title="Lên"
                   >
                     ↑
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     type="button"
                     className="btn"
                     onClick={() => moveTurn(index, 1)}
@@ -346,15 +347,15 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                     title="Xuống"
                   >
                     ↓
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     type="button"
                     className="btn btn-danger"
                     onClick={() => removeTurn(turn.id)}
                     title="Xóa lượt"
                   >
                     🗑️
-                  </button>
+                  </AppButton>
                 </div>
               </div>
               <label className="dialogue-field">
@@ -378,7 +379,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                       placeholder="nǐ hǎo! píngguǒ duōshǎo qián yì jīn?"
                       onChange={(e) => updateTurn(turn.id, { pinyin: e.target.value })}
                     />
-                    <button
+                    <AppButton
                       type="button"
                       className="btn"
                       onClick={() => fillPinyin(turn)}
@@ -386,7 +387,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                       disabled={!turn.hanzi.trim()}
                     >
                       ✨ Pinyin
-                    </button>
+                    </AppButton>
                   </div>
                 </label>
                 <label className="dialogue-field">

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AppButton } from '../ui/AppButton';
 
 export interface BreadcrumbItem {
   label: string;
@@ -25,7 +26,7 @@ export const PageNav: React.FC<PageNavProps> = ({ items, backTo, backLabel }) =>
   return (
     <nav className="page-nav" aria-label="Đường dẫn">
       {backTo && (
-        <button
+        <AppButton
           type="button"
           className="btn page-nav-back"
           onClick={() => navigate(backTo)}
@@ -33,7 +34,7 @@ export const PageNav: React.FC<PageNavProps> = ({ items, backTo, backLabel }) =>
           title={backLabel || 'Quay lại'}
         >
           <span aria-hidden="true">←</span>
-        </button>
+        </AppButton>
       )}
       <ol className="page-breadcrumb">
         {items.map((item, index) => {

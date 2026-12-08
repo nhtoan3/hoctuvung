@@ -9,6 +9,8 @@ import {
 import { applyRadicals, refreshRadicals } from '../utils/radicalLibrary';
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
+import { AppButton } from '../ui/AppButton';
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface RadicalManagerProps {
   onClose: () => void;
@@ -293,13 +295,13 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={load} disabled={loading}>
+          <AppButton className="btn" onClick={load} disabled={loading}>
             🔄 Tải lại
-          </button>
+          </AppButton>
           {!embedded && (
-            <button className="btn btn-primary" onClick={onClose}>
+            <AppButton className="btn btn-primary" onClick={onClose}>
               ← Về bài học
-            </button>
+            </AppButton>
           )}
         </div>
       </div>
@@ -307,9 +309,9 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
       {(error || notice) && (
         <div className={error ? 'sync-error-banner' : 'info-banner'}>
           <span>{error ? `⚠️ ${error}` : `✅ ${notice}`}</span>
-          <button className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
+          <AppButton className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
             Đóng
-          </button>
+          </AppButton>
         </div>
       )}
 
@@ -374,11 +376,11 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" type="submit" disabled={saving}>
+            <AppButton className="btn btn-primary" type="submit" disabled={saving}>
               {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Thêm'}
-            </button>
+            </AppButton>
             {form.id && (
-              <button
+              <AppButton
                 className="btn"
                 type="button"
                 onClick={() => {
@@ -387,7 +389,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                 }}
               >
                 ✕ Hủy sửa
-              </button>
+              </AppButton>
             )}
           </div>
         </form>
@@ -400,13 +402,13 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           </p>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-            <button
+            <AppButton
               className="btn"
               type="button"
               onClick={() => fileInputRef.current?.click()}
             >
               📄 Chọn file
-            </button>
+            </AppButton>
             {fileName && <span className="chart-empty">Đã chọn: {fileName}</span>}
             <input
               ref={fileInputRef}
@@ -441,14 +443,14 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                 Xem trước {previewRows.length} bộ thủ — dòng đầu: {previewRows[0].radical}{' '}
                 {previewRows[0].name}
               </div>
-              <button
+              <AppButton
                 className="btn btn-primary"
                 type="button"
                 onClick={handleImport}
                 disabled={importing}
               >
                 {importing ? 'Đang nhập…' : `📥 Nhập ${previewRows.length} bộ thủ`}
-              </button>
+              </AppButton>
             </>
           )}
         </div>
@@ -469,24 +471,24 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             onChange={(e) => setSearch(e.target.value)}
           />
           {search && (
-            <button className="btn" onClick={() => setSearch('')}>
+            <AppButton className="btn" onClick={() => setSearch('')}>
               ✕ Xóa lọc
-            </button>
+            </AppButton>
           )}
           {selectedIds.size > 0 && (
             <span className="chart-empty">Đã chọn {selectedIds.size} bộ thủ</span>
           )}
-          <button
+          <AppButton
             className="btn btn-danger"
             onClick={handleDeleteSelected}
             disabled={selectedIds.size === 0}
           >
             🗑️ Xóa đã chọn
-          </button>
+          </AppButton>
           {selectedIds.size > 0 && (
-            <button className="btn" onClick={() => setSelectedIds(new Set())}>
+            <AppButton className="btn" onClick={() => setSelectedIds(new Set())}>
               Bỏ chọn
-            </button>
+            </AppButton>
           )}
         </div>
 
@@ -494,10 +496,10 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           <p className="chart-empty">Không có bộ thủ nào khớp.</p>
         ) : (
           <div className="radical-table-wrap">
-            <table className="radical-table">
-              <thead>
-                <tr>
-                  <th className="radical-check">
+            <Table className="radical-table">
+              <TableHead>
+                <TableRow>
+                  <TableCell component="th" className="radical-check">
                     <input
                       ref={selectAllRef}
                       type="checkbox"
@@ -506,45 +508,45 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                       title="Chọn tất cả bộ thủ trên trang này"
                       aria-label="Chọn tất cả bộ thủ trên trang này"
                     />
-                  </th>
-                  <th>Bộ thủ</th>
-                  <th>Biến thể</th>
-                  <th>Tên Hán Việt</th>
-                  <th>Ý nghĩa cốt lõi</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
+                  </TableCell>
+                  <TableCell component="th">Bộ thủ</TableCell>
+                  <TableCell component="th">Biến thể</TableCell>
+                  <TableCell component="th">Tên Hán Việt</TableCell>
+                  <TableCell component="th">Ý nghĩa cốt lõi</TableCell>
+                  <TableCell component="th" />
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {pageItems.map((row) => (
-                  <tr key={row.id} className={selectedIds.has(row.id) ? 'selected-row' : ''}>
-                    <td className="radical-check">
+                  <TableRow key={row.id} className={selectedIds.has(row.id) ? 'selected-row' : ''}>
+                    <TableCell className="radical-check">
                       <input
                         type="checkbox"
                         checked={selectedIds.has(row.id)}
                         onChange={() => toggleOne(row.id)}
                         aria-label={`Chọn bộ thủ ${row.radical}`}
                       />
-                    </td>
-                    <td className="radical-cell" data-label="Bộ thủ">
+                    </TableCell>
+                    <TableCell className="radical-cell" data-label="Bộ thủ">
                       {row.radical}
-                    </td>
-                    <td className="radical-cell" data-label="Biến thể">
+                    </TableCell>
+                    <TableCell className="radical-cell" data-label="Biến thể">
                       {row.variants || '—'}
-                    </td>
-                    <td data-label="Tên Hán Việt">{row.name}</td>
-                    <td data-label="Ý nghĩa cốt lõi">{row.meaning || '—'}</td>
-                    <td className="radical-actions">
-                      <button className="btn" onClick={() => startEdit(row)}>
+                    </TableCell>
+                    <TableCell data-label="Tên Hán Việt">{row.name}</TableCell>
+                    <TableCell data-label="Ý nghĩa cốt lõi">{row.meaning || '—'}</TableCell>
+                    <TableCell className="radical-actions">
+                      <AppButton className="btn" onClick={() => startEdit(row)}>
                         ✏️ Sửa
-                      </button>
-                      <button className="btn btn-danger" onClick={() => handleDelete(row)}>
+                      </AppButton>
+                      <AppButton className="btn btn-danger" onClick={() => handleDelete(row)}>
                         🗑️
-                      </button>
-                    </td>
-                  </tr>
+                      </AppButton>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <TablePagination

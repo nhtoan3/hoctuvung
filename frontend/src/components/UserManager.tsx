@@ -7,6 +7,8 @@ import {
 } from '../utils/apiClient';
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
+import { AppButton } from '../ui/AppButton';
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface UserManagerProps {
   /** Tài khoản admin đang đăng nhập — không cho tự xóa/tự khóa. */
@@ -182,17 +184,17 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             Tạo, sửa, khóa và xóa tài khoản trong bảng <code>login_users</code>.
           </p>
         </div>
-        <button className="btn" onClick={load} disabled={loading}>
+        <AppButton className="btn" onClick={load} disabled={loading}>
           🔄 Tải lại
-        </button>
+        </AppButton>
       </div>
 
       {(error || notice) && (
         <div className={error ? 'sync-error-banner' : 'info-banner'}>
           <span>{error ? `⚠️ ${error}` : `✅ ${notice}`}</span>
-          <button className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
+          <AppButton className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
             Đóng
-          </button>
+          </AppButton>
         </div>
       )}
 
@@ -279,11 +281,11 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
           )}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" type="submit" disabled={saving}>
+            <AppButton className="btn btn-primary" type="submit" disabled={saving}>
               {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Tạo'}
-            </button>
+            </AppButton>
             {form.id && (
-              <button
+              <AppButton
                 className="btn"
                 type="button"
                 onClick={() => {
@@ -292,7 +294,7 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
                 }}
               >
                 ✕ Hủy sửa
-              </button>
+              </AppButton>
             )}
           </div>
         </form>
@@ -312,9 +314,9 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
               onChange={(e) => setSearch(e.target.value)}
             />
             {search && (
-              <button className="btn" onClick={() => setSearch('')}>
+              <AppButton className="btn" onClick={() => setSearch('')}>
                 ✕ Xóa lọc
-              </button>
+              </AppButton>
             )}
           </div>
 
@@ -322,43 +324,43 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             <p className="chart-empty">Không có tài khoản nào khớp.</p>
           ) : (
             <div className="radical-table-wrap">
-              <table className="radical-table">
-                <thead>
-                  <tr>
-                    <th>Tên đăng nhập</th>
-                    <th>Email</th>
-                    <th>Vai trò</th>
-                    <th>Trạng thái</th>
-                    <th>Ngày tạo</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
+              <Table className="radical-table">
+                <TableHead>
+                  <TableRow>
+                    <TableCell component="th">Tên đăng nhập</TableCell>
+                    <TableCell component="th">Email</TableCell>
+                    <TableCell component="th">Vai trò</TableCell>
+                    <TableCell component="th">Trạng thái</TableCell>
+                    <TableCell component="th">Ngày tạo</TableCell>
+                    <TableCell component="th" />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {pageItems.map((user) => (
-                    <tr key={user.id}>
-                      <td data-label="Tên đăng nhập">
+                    <TableRow key={user.id}>
+                      <TableCell data-label="Tên đăng nhập">
                         {user.username}
                         {user.id === currentUserId && (
                           <span className="admin-self-badge">Bạn</span>
                         )}
-                      </td>
-                      <td data-label="Email">{user.email || '—'}</td>
-                      <td data-label="Vai trò">
+                      </TableCell>
+                      <TableCell data-label="Email">{user.email || '—'}</TableCell>
+                      <TableCell data-label="Vai trò">
                         <span className={`role-badge ${user.role === 'admin' ? 'admin' : ''}`}>
                           {user.role === 'admin' ? 'Admin' : 'Người dùng'}
                         </span>
-                      </td>
-                      <td data-label="Trạng thái">
+                      </TableCell>
+                      <TableCell data-label="Trạng thái">
                         <span className={`status-pill ${user.isActive ? 'status-2' : 'status-0'}`}>
                           {user.isActive ? 'Hoạt động' : 'Đã khóa'}
                         </span>
-                      </td>
-                      <td data-label="Ngày tạo">{formatDate(user.createdAt)}</td>
-                      <td className="radical-actions">
-                        <button className="btn" onClick={() => startEdit(user)}>
+                      </TableCell>
+                      <TableCell data-label="Ngày tạo">{formatDate(user.createdAt)}</TableCell>
+                      <TableCell className="radical-actions">
+                        <AppButton className="btn" onClick={() => startEdit(user)}>
                           ✏️ Sửa
-                        </button>
-                        <button
+                        </AppButton>
+                        <AppButton
                           className="btn btn-danger"
                           onClick={() => handleDelete(user)}
                           disabled={user.id === currentUserId}
@@ -369,12 +371,12 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
                           }
                         >
                           🗑️
-                        </button>
-                      </td>
-                    </tr>
+                        </AppButton>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
           <TablePagination

@@ -6,6 +6,7 @@ import {
   refOf,
 } from '../utils/folderHelpers';
 import { MyLessonWidget } from './MyLessonsView';
+import { AppButton } from '../ui/AppButton';
 
 interface FolderDetailViewProps {
   user: AuthUser | null;
@@ -133,17 +134,17 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
         </div>
 
         <div className="modal-footer">
-          <button className="btn" onClick={handleClose} type="button">
+          <AppButton className="btn" onClick={handleClose} type="button">
             Hủy
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             className="btn btn-primary"
             onClick={handleSubmit}
             disabled={selectedKeys.size === 0}
             type="button"
           >
             {selectedKeys.size > 0 ? `Thêm ${selectedKeys.size} bài` : 'Chọn bài để thêm'}
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>
@@ -186,18 +187,18 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
             </p>
           </div>
           <div className="my-lessons-actions">
-            <button type="button" className="btn btn-primary" onClick={onCreateLesson}>
+            <AppButton type="button" className="btn btn-primary" onClick={onCreateLesson}>
               ➕ Tạo bài học
-            </button>
-            <button type="button" className="btn" onClick={() => setPickerOpen(true)}>
+            </AppButton>
+            <AppButton type="button" className="btn" onClick={() => setPickerOpen(true)}>
               📥 Thêm bài đã có
-            </button>
-            <button type="button" className="btn" onClick={onRename}>
+            </AppButton>
+            <AppButton type="button" className="btn" onClick={onRename}>
               ✏️ Đổi tên
-            </button>
-            <button type="button" className="btn btn-danger" onClick={onDelete}>
+            </AppButton>
+            <AppButton type="button" className="btn btn-danger" onClick={onDelete}>
               🗑️ Xóa folder
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
@@ -234,12 +235,12 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
             Tạo bài học mới hoặc thêm các bài đã có (kể cả bài được chia sẻ) vào folder này.
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={onCreateLesson}>
+            <AppButton className="btn btn-primary" onClick={onCreateLesson}>
               ➕ Tạo bài học
-            </button>
-            <button className="btn" onClick={() => setPickerOpen(true)}>
+            </AppButton>
+            <AppButton className="btn" onClick={() => setPickerOpen(true)}>
               📥 Thêm bài đã có
-            </button>
+            </AppButton>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import HanziWriter from 'hanzi-writer';
 import { VocabItem } from '../types';
 import { RadicalsDisplay } from './RadicalsDisplay';
+import { AppButton } from '../ui/AppButton';
 
 interface StrokeOrderModalProps {
   item: VocabItem | null;
@@ -299,7 +300,7 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
       <div className="stroke-status-text">{status}</div>
 
       <div className="stroke-char-actions">
-        <button
+        <AppButton
           className="btn btn-primary"
           onClick={() => {
             setMode('animate');
@@ -307,15 +308,15 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
           }}
         >
           ▶️ Viết lại
-        </button>
-        <button
+        </AppButton>
+        <AppButton
           className="btn"
           disabled={!data}
           onClick={() => renderManualStep(manualStep > 1 ? manualStep - 1 : 1)}
         >
           ⬅️ Nét trước
-        </button>
-        <button
+        </AppButton>
+        <AppButton
           className="btn"
           disabled={!data}
           onClick={() =>
@@ -323,10 +324,10 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
           }
         >
           Nét tiếp ➡️
-        </button>
-        <button className="btn" disabled={!data} onClick={handlePractice}>
+        </AppButton>
+        <AppButton className="btn" disabled={!data} onClick={handlePractice}>
           ✍️ Tập viết
-        </button>
+        </AppButton>
       </div>
 
       {data && (
@@ -444,29 +445,29 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
             </div>
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button className="btn" onClick={() => setReplayToken((t) => t + 1)}>
+              <AppButton className="btn" onClick={() => setReplayToken((t) => t + 1)}>
                 ▶️ Viết lại tất cả
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 className={`btn ${animSpeed !== 0.75 ? 'active' : ''}`}
                 onClick={() => setAnimSpeed((s) => nextSpeed(s))}
               >
                 🐢 Tốc độ: {formatSpeed(animSpeed)}
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 className={`btn ${loop ? 'active' : ''}`}
                 onClick={() => setLoop((v) => !v)}
                 title="Lặp lại mô phỏng nét"
               >
                 🔁 Lặp lại
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 className={`btn ${highlightRadical ? 'active' : ''}`}
                 onClick={() => setHighlightRadical((v) => !v)}
                 title="Tô màu phân biệt nét thuộc bộ thủ"
               >
                 🎨 Tô màu bộ thủ
-              </button>
+              </AppButton>
             </div>
           </div>
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ShareUser } from '../types';
 import { fetchShareUsers } from '../utils/apiClient';
+import { AppButton } from '../ui/AppButton';
 
 type ShareMode = 'private' | 'public' | 'users';
 
@@ -230,10 +231,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           {error && <div className="auth-message error">{error}</div>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="btn" onClick={onClose} disabled={busy}>
+            <AppButton type="button" className="btn" onClick={onClose} disabled={busy}>
               Hủy
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               type="button"
               className="btn btn-primary"
               style={{ fontWeight: 700 }}
@@ -241,7 +242,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               disabled={busy}
             >
               {busy ? '⏳ Đang lưu...' : 'Lưu chia sẻ'}
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>

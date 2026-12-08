@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DialogueQuestion, DialogueQuestionType } from '../../types';
+import { AppButton } from '../../ui/AppButton';
 
 interface QuestionBuilderProps {
   value: DialogueQuestion[];
@@ -192,7 +193,7 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
               onChange={(e) => updateOption(index, e.target.value)}
             />
             {(question.type === 'single_choice' || question.type === 'multi_choice') && (
-              <button
+              <AppButton
                 type="button"
                 className="btn"
                 onClick={() => removeOption(index)}
@@ -200,14 +201,14 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                 title="Xóa lựa chọn"
               >
                 ✕
-              </button>
+              </AppButton>
             )}
           </div>
         ))}
         {question.type !== 'ordering' && question.type !== 'true_false' && (
-          <button type="button" className="btn" onClick={addOption}>
+          <AppButton type="button" className="btn" onClick={addOption}>
             ➕ Thêm lựa chọn
-          </button>
+          </AppButton>
         )}
       </div>
     );
@@ -219,25 +220,25 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
         <div className="qb-add-group">
           <span className="qb-add-label">Thêm câu hỏi:</span>
           {(Object.keys(TYPE_LABELS) as DialogueQuestionType[]).map((type) => (
-            <button
+            <AppButton
               key={type}
               type="button"
               className="btn"
               onClick={() => addQuestion(type)}
             >
               + {TYPE_LABELS[type]}
-            </button>
+            </AppButton>
           ))}
         </div>
         <div className="qb-save-group">
-          <button
+          <AppButton
             type="button"
             className="btn btn-primary"
             onClick={handleSave}
             disabled={!dirty}
           >
             💾 Lưu câu hỏi
-          </button>
+          </AppButton>
           {!dirty && savedAt > 0 && <span className="dialogue-saved-hint">Đã lưu</span>}
         </div>
       </div>
@@ -284,7 +285,7 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                   />
                 </label>
                 <div className="qb-card-actions">
-                  <button
+                  <AppButton
                     type="button"
                     className="btn"
                     onClick={() => moveQuestion(index, -1)}
@@ -292,8 +293,8 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                     title="Lên"
                   >
                     ↑
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     type="button"
                     className="btn"
                     onClick={() => moveQuestion(index, 1)}
@@ -301,15 +302,15 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                     title="Xuống"
                   >
                     ↓
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     type="button"
                     className="btn btn-danger"
                     onClick={() => removeQuestion(question.id)}
                     title="Xóa câu hỏi"
                   >
                     🗑️
-                  </button>
+                  </AppButton>
                 </div>
               </div>
 

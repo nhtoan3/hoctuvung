@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { DialogueContent } from '../../types';
+import { AppButton } from '../../ui/AppButton';
 
 interface DialogueViewProps {
   content: DialogueContent;
@@ -57,28 +58,28 @@ export const DialogueView: React.FC<DialogueViewProps> = ({ content, onPlayAudio
 
       <div className="toolbar-card">
         <div className="toolbar-group">
-          <button
+          <AppButton
             className={`btn ${hidePinyin ? 'active' : ''}`}
             onClick={() => setHidePinyin((value) => !value)}
           >
             {hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             className={`btn ${hideMeaning ? 'active' : ''}`}
             onClick={() => setHideMeaning((value) => !value)}
           >
             {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
-          </button>
+          </AppButton>
         </div>
         <div className="toolbar-group">
-          <button
+          <AppButton
             className="btn btn-primary"
             onClick={() => onPlayAudio(fullText)}
             disabled={!fullText}
             title="Nghe toàn bộ hội thoại"
           >
             🔊 Nghe cả bài
-          </button>
+          </AppButton>
         </div>
       </div>
 
@@ -90,7 +91,7 @@ export const DialogueView: React.FC<DialogueViewProps> = ({ content, onPlayAudio
             <li key={turn.id} className="dialogue-turn">
               <div className="dialogue-turn-head">
                 <span className="dialogue-speaker">{turn.speaker || '?'}</span>
-                <button
+                <AppButton
                   type="button"
                   className="btn dialogue-play-btn"
                   onClick={() => onPlayAudio(turn.hanzi)}
@@ -98,7 +99,7 @@ export const DialogueView: React.FC<DialogueViewProps> = ({ content, onPlayAudio
                   disabled={!turn.hanzi}
                 >
                   🔊
-                </button>
+                </AppButton>
               </div>
               <div className="dialogue-turn-body">
                 <div className="dialogue-hanzi hanzi-font">{turn.hanzi || '—'}</div>

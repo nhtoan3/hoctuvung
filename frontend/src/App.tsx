@@ -70,6 +70,7 @@ import {
   lessonRefKey,
   resolveFolderLessons,
 } from './utils/folderHelpers';
+import { AppButton } from './ui/AppButton';
 
 function lessonKey(lesson: Lesson): string {
   return `${lesson.ownerId || 'unknown'}:${lesson.id}`;
@@ -1130,14 +1131,14 @@ export function App() {
         <div className="container">
       {/* App Brand Bar */}
       <div className="brand-bar">
-        <button
+        <AppButton
           type="button"
           className="btn nav-toggle"
           onClick={() => setLeftMenuOpen(true)}
           aria-label="Mở menu"
         >
           ☰
-        </button>
+        </AppButton>
         <div className="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="40" height="40">
             <rect width="64" height="64" rx="14" fill="#316A70" />
@@ -1196,14 +1197,14 @@ export function App() {
                   👤 {user.username || 'Tài khoản'}
                 </span>
                 {isAdmin && <span className="role-badge">Admin</span>}
-                <button className="btn" onClick={handleSignOut}>
+                <AppButton className="btn" onClick={handleSignOut}>
                   Đăng xuất
-                </button>
+                </AppButton>
               </>
             ) : (
-              <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+              <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
                 👤 Đăng nhập
-              </button>
+              </AppButton>
             ))}
         </div>
       </div>
@@ -1231,26 +1232,26 @@ export function App() {
           )}
 
           {user && (
-            <button className="btn" onClick={() => handleCreateLesson()}>
+            <AppButton className="btn" onClick={() => handleCreateLesson()}>
               ➕ Tạo bài mới
-            </button>
+            </AppButton>
           )}
           {canEdit && (
-            <button className="btn" onClick={handleRenameLesson} title="Đổi tên bài học">
+            <AppButton className="btn" onClick={handleRenameLesson} title="Đổi tên bài học">
               ✏️ Đổi tên
-            </button>
+            </AppButton>
           )}
           {canEdit && (
-            <button
+            <AppButton
               className="btn btn-danger"
               onClick={handleDeleteLesson}
               title="Xóa bài học"
             >
               🗑️ Xóa bài
-            </button>
+            </AppButton>
           )}
           {canEdit && activeLesson && (
-            <button
+            <AppButton
               className={`btn ${
                 activeLesson.isPublic || (activeLesson.sharedWith?.length ?? 0) > 0
                   ? 'active'
@@ -1260,15 +1261,15 @@ export function App() {
               title="Chia sẻ bài học cho mọi người hoặc theo tài khoản"
             >
               🔗 Chia sẻ
-            </button>
+            </AppButton>
           )}
         </div>
 
         <div className="lesson-bar-right">
           {canEdit && (
-            <button className="btn btn-primary" onClick={() => setImportModalOpen(true)}>
+            <AppButton className="btn btn-primary" onClick={() => setImportModalOpen(true)}>
               📥 Thêm / Import
-            </button>
+            </AppButton>
           )}
         </div>
       </div>
@@ -1280,9 +1281,9 @@ export function App() {
             ⚠️ Không kết nối được máy chủ API hoặc backend chưa cấu hình Supabase. Kiểm tra
             biến môi trường <code>SUPABASE_URL</code> / <code>SUPABASE_ANON_KEY</code> trên Render.
           </span>
-          <button className="btn" onClick={() => window.location.reload()}>
+          <AppButton className="btn" onClick={() => window.location.reload()}>
             Thử lại
-          </button>
+          </AppButton>
         </div>
       )}
 
@@ -1291,9 +1292,9 @@ export function App() {
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
           </span>
-          <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+          <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
             Đăng nhập
-          </button>
+          </AppButton>
         </div>
       )}
 
@@ -1313,9 +1314,9 @@ export function App() {
       {syncError && (
         <div className="sync-error-banner">
           <span>⚠️ {syncError}</span>
-          <button className="btn" onClick={() => setSyncError('')}>
+          <AppButton className="btn" onClick={() => setSyncError('')}>
             Đóng
-          </button>
+          </AppButton>
         </div>
       )}
 
@@ -1378,19 +1379,19 @@ export function App() {
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
             {!configured && (
-              <button className="btn btn-primary" onClick={() => window.location.reload()}>
+              <AppButton className="btn btn-primary" onClick={() => window.location.reload()}>
                 🔄 Thử lại
-              </button>
+              </AppButton>
             )}
             {configured && !user && (
-              <button className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+              <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
                 👤 Đăng nhập
-              </button>
+              </AppButton>
             )}
             {user && (
-              <button className="btn btn-primary" onClick={() => handleCreateLesson()}>
+              <AppButton className="btn btn-primary" onClick={() => handleCreateLesson()}>
                 ➕ Tạo bài học
-              </button>
+              </AppButton>
             )}
           </div>
         </div>
@@ -1417,20 +1418,20 @@ export function App() {
               </div>
               <div className="header-right">
                 <div className="global-audio-controls">
-                  <button
+                  <AppButton
                     className={`btn ${speechRate !== 1.0 ? 'active' : ''}`}
                     title="Chuyển tốc độ đọc"
                     onClick={() => setSpeechRate((r) => (r === 1.0 ? 0.75 : 1.0))}
                   >
                     Tốc độ: {speechRate === 1.0 ? '1.0x' : '0.75x'}
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     className="btn"
                     title="Chọn nguồn giọng đọc"
                     onClick={() => setAudioMode((m) => ((m + 1) % 3) as AudioMode)}
                   >
                     Nguồn: {AUDIO_MODES[audioMode]}
-                  </button>
+                  </AppButton>
                 </div>
                 {canEdit && activeLesson.kind !== 'dialogue' ? (
                   <div className="progress-box">
@@ -1544,18 +1545,18 @@ export function App() {
               {canEdit && (
                 <div className="toolbar-card dialogue-question-toolbar">
                   <div className="toolbar-group">
-                    <button
+                    <AppButton
                       className={`btn ${!questionEditMode ? 'active' : ''}`}
                       onClick={() => setQuestionEditMode(false)}
                     >
                       🎯 Làm bài
-                    </button>
-                    <button
+                    </AppButton>
+                    <AppButton
                       className={`btn ${questionEditMode ? 'active' : ''}`}
                       onClick={() => setQuestionEditMode(true)}
                     >
                       ✏️ Soạn câu hỏi
-                    </button>
+                    </AppButton>
                   </div>
                 </div>
               )}
@@ -1640,9 +1641,9 @@ export function App() {
               <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
                 Bấm tab <strong>Kiểm tra trộn</strong> để chọn các bài học cần trộn.
               </p>
-              <button className="btn btn-primary" onClick={handleOpenMixedQuiz}>
+              <AppButton className="btn btn-primary" onClick={handleOpenMixedQuiz}>
                 🎲 Chọn bài học
-              </button>
+              </AppButton>
             </div>
           )}
         </div>

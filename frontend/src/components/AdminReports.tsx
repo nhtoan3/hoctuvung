@@ -6,6 +6,8 @@ import {
   fetchAdminOverview,
 } from '../utils/apiClient';
 import { TablePagination } from './TablePagination';
+import { AppButton } from '../ui/AppButton';
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface AdminReportsProps {
   onClose: () => void;
@@ -126,16 +128,16 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={exportCsv} disabled={rows.length === 0}>
+          <AppButton className="btn" onClick={exportCsv} disabled={rows.length === 0}>
             ⬇️ Xuất CSV
-          </button>
-          <button className="btn" onClick={load} disabled={loading}>
+          </AppButton>
+          <AppButton className="btn" onClick={load} disabled={loading}>
             🔄 Tải lại
-          </button>
+          </AppButton>
           {!embedded && (
-            <button className="btn btn-primary" onClick={onClose}>
+            <AppButton className="btn btn-primary" onClick={onClose}>
               ← Về bài học
-            </button>
+            </AppButton>
           )}
         </div>
       </div>
@@ -165,7 +167,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
           />
 
           {(from || to) && (
-            <button
+            <AppButton
               className="btn"
               onClick={() =>
                 applyFilter(() => {
@@ -175,19 +177,19 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
               }
             >
               ✕ Xoá lọc
-            </button>
+            </AppButton>
           )}
         </div>
 
         <div className="toolbar-group">
           {(['day', 'week', 'month'] as const).map((value) => (
-            <button
+            <AppButton
               key={value}
               className={`btn ${period === value ? 'active' : ''}`}
               onClick={() => applyFilter(() => setPeriod(value))}
             >
               Theo {PERIOD_LABELS[value].toLowerCase()}
-            </button>
+            </AppButton>
           ))}
         </div>
       </div>
@@ -244,45 +246,45 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
       </div>
 
       <div className="table-wrap">
-        <table className="vocab-table report-table">
-          <thead>
-            <tr>
-              <th>Người dùng</th>
-              <th>Bài học</th>
-              <th>Ngày tạo</th>
-              <th>Trạng thái</th>
-              <th style={{ textAlign: 'right' }}>Số từ</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="vocab-table report-table">
+          <TableHead>
+            <TableRow>
+              <TableCell component="th">Người dùng</TableCell>
+              <TableCell component="th">Bài học</TableCell>
+              <TableCell component="th">Ngày tạo</TableCell>
+              <TableCell component="th">Trạng thái</TableCell>
+              <TableCell component="th" style={{ textAlign: 'right' }}>Số từ</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '32px 16px' }}>
+              <TableRow>
+                <TableCell colSpan={5} style={{ textAlign: 'center', padding: '32px 16px' }}>
                   {loading ? 'Đang tải báo cáo…' : 'Không có bài học nào trong khoảng thời gian này.'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               rows.map((row) => (
-                <tr key={`${row.username}:${row.lessonId}`}>
-                  <td>
+                <TableRow key={`${row.username}:${row.lessonId}`}>
+                  <TableCell>
                     <strong>{row.username || '(không rõ)'}</strong>
                     {row.email && (
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{row.email}</div>
                     )}
-                  </td>
-                  <td>{row.lessonName}</td>
-                  <td>{formatDay(row.createdOn)}</td>
-                  <td>
+                  </TableCell>
+                  <TableCell>{row.lessonName}</TableCell>
+                  <TableCell>{formatDay(row.createdOn)}</TableCell>
+                  <TableCell>
                     <span className={`status-pill ${row.isPublic ? 'status-2' : 'status-1'}`}>
                       {row.isPublic ? 'Công khai' : 'Riêng tư'}
                     </span>
-                  </td>
-                  <td style={{ textAlign: 'right' }}>{row.itemCount}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell style={{ textAlign: 'right' }}>{row.itemCount}</TableCell>
+                </TableRow>
               ))
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       <TablePagination

@@ -5,6 +5,8 @@ import { parseExcelFile, parseManualText, parseWordFile } from '../utils/importP
 import { detectRadicals, generatePinyin } from '../utils/chineseHelpers';
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
+import { AppButton } from '../ui/AppButton';
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface ImportModalProps {
   isOpen: boolean;
@@ -168,7 +170,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
         <div className="modal-body">
           <div className="import-tabs">
-            <button
+            <AppButton
               className={`btn ${sourceTab === 'manual' ? 'btn-primary' : ''}`}
               onClick={() => {
                 setSourceTab('manual');
@@ -176,8 +178,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               }}
             >
               ✍️ Nhập tay / Dán text
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               className={`btn ${sourceTab === 'excel' ? 'btn-primary' : ''}`}
               onClick={() => {
                 setSourceTab('excel');
@@ -185,8 +187,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               }}
             >
               📊 Import Excel (.xlsx, .csv)
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               className={`btn ${sourceTab === 'word' ? 'btn-primary' : ''}`}
               onClick={() => {
                 setSourceTab('word');
@@ -194,7 +196,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               }}
             >
               📄 Import Word (.docx)
-            </button>
+            </AppButton>
           </div>
 
           {sourceTab === 'manual' && (
@@ -219,9 +221,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   value={quickMeaning}
                   onChange={(e) => setQuickMeaning(e.target.value)}
                 />
-                <button type="submit" className="btn btn-primary">
+                <AppButton type="submit" className="btn btn-primary">
                   + Thêm 1 từ
-                </button>
+                </AppButton>
               </form>
 
               <div>
@@ -243,14 +245,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onChange={(e) => setManualText(e.target.value)}
                 />
                 <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
+                  <AppButton
                     type="button"
                     className="btn"
                     onClick={handleParseManual}
                     disabled={!manualText.trim()}
                   >
                     🔍 Phân tích danh sách bên trên
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </div>
@@ -294,9 +296,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 />
               </div>
               <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" onClick={handleDownloadSampleExcel}>
+                <AppButton type="button" className="btn" onClick={handleDownloadSampleExcel}>
                   ⬇️ Tải file Excel mẫu (.xlsx)
-                </button>
+                </AppButton>
               </div>
             </div>
           )}
@@ -370,55 +372,55 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 <strong style={{ fontSize: '0.9rem', color: 'var(--primary)' }}>
                   Xem trước danh sách ({previewRows.length} từ):
                 </strong>
-                <button className="btn btn-danger" onClick={() => setPreviewRows([])}>
+                <AppButton className="btn btn-danger" onClick={() => setPreviewRows([])}>
                   🗑️ Xóa danh sách tạm
-                </button>
+                </AppButton>
               </div>
 
               <div className="preview-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: 42, textAlign: 'center' }}>#</th>
-                      <th style={{ width: 110 }}>Chữ Hán</th>
-                      <th style={{ width: 130 }}>Pinyin</th>
-                      <th>Nghĩa tiếng Việt</th>
-                      <th>Bộ thủ</th>
-                      <th style={{ width: 52, textAlign: 'center' }}>Xóa</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell component="th" style={{ width: 42, textAlign: 'center' }}>#</TableCell>
+                      <TableCell component="th" style={{ width: 110 }}>Chữ Hán</TableCell>
+                      <TableCell component="th" style={{ width: 130 }}>Pinyin</TableCell>
+                      <TableCell component="th">Nghĩa tiếng Việt</TableCell>
+                      <TableCell component="th">Bộ thủ</TableCell>
+                      <TableCell component="th" style={{ width: 52, textAlign: 'center' }}>Xóa</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
                     {pageItems.map((row, idx) => {
                       const rowIndex = pageStart + idx;
                       return (
-                        <tr key={rowIndex}>
-                          <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                        <TableRow key={rowIndex}>
+                          <TableCell style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
                             {rowIndex + 1}
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell>
                             <input
                               className="preview-input hanzi-font"
                               style={{ fontWeight: 700, fontSize: '1.05rem' }}
                               value={row.hanzi}
                               onChange={(e) => updatePreviewRow(rowIndex, 'hanzi', e.target.value)}
                             />
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell>
                             <input
                               className="preview-input"
                               style={{ fontStyle: 'italic' }}
                               value={row.pinyin}
                               onChange={(e) => updatePreviewRow(rowIndex, 'pinyin', e.target.value)}
                             />
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell>
                             <input
                               className="preview-input"
                               value={row.meaning}
                               onChange={(e) => updatePreviewRow(rowIndex, 'meaning', e.target.value)}
                             />
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell>
                             <input
                               className="preview-input"
                               value={row.radicals}
@@ -427,8 +429,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                                 updatePreviewRow(rowIndex, 'radicals', e.target.value)
                               }
                             />
-                          </td>
-                          <td style={{ textAlign: 'center' }}>
+                          </TableCell>
+                          <TableCell style={{ textAlign: 'center' }}>
                             <button
                               className="row-delete-btn"
                               onClick={() => removePreviewRow(rowIndex)}
@@ -436,12 +438,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                             >
                               ✕
                             </button>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <TablePagination
                 page={page}
@@ -488,12 +490,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             </div>
 
             <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn" onClick={onClose}>
+              <AppButton className="btn" onClick={onClose}>
                 Hủy
-              </button>
-              <button className="btn btn-primary" onClick={handleConfirmSave}>
+              </AppButton>
+              <AppButton className="btn btn-primary" onClick={handleConfirmSave}>
                 💾 Lưu vào bài ({previewRows.length > 0 ? previewRows.length : 'từ văn bản'})
-              </button>
+              </AppButton>
             </div>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { AppButton } from '../ui/AppButton';
 
 export type ConfirmResult = 'confirm' | 'cancel' | 'third';
 
@@ -106,16 +107,16 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             }}
           >
             {cancelLabel !== null && (
-              <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
+              <AppButton ref={cancelRef} type="button" className="btn" onClick={onCancel}>
                 {cancelLabel}
-              </button>
+              </AppButton>
             )}
             {thirdLabel && (
-              <button type="button" className="btn" onClick={onThird}>
+              <AppButton type="button" className="btn" onClick={onThird}>
                 {thirdLabel}
-              </button>
+              </AppButton>
             )}
-            <button
+            <AppButton
               ref={confirmRef}
               type="button"
               className={`btn ${danger ? 'btn-danger-solid' : 'btn-primary'}`}
@@ -123,7 +124,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               onClick={onConfirm}
             >
               {confirmLabel}
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>

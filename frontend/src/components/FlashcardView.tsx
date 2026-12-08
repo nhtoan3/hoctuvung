@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { VocabItem, VocabStatus } from '../types';
 import { RadicalsDisplay } from './RadicalsDisplay';
+import { AppButton } from '../ui/AppButton';
 
 interface FlashcardViewProps {
   items: VocabItem[];
@@ -114,41 +115,41 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
       <div className="fc-wrapper">
         <div className="toolbar-card">
           <div className="toolbar-group">
-            <button
+            <AppButton
               className={`btn ${filter === 'all' ? 'active' : ''}`}
               onClick={() => setFilter('all')}
             >
               Tất cả
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               className={`btn ${filter === 'unlearned' ? 'active' : ''}`}
               onClick={() => setFilter('unlearned')}
             >
               Chưa thuộc & Đang ôn
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               className={`btn ${filter === '0' ? 'active' : ''}`}
               onClick={() => setFilter('0')}
             >
               Chỉ Chưa thuộc
-            </button>
+            </AppButton>
           </div>
           <div className="toolbar-group">
-            <button
+            <AppButton
               className={`btn ${showFrontPinyin ? 'active' : ''}`}
               onClick={() => setShowFrontPinyin((v) => !v)}
             >
               {showFrontPinyin ? 'Ẩn Pinyin mặt trước' : 'Hiện Pinyin mặt trước'}
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               className={`btn ${autoAudio ? 'active' : ''}`}
               onClick={() => setAutoAudio((v) => !v)}
             >
               🔊 Tự đọc
-            </button>
-            <button className="btn" onClick={handleShuffle}>
+            </AppButton>
+            <AppButton className="btn" onClick={handleShuffle}>
               🔀 Xáo trộn
-            </button>
+            </AppButton>
           </div>
         </div>
 
@@ -157,9 +158,9 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             <p style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 10 }}>
               Không có thẻ nào trong nhóm lọc này!
             </p>
-            <button className="btn btn-primary" onClick={() => setFilter('all')}>
+            <AppButton className="btn btn-primary" onClick={() => setFilter('all')}>
               Xem tất cả thẻ
-            </button>
+            </AppButton>
           </div>
         ) : (
           <div>
@@ -238,15 +239,15 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             </div>
 
             <div className="fc-nav-row">
-              <button className="btn" onClick={prevCard}>
+              <AppButton className="btn" onClick={prevCard}>
                 ← Thẻ trước
-              </button>
-              <button className="btn btn-primary" onClick={flipCard}>
+              </AppButton>
+              <AppButton className="btn btn-primary" onClick={flipCard}>
                 🔄 Lật thẻ
-              </button>
-              <button className="btn" onClick={nextCard}>
+              </AppButton>
+              <AppButton className="btn" onClick={nextCard}>
                 Thẻ tiếp →
-              </button>
+              </AppButton>
             </div>
 
             {!readOnly && (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Lesson } from '../types';
+import { AppButton } from '../ui/AppButton';
 
 interface MixedQuizLessonSelectorProps {
   isOpen: boolean;
@@ -106,16 +107,16 @@ export const MixedQuizLessonSelector: React.FC<MixedQuizLessonSelectorProps> = (
         </div>
 
         <div className="modal-footer">
-          <button className="btn" onClick={onClose}>
+          <AppButton className="btn" onClick={onClose}>
             Hủy
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             className="btn btn-primary"
             onClick={handleStart}
             disabled={selectedIds.size === 0}
           >
             {selectedIds.size > 0 ? `Bắt đầu (${selectedIds.size} bài)` : 'Chọn bài để bắt đầu'}
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>

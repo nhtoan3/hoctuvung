@@ -10,6 +10,7 @@ import {
   fetchDialogueAttempts,
   submitDialogueAttempt,
 } from '../../utils/apiClient';
+import { AppButton } from '../../ui/AppButton';
 
 interface DialogueQuizViewProps {
   questions: DialogueQuestion[];
@@ -268,22 +269,22 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
                       <span>{item || `Mục ${itemIndex + 1}`}</span>
                       {!result && (
                         <span className="dq-order-actions">
-                          <button
+                          <AppButton
                             type="button"
                             className="btn"
                             onClick={() => moveOrder(question.id, itemIndex, -1)}
                             disabled={itemIndex === 0}
                           >
                             ↑
-                          </button>
-                          <button
+                          </AppButton>
+                          <AppButton
                             type="button"
                             className="btn"
                             onClick={() => moveOrder(question.id, itemIndex, 1)}
                             disabled={itemIndex === options.length - 1}
                           >
                             ↓
-                          </button>
+                          </AppButton>
                         </span>
                       )}
                     </li>
@@ -311,11 +312,11 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
         {!canSubmit ? (
           <p className="dq-guest-hint">🔒 Đăng nhập để chấm điểm và lưu lịch sử làm bài.</p>
         ) : !result ? (
-          <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={busy}>
+          <AppButton type="button" className="btn btn-primary" onClick={handleSubmit} disabled={busy}>
             {busy ? '⏳ Đang chấm...' : '✅ Chấm điểm'}
-          </button>
+          </AppButton>
         ) : (
-          <button
+          <AppButton
             type="button"
             className="btn"
             onClick={() => {
@@ -324,7 +325,7 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
             }}
           >
             🔄 Làm lại
-          </button>
+          </AppButton>
         )}
       </div>
 

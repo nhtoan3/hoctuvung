@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppButton } from '../ui/AppButton';
 
 interface TablePaginationProps {
   /** Trang hiện tại, bắt đầu từ 1. */
@@ -54,25 +55,25 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             </select>
           </label>
         )}
-        <button
+        <AppButton
           type="button"
           className="btn"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={showAll || currentPage <= 1}
         >
           ‹ Trước
-        </button>
+        </AppButton>
         <span className="pagination-page">
           Trang {currentPage} / {totalPages}
         </span>
-        <button
+        <AppButton
           type="button"
           className="btn"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={showAll || currentPage >= totalPages}
         >
           Sau ›
-        </button>
+        </AppButton>
       </div>
     </div>
   );

@@ -3,6 +3,8 @@ import { VocabItem, VocabStatus } from '../types';
 import { ProgressRing } from './ProgressRing';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { TablePagination } from './TablePagination';
+import { AppButton } from '../ui/AppButton';
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface TableViewProps {
   items: VocabItem[];
@@ -206,7 +208,7 @@ export const TableView: React.FC<TableViewProps> = ({
               setSelectedRowIdx(0);
             }}
           />
-          <button
+          <AppButton
             className={`btn ${statusFilter === 'all' ? 'active' : ''}`}
             onClick={() => {
               setStatusFilter('all');
@@ -214,9 +216,9 @@ export const TableView: React.FC<TableViewProps> = ({
             }}
           >
             Tất cả ({items.length})
-          </button>
+          </AppButton>
           {(['0', '1', '2'] as const).map((st) => (
-            <button
+            <AppButton
               key={st}
               className={`btn ${statusFilter === st ? 'active' : ''}`}
               onClick={() => {
@@ -225,42 +227,42 @@ export const TableView: React.FC<TableViewProps> = ({
               }}
             >
               {STATUS_LABELS[Number(st) as VocabStatus]}
-            </button>
+            </AppButton>
           ))}
         </div>
 
         <div className="toolbar-group">
-          <button
+          <AppButton
             className={`btn ${hidePinyin ? 'active' : ''}`}
             onClick={() => setHidePinyin((p) => !p)}
           >
             {hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             className={`btn ${hideMeaning ? 'active' : ''}`}
             onClick={() => setHideMeaning((m) => !m)}
           >
             {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             className="btn"
             onClick={onExportExcel}
             disabled={items.length === 0}
             title="Xuất Excel: Chữ Hán | Pinyin | Nghĩa | Bộ thủ"
           >
             ⬇️ Excel
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             className="btn"
             onClick={onExportTxt}
             disabled={items.length === 0}
             title="Xuất file .txt: chữ hán - pinyin - nghĩa"
           >
             ⬇️ TXT
-          </button>
+          </AppButton>
           {!readOnly && (
             <>
-              <button
+              <AppButton
                 className="btn btn-with-ring"
                 onClick={handleRefreshAllRadicals}
                 disabled={items.length === 0}
@@ -273,21 +275,21 @@ export const TableView: React.FC<TableViewProps> = ({
                   <span aria-hidden="true">🔄</span>
                 )}
                 <span>{radicalsBusy ? 'Đang cập nhật…' : 'Cập nhật bộ thủ'}</span>
-              </button>
+              </AppButton>
               {selectedIds.size > 0 && (
                 <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
               )}
-              <button
+              <AppButton
                 className="btn btn-danger"
                 onClick={handleDeleteSelected}
                 disabled={selectedIds.size === 0}
               >
                 🗑️ Xóa đã chọn
-              </button>
+              </AppButton>
               {selectedIds.size > 0 && (
-                <button className="btn" onClick={() => setSelectedIds(new Set())}>
+                <AppButton className="btn" onClick={() => setSelectedIds(new Set())}>
                   Bỏ chọn
-                </button>
+                </AppButton>
               )}
             </>
           )}
@@ -295,11 +297,11 @@ export const TableView: React.FC<TableViewProps> = ({
       </div>
 
       <div className="table-wrap">
-        <table className="vocab-table">
-          <thead>
-            <tr>
+        <Table className="vocab-table">
+          <TableHead>
+            <TableRow>
               {!readOnly && (
-                <th className="col-check">
+                <TableCell component="th" className="col-check">
                   <input
                     ref={selectAllRef}
                     type="checkbox"
@@ -308,41 +310,41 @@ export const TableView: React.FC<TableViewProps> = ({
                     title="Chọn tất cả từ đang hiển thị"
                     aria-label="Chọn tất cả từ đang hiển thị"
                   />
-                </th>
+                </TableCell>
               )}
-              <th className="col-stt">STT</th>
-              <th className="col-hanzi">Từ vựng</th>
-              <th className="col-audio">Phát âm</th>
-              <th className="col-write">Cách viết</th>
-              <th className="col-pinyin">Pinyin</th>
-              <th className="col-meaning">Nghĩa tiếng Việt</th>
-              <th>Bộ thủ sử dụng (50 bộ)</th>
-              <th className="col-status">Trạng thái</th>
-              {!readOnly && <th style={{ width: 46, textAlign: 'center' }}>Xóa</th>}
-            </tr>
-          </thead>
-          <tbody>
+              <TableCell component="th" className="col-stt">STT</TableCell>
+              <TableCell component="th" className="col-hanzi">Từ vựng</TableCell>
+              <TableCell component="th" className="col-audio">Phát âm</TableCell>
+              <TableCell component="th" className="col-write">Cách viết</TableCell>
+              <TableCell component="th" className="col-pinyin">Pinyin</TableCell>
+              <TableCell component="th" className="col-meaning">Nghĩa tiếng Việt</TableCell>
+              <TableCell component="th">Bộ thủ sử dụng (50 bộ)</TableCell>
+              <TableCell component="th" className="col-status">Trạng thái</TableCell>
+              {!readOnly && <TableCell component="th" style={{ width: 46, textAlign: 'center' }}>Xóa</TableCell>}
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {filteredItems.length === 0 ? (
-              <tr>
-                <td colSpan={readOnly ? 8 : 10} style={{ textAlign: 'center', padding: '36px 16px' }}>
+              <TableRow>
+                <TableCell colSpan={readOnly ? 8 : 10} style={{ textAlign: 'center', padding: '36px 16px' }}>
                   <p style={{ color: 'var(--text-muted)', marginBottom: 12, fontWeight: 600 }}>
                     {items.length === 0
                       ? 'Bài học này chưa có từ vựng nào.'
                       : 'Không tìm thấy từ vựng phù hợp.'}
                   </p>
                   {items.length === 0 && !readOnly && (
-                    <button className="btn btn-primary" onClick={onOpenImport}>
+                    <AppButton className="btn btn-primary" onClick={onOpenImport}>
                       ➕ Nhập tay / Import Excel, Word ngay
-                    </button>
+                    </AppButton>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               pageItems.map((item, idx) => {
                 const isSpeaking = speakingId === item.id;
                 const isSelected = idx === selectedRowIdx;
                 return (
-                  <tr
+                  <TableRow
                     key={item.id}
                     ref={(el) => {
                       rowRefs.current[idx] = el;
@@ -351,7 +353,7 @@ export const TableView: React.FC<TableViewProps> = ({
                     onClick={() => setSelectedRowIdx(idx)}
                   >
                     {!readOnly && (
-                      <td className="col-check">
+                      <TableCell className="col-check">
                         <input
                           type="checkbox"
                           checked={selectedIds.has(item.id)}
@@ -359,10 +361,10 @@ export const TableView: React.FC<TableViewProps> = ({
                           onClick={(e) => e.stopPropagation()}
                           aria-label={`Chọn từ ${item.hanzi}`}
                         />
-                      </td>
+                      </TableCell>
                     )}
-                    <td className="col-stt">{pageStart + idx + 1}</td>
-                    <td className="col-hanzi">
+                    <TableCell className="col-stt">{pageStart + idx + 1}</TableCell>
+                    <TableCell className="col-hanzi">
                       <button
                         className="hanzi-btn"
                         title="Bấm để nghe phát âm"
@@ -374,8 +376,8 @@ export const TableView: React.FC<TableViewProps> = ({
                       >
                         {item.hanzi}
                       </button>
-                    </td>
-                    <td className="col-audio">
+                    </TableCell>
+                    <TableCell className="col-audio">
                       <button
                         className={`audio-btn ${isSpeaking ? 'playing' : ''}`}
                         title="Nghe phát âm"
@@ -387,8 +389,8 @@ export const TableView: React.FC<TableViewProps> = ({
                       >
                         🔊 Nghe
                       </button>
-                    </td>
-                    <td className="col-write">
+                    </TableCell>
+                    <TableCell className="col-write">
                       <button
                         className="write-btn"
                         title="Xem thứ tự nét viết"
@@ -400,8 +402,8 @@ export const TableView: React.FC<TableViewProps> = ({
                       >
                         ✏️ Viết
                       </button>
-                    </td>
-                    <td className="col-pinyin">
+                    </TableCell>
+                    <TableCell className="col-pinyin">
                       <span
                         className={`${hidePinyin ? 'masked' : ''} ${
                           revealedIds[`p-${item.id}`] ? 'revealed' : ''
@@ -415,8 +417,8 @@ export const TableView: React.FC<TableViewProps> = ({
                       >
                         {item.pinyin || '—'}
                       </span>
-                    </td>
-                    <td className="col-meaning">
+                    </TableCell>
+                    <TableCell className="col-meaning">
                       <span
                         className={`${hideMeaning ? 'masked' : ''} ${
                           revealedIds[`m-${item.id}`] ? 'revealed' : ''
@@ -430,11 +432,11 @@ export const TableView: React.FC<TableViewProps> = ({
                       >
                         {item.meaning}
                       </span>
-                    </td>
-                    <td className="col-radicals">
+                    </TableCell>
+                    <TableCell className="col-radicals">
                       <RadicalsDisplay radicals={item.radicals} />
-                    </td>
-                    <td className="col-status">
+                    </TableCell>
+                    <TableCell className="col-status">
                       {readOnly ? (
                         <span className={`status-pill status-${item.status}`}>
                           {STATUS_LABELS[item.status]}
@@ -451,9 +453,9 @@ export const TableView: React.FC<TableViewProps> = ({
                           {STATUS_LABELS[item.status]}
                         </button>
                       )}
-                    </td>
+                    </TableCell>
                     {!readOnly && (
-                      <td style={{ textAlign: 'center' }}>
+                      <TableCell style={{ textAlign: 'center' }}>
                         <button
                           className="row-delete-btn"
                           title="Xóa từ này"
@@ -464,14 +466,14 @@ export const TableView: React.FC<TableViewProps> = ({
                         >
                           🗑️
                         </button>
-                      </td>
+                      </TableCell>
                     )}
-                  </tr>
+                  </TableRow>
                 );
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {filteredItems.length > 0 && (

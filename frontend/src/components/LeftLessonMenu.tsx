@@ -1,5 +1,6 @@
 import React from 'react';
 import { AuthUser } from '../types';
+import { AppButton } from '../ui/AppButton';
 
 export type AppView = 'home' | 'lessons' | 'detail' | 'admin';
 
@@ -143,7 +144,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             </div>
           </div>
         ) : (
-          <button
+          <AppButton
             type="button"
             className="btn btn-primary side-nav-signin"
             onClick={onSignIn}
@@ -151,7 +152,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             title="Đăng nhập"
           >
             👤 <span className="side-nav-signin-label">Đăng nhập</span>
-          </button>
+          </AppButton>
         )}
       </div>
     </aside>

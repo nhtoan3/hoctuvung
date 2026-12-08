@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AppButton } from '../ui/AppButton';
 
 interface TextPromptModalProps {
   isOpen: boolean;
@@ -126,12 +127,12 @@ export const TextPromptModal: React.FC<TextPromptModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-            <button type="button" className="btn" onClick={onCancel}>
+            <AppButton type="button" className="btn" onClick={onCancel}>
               Hủy
-            </button>
-            <button type="submit" className="btn btn-primary" style={{ fontWeight: 700 }}>
+            </AppButton>
+            <AppButton type="submit" className="btn btn-primary" style={{ fontWeight: 700 }}>
               {confirmLabel}
-            </button>
+            </AppButton>
           </div>
         </form>
       </div>

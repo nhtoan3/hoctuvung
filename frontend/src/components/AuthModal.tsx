@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { AppButton } from '../ui/AppButton';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -117,7 +118,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           )}
 
           <div className="auth-tabs">
-            <button
+            <AppButton
               type="button"
               className={`btn ${mode === 'login' ? 'active' : ''}`}
               onClick={() => {
@@ -127,8 +128,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               }}
             >
               Đăng nhập
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               type="button"
               className={`btn ${mode === 'signup' ? 'active' : ''}`}
               onClick={() => {
@@ -138,7 +139,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               }}
             >
               Đăng ký
-            </button>
+            </AppButton>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit}>
@@ -198,7 +199,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             {error && <div className="auth-message error">{error}</div>}
             {info && <div className="auth-message info">{info}</div>}
 
-            <button
+            <AppButton
               type="submit"
               className="btn btn-primary"
               style={{ padding: '10px 14px', fontWeight: 700 }}
@@ -209,7 +210,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 : mode === 'login'
                   ? 'Đăng nhập'
                   : 'Tạo tài khoản'}
-            </button>
+            </AppButton>
           </form>
 
           <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>

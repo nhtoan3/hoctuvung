@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { QuizMode, VocabItem, VocabStatus } from '../types';
 import { ConfirmModal } from './ConfirmModal';
+import { AppButton } from '../ui/AppButton';
 
 interface QuizViewProps {
   items: VocabItem[];
@@ -212,7 +213,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                 ['mix', 'Trộn 3 dạng'],
               ] as const
             ).map(([mode, label]) => (
-              <button
+              <AppButton
                 key={mode}
                 className={`btn ${quizMode === mode ? 'active' : ''}`}
                 onClick={() => {
@@ -221,11 +222,11 @@ export const QuizView: React.FC<QuizViewProps> = ({
                 }}
               >
                 {label}
-              </button>
+              </AppButton>
             ))}
           </div>
           <div className="toolbar-group">
-            <button
+            <AppButton
               className={`btn ${onlyUnlearned ? 'active' : ''}`}
               onClick={() => {
                 if (!onlyUnlearned && unlearnedCount === 0) {
@@ -240,13 +241,13 @@ export const QuizView: React.FC<QuizViewProps> = ({
               {onlyUnlearned
                 ? `Phạm vi: Chưa thuộc/Đang ôn (${unlearnedCount})`
                 : `Phạm vi: Tất cả (${items.length})`}
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               className="btn btn-primary"
               onClick={() => startQuiz(quizMode, onlyUnlearned)}
             >
               🔄 Bắt đầu lại
-            </button>
+            </AppButton>
           </div>
         </div>
 
@@ -296,13 +297,13 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       >
                         🔊 Nghe phát âm
                       </button>
-                      <button
+                      <AppButton
                         className="btn"
                         style={{ borderRadius: 99, padding: '10px 16px' }}
                         onClick={() => onPlayAudio(currentQ.item.hanzi, 0.7)}
                       >
                         🐢 Nghe chậm
-                      </button>
+                      </AppButton>
                     </div>
                   </>
                 )}
@@ -361,9 +362,9 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     >
                       🔊 Nghe
                     </button>
-                    <button className="btn btn-primary" onClick={handleNext}>
+                    <AppButton className="btn btn-primary" onClick={handleNext}>
                       {isLast ? 'Xem kết quả →' : 'Câu tiếp theo →'}
-                    </button>
+                    </AppButton>
                   </div>
                 </div>
               )}
@@ -419,22 +420,22 @@ export const QuizView: React.FC<QuizViewProps> = ({
               )}
 
               <div className="result-actions">
-                <button
+                <AppButton
                   className="btn btn-primary"
                   onClick={() => startQuiz(quizMode, onlyUnlearned)}
                 >
                   🔁 Làm lại toàn bộ
-                </button>
+                </AppButton>
                 {wrongItems.length > 0 && (
                   <>
-                    <button
+                    <AppButton
                       className="btn"
                       onClick={() => startQuiz(quizMode, onlyUnlearned, [...wrongItems])}
                     >
                       🎯 Ôn lại {wrongItems.length} câu sai
-                    </button>
+                    </AppButton>
                     {!readOnly && (
-                      <button
+                      <AppButton
                         className="btn"
                         disabled={markedReview}
                         onClick={() => {
@@ -449,7 +450,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                         {markedReview
                           ? '✅ Đã cập nhật trạng thái'
                           : '📌 Đánh dấu câu sai là "Đang ôn"'}
-                      </button>
+                      </AppButton>
                     )}
                   </>
                 )}
