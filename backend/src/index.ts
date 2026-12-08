@@ -4,10 +4,14 @@ import { apiRouter } from './routes.js';
 import { ApiError } from './errors.js';
 import {
   AUTH_SECRET,
+  BREVO_API_KEY,
   CORS_ORIGIN,
+  GOOGLE_CONFIGURED,
+  MAIL_FROM,
   NODE_ENV,
   PORT,
   SUPABASE_CONFIGURED,
+  TWO_FACTOR_ENABLED,
 } from './config.js';
 
 const app = express();
@@ -67,6 +71,17 @@ if (!SUPABASE_CONFIGURED) {
 }
 if (!AUTH_SECRET) {
   console.warn('[api] Thiếu AUTH_SECRET ở production — đăng nhập sẽ không hoạt động.');
+}
+if (!GOOGLE_CONFIGURED) {
+  console.warn('[api] Thiếu GOOGLE_CLIENT_ID — nút đăng nhập Google sẽ bị ẩn.');
+}
+if (!TWO_FACTOR_ENABLED) {
+  console.warn(
+    '[api] Thiếu BREVO_API_KEY hoặc GMAIL_USER/GMAIL_APP_PASSWORD — tắt xác thực 2 lớp qua email.'
+  );
+}
+if (BREVO_API_KEY && !MAIL_FROM) {
+  console.warn('[api] Thiếu MAIL_FROM — Brevo cần email người gửi đã xác minh.');
 }
 
 app.listen(PORT, () => {

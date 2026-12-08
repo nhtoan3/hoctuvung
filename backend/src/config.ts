@@ -62,19 +62,23 @@ export const GOOGLE_CONFIGURED = Boolean(GOOGLE_CLIENT_ID);
 
 /**
  * Gmail SMTP dùng App Password (myaccount.google.com/apppasswords).
- * Đủ cả hai biến => bật xác thực 2 lớp bằng mã 6 số gửi qua email.
+ * Lưu ý: Render Free chặn cổng SMTP 25/465/587 từ 09/2025 — dùng BREVO_API_KEY
+ * (gửi qua HTTPS) nếu deploy trên gói Free.
  */
 export const GMAIL_USER = trim(process.env.GMAIL_USER);
 export const GMAIL_APP_PASSWORD = trim(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
-export const MAIL_FROM = trim(process.env.MAIL_FROM) || (GMAIL_USER ? `Từ vựng tiếng Trung <${GMAIL_USER}>` : '');
+export const MAIL_FROM =
+  trim(process.env.MAIL_FROM) || (GMAIL_USER ? `Từ vựng tiếng Trung <${GMAIL_USER}>` : '');
 
-export const TWO_FACTOR_ENABLED = Boolean(GMAIL_USER && GMAIL_APP_PASSWORD);
+/** Gửi mail qua Brevo HTTP API (HTTPS, dùng được trên Render Free). */
+export const BREVO_API_KEY = trim(process.env.BREVO_API_KEY);
+
+export const TWO_FACTOR_ENABLED = Boolean(
+  BREVO_API_KEY || (GMAIL_USER && GMAIL_APP_PASSWORD)
+);
 
 /** Thời gian sống của mã xác thực (giây), mặc định 10 phút. */
 export const OTP_TTL_SECONDS = Number(process.env.OTP_TTL_SECONDS) || 10 * 60;
-
-/** Số lần nhập sai tối đa cho mỗi mã. */
-export const OTP_MAX_ATTEMPTS = 5;
 
 /** Số lần gửi mã tối đa cho mỗi email trong cửa sổ 15 phút. */
 export const OTP_MAX_SENDS_PER_WINDOW = Number(process.env.OTP_MAX_SENDS_PER_WINDOW) || 5;

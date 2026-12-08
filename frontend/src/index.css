@@ -2018,6 +2018,79 @@ td {
   background: var(--border);
 }
 
+/* Nút Google Identity Services render trong slot này. */
+.auth-google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.auth-otp-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.auth-otp-head > div > strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.auth-otp-head p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.auth-otp-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.otp-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 10px;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.otp-input::placeholder {
+  color: var(--border);
+  letter-spacing: 8px;
+}
+
+.otp-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(49, 106, 112, 0.12);
+}
+
+.otp-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.otp-actions .btn {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 0.84rem;
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;

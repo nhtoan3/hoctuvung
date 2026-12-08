@@ -1,8 +1,17 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ApiError } from './errors.js';
 import { AuthedRequest, optionalAuth, requireAdmin, requireAuth, signToken } from './auth.js';
-import { SUPABASE_CONFIGURED } from './config.js';
 import {
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CONFIGURED,
+  SUPABASE_CONFIGURED,
+  TWO_FACTOR_ENABLED,
+} from './config.js';
+import { verifyGoogleCredential } from './google.js';
+import { sendOtpEmail } from './mailer.js';
+import { issueOtp, maskEmail, resendOtp, verifyOtp } from './otp.js';
+import {
+  AuthUser,
   DialogueContent,
   DialogueQuestion,
   DialogueQuestionType,
@@ -30,6 +39,7 @@ import {
   fetchPublicLessons,
   fetchRadicals,
   fetchSharedLessons,
+  googleLoginUser,
   importRadicals,
   listShareUsers,
   loginUser,
@@ -250,6 +260,9 @@ apiRouter.get('/health', (_req, res) => {
   res.json({
     ok: true,
     configured: SUPABASE_CONFIGURED,
+    // Client ID Google là thông tin công khai; rỗng nghĩa là chưa bật Google.
+    googleClientId: GOOGLE_CONFIGURED ? GOOGLE_CLIENT_ID : '',
+    twoFactor: TWO_FACTOR_ENABLED,
     time: new Date().toISOString(),
   });
 });
@@ -271,6 +284,25 @@ apiRouter.get(
 // Auth
 // ============================================================
 
+/**
+ * Trả phiên đăng nhập, hoặc bước 2FA nếu đã cấu hình Gmail và tài khoản có email.
+ * Mã 6 số gửi qua Gmail SMTP; frontend chỉ nhận challengeId + email đã ẩn.
+ */
+async function respondWithSession(user: AuthUser, res: Response): Promise<void> {
+  if (TWO_FACTOR_ENABLED && user.email) {
+    const challenge = await issueOtp(user);
+    await sendOtpEmail(challenge.email, challenge.code);
+    res.json({
+      requires2fa: true,
+      challengeId: challenge.challengeId,
+      email: maskEmail(challenge.email),
+    });
+    return;
+  }
+
+  res.json({ user, token: signToken(user) });
+}
+
 apiRouter.post(
   '/auth/login',
   asyncHandler(async (req, res) => {
@@ -280,7 +312,7 @@ apiRouter.post(
       throw new ApiError(400, 'Nhập tên đăng nhập và mật khẩu.');
     }
     const user = await loginUser(username, password);
-    res.json({ user, token: signToken(user) });
+    await respondWithSession(user, res);
   })
 );
 
@@ -293,7 +325,49 @@ apiRouter.post(
     if (username.length < 3) throw new ApiError(400, 'Tên đăng nhập phải có ít nhất 3 ký tự.');
     if (password.length < 6) throw new ApiError(400, 'Mật khẩu phải có ít nhất 6 ký tự.');
     const user = await registerUser(username, password, email);
+    await respondWithSession(user, res);
+  })
+);
+
+// Đăng nhập Google: frontend gửi ID token (Google Identity Services).
+apiRouter.post(
+  '/auth/google',
+  asyncHandler(async (req, res) => {
+    if (!GOOGLE_CONFIGURED) {
+      throw new ApiError(503, 'Máy chủ chưa cấu hình đăng nhập Google.');
+    }
+    const profile = await verifyGoogleCredential(str(req.body?.credential));
+    const user = await googleLoginUser(profile);
+    await respondWithSession(user, res);
+  })
+);
+
+// Bước 2: kiểm tra mã 6 số gửi qua Gmail.
+apiRouter.post(
+  '/auth/2fa/verify',
+  asyncHandler(async (req, res) => {
+    const challengeId = str(req.body?.challengeId).trim();
+    const code = str(req.body?.code).replace(/\D/g, '');
+    if (!challengeId) throw new ApiError(400, 'Thiếu phiên xác thực. Hãy đăng nhập lại.');
+    if (code.length !== 6) throw new ApiError(400, 'Mã xác thực gồm 6 chữ số.');
+    const user = await verifyOtp(challengeId, code);
     res.json({ user, token: signToken(user) });
+  })
+);
+
+// Gửi lại mã cho phiên còn hiệu lực.
+apiRouter.post(
+  '/auth/2fa/resend',
+  asyncHandler(async (req, res) => {
+    const challengeId = str(req.body?.challengeId).trim();
+    if (!challengeId) throw new ApiError(400, 'Thiếu phiên xác thực. Hãy đăng nhập lại.');
+    const challenge = await resendOtp(challengeId);
+    await sendOtpEmail(challenge.email, challenge.code);
+    res.json({
+      requires2fa: true,
+      challengeId: challenge.challengeId,
+      email: maskEmail(challenge.email),
+    });
   })
 );
 

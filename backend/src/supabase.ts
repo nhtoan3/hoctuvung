@@ -88,6 +88,68 @@ export async function registerUser(
   return rowToAuthUser(row);
 }
 
+export interface GoogleIdentity {
+  sub: string;
+  email: string;
+  name: string;
+  picture: string;
+}
+
+/**
+ * Tìm / liên kết / tạo tài khoản từ thông tin Google đã được backend xác minh.
+ * RPC google_login_user nằm trong supabase-google-auth.sql.
+ */
+export async function googleLoginUser(identity: GoogleIdentity): Promise<AuthUser> {
+  const { data, error } = await client().rpc('google_login_user', {
+    p_google_sub: identity.sub,
+    p_email: identity.email,
+    p_name: identity.name || null,
+    p_avatar: identity.picture || null,
+  });
+  if (error) throw new ApiError(400, error.message);
+  const row = firstRow(data);
+  if (!row) throw new ApiError(403, 'Tài khoản này đang bị khoá.');
+  return rowToAuthUser(row);
+}
+
+export async function issueOtpCode(params: {
+  id: string;
+  userId: string;
+  codeHash: string;
+  ttlSeconds: number;
+}): Promise<void> {
+  const { error } = await client().rpc('auth_otp_issue', {
+    p_id: params.id,
+    p_user_id: params.userId,
+    p_code_hash: params.codeHash,
+    p_purpose: 'login',
+    p_ttl_seconds: params.ttlSeconds,
+  });
+  if (error) throw new ApiError(500, error.message);
+}
+
+export interface OtpVerifyResult {
+  status: string;
+  user: AuthUser | null;
+}
+
+export async function verifyOtpCode(id: string, codeHash: string): Promise<OtpVerifyResult> {
+  const { data, error } = await client().rpc('auth_otp_verify', {
+    p_id: id,
+    p_code_hash: codeHash,
+  });
+  if (error) throw new ApiError(500, error.message);
+
+  const row = firstRow(data) as (LoginUserRow & { status?: string }) | null;
+  if (!row) return { status: 'missing', user: null };
+
+  const status = String(row.status || 'missing');
+  return {
+    status,
+    user: status === 'ok' ? rowToAuthUser(row) : null,
+  };
+}
+
 // ============================================================
 // Lessons
 // ============================================================

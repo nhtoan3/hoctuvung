@@ -30,6 +30,30 @@ services:
       # Render tự sinh chuỗi ngẫu nhiên để ký token đăng nhập.
       - key: AUTH_SECRET
         generateValue: true
+      # Đăng nhập Google (Google Identity Services).
+      # Tạo OAuth Client ID loại "Web application" tại console.cloud.google.com
+      # và thêm origin frontend vào "Authorized JavaScript origins".
+      # Không điền thì nút "Đăng nhập Google" bị ẩn.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Gửi mã xác thực 2 lớp qua email.
+      # Cách 1 (khuyên dùng trên Render Free): Brevo HTTP API qua HTTPS.
+      #   - Tạo tài khoản brevo.com, xác minh email người gửi, lấy API key.
+      #   - Đặt MAIL_FROM = "Từ vựng tiếng Trung <email-da-xac-minh>".
+      # Cách 2: Gmail SMTP + App Password. Lưu ý Render Free chặn cổng
+      #   25/465/587 từ 09/2025 nên cách này chỉ chạy khi nâng gói hoặc chạy local.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      # Email người gửi, dạng "Tên <email>". Bắt buộc khi dùng Brevo.
+      - key: MAIL_FROM
+        sync: false
+      # Tuỳ chọn: thời gian sống của mã xác thực (giây), mặc định 600.
+      - key: OTP_TTL_SECONDS
+        sync: false
       # Tuỳ chọn: dùng Gemini để dịch/phân tích hội thoại chất lượng hơn.
       # Không điền thì backend tự rơi về Google Translate miễn phí.
       - key: GEMINI_API_KEY

@@ -22,6 +22,29 @@ export interface ApiSession {
   token: string;
 }
 
+/** Bước 2 của đăng nhập: cần nhập mã 6 số đã gửi tới email. */
+export interface TwoFactorChallenge {
+  requires2fa: true;
+  challengeId: string;
+  /** Email đã được ẩn bớt, ví dụ n****n@gmail.com. */
+  email: string;
+}
+
+export type AuthResult = ApiSession | TwoFactorChallenge;
+
+export function isTwoFactorChallenge(result: AuthResult): result is TwoFactorChallenge {
+  return Boolean(result && (result as TwoFactorChallenge).requires2fa);
+}
+
+export interface HealthStatus {
+  ok: boolean;
+  configured: boolean;
+  /** Rỗng/không có nghĩa là backend chưa cấu hình đăng nhập Google. */
+  googleClientId?: string;
+  /** Backend đã cấu hình Gmail để gửi mã xác thực chưa. */
+  twoFactor?: boolean;
+}
+
 function normalizeApiBase(raw?: string): string {
   const value = (raw || '').trim().replace(/\/+$/, '');
   if (!value) return '';
@@ -136,16 +159,16 @@ function jsonBody(value: unknown): string {
 // Health
 // ============================================================
 
-export async function checkHealth(): Promise<{ ok: boolean; configured: boolean }> {
-  return request<{ ok: boolean; configured: boolean }>('/api/health');
+export async function checkHealth(): Promise<HealthStatus> {
+  return request<HealthStatus>('/api/health');
 }
 
 // ============================================================
 // Auth
 // ============================================================
 
-export async function loginUser(username: string, password: string): Promise<ApiSession> {
-  return request<ApiSession>('/api/auth/login', {
+export async function loginUser(username: string, password: string): Promise<AuthResult> {
+  return request<AuthResult>('/api/auth/login', {
     method: 'POST',
     body: jsonBody({ username, password }),
   });
@@ -155,10 +178,32 @@ export async function registerUser(
   username: string,
   password: string,
   email: string
-): Promise<ApiSession> {
-  return request<ApiSession>('/api/auth/register', {
+): Promise<AuthResult> {
+  return request<AuthResult>('/api/auth/register', {
     method: 'POST',
     body: jsonBody({ username, password, email }),
+  });
+}
+
+/** Đăng nhập Google: gửi ID token do Google Identity Services trả về. */
+export async function googleSignIn(credential: string): Promise<AuthResult> {
+  return request<AuthResult>('/api/auth/google', {
+    method: 'POST',
+    body: jsonBody({ credential }),
+  });
+}
+
+export async function verifyTwoFactor(challengeId: string, code: string): Promise<ApiSession> {
+  return request<ApiSession>('/api/auth/2fa/verify', {
+    method: 'POST',
+    body: jsonBody({ challengeId, code }),
+  });
+}
+
+export async function resendTwoFactor(challengeId: string): Promise<TwoFactorChallenge> {
+  return request<TwoFactorChallenge>('/api/auth/2fa/resend', {
+    method: 'POST',
+    body: jsonBody({ challengeId }),
   });
 }
 
