@@ -336,24 +336,24 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
                 <tbody>
                   {pageItems.map((user) => (
                     <tr key={user.id}>
-                      <td>
+                      <td data-label="Tên đăng nhập">
                         {user.username}
                         {user.id === currentUserId && (
                           <span className="admin-self-badge">Bạn</span>
                         )}
                       </td>
-                      <td>{user.email || '—'}</td>
-                      <td>
+                      <td data-label="Email">{user.email || '—'}</td>
+                      <td data-label="Vai trò">
                         <span className={`role-badge ${user.role === 'admin' ? 'admin' : ''}`}>
                           {user.role === 'admin' ? 'Admin' : 'Người dùng'}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Trạng thái">
                         <span className={`status-pill ${user.isActive ? 'status-2' : 'status-0'}`}>
                           {user.isActive ? 'Hoạt động' : 'Đã khóa'}
                         </span>
                       </td>
-                      <td>{formatDate(user.createdAt)}</td>
+                      <td data-label="Ngày tạo">{formatDate(user.createdAt)}</td>
                       <td className="radical-actions">
                         <button className="btn" onClick={() => startEdit(user)}>
                           ✏️ Sửa

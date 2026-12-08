@@ -2338,6 +2338,9 @@ td {
 
 .radical-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 .radical-table {
@@ -2419,6 +2422,12 @@ td {
   grid-template-columns: 340px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+}
+
+/* Cho phép grid co lại để bảng tự cuộn thay vì đẩy tràn trang */
+.admin-user-grid > *,
+.radical-admin-grid > * {
+  min-width: 0;
 }
 
 .admin-checkbox-row {
@@ -5004,5 +5013,98 @@ h1 {
 
   .qb-card-actions {
     margin-left: 0;
+  }
+}
+
+/* ---------- Bảng admin (user / bộ thủ) -> card trên điện thoại ---------- */
+@media (max-width: 575px) {
+  .radical-table-wrap {
+    overflow-x: visible;
+  }
+
+  .radical-table,
+  .radical-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .radical-table thead {
+    display: none;
+  }
+
+  .radical-table tbody tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .radical-table tbody tr:nth-child(even) {
+    background: var(--surface);
+  }
+
+  .radical-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .radical-table tbody td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 2px 0;
+    border: none;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .radical-table tbody td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    flex: 0 0 108px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .radical-table tbody td.radical-cell {
+    white-space: normal;
+  }
+
+  /* Ô checkbox: đưa lên góc trên bên phải của card */
+  .radical-table tbody td.radical-check {
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+    padding: 0;
+  }
+
+  .radical-table tbody td.radical-check input {
+    width: 18px;
+    height: 18px;
+  }
+
+  .radical-table tbody td.radical-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .radical-table tbody td.radical-actions .btn {
+    flex: 1 1 auto;
+    padding: 7px 10px;
   }
 }

@@ -525,10 +525,14 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                         aria-label={`Chọn bộ thủ ${row.radical}`}
                       />
                     </td>
-                    <td className="radical-cell">{row.radical}</td>
-                    <td className="radical-cell">{row.variants || '—'}</td>
-                    <td>{row.name}</td>
-                    <td>{row.meaning || '—'}</td>
+                    <td className="radical-cell" data-label="Bộ thủ">
+                      {row.radical}
+                    </td>
+                    <td className="radical-cell" data-label="Biến thể">
+                      {row.variants || '—'}
+                    </td>
+                    <td data-label="Tên Hán Việt">{row.name}</td>
+                    <td data-label="Ý nghĩa cốt lõi">{row.meaning || '—'}</td>
                     <td className="radical-actions">
                       <button className="btn" onClick={() => startEdit(row)}>
                         ✏️ Sửa
