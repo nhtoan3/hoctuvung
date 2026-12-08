@@ -248,7 +248,7 @@ export const TableView: React.FC<TableViewProps> = ({
             className="btn"
             onClick={onExportExcel}
             disabled={items.length === 0}
-            title="Xuất Excel: Chữ Hán | Pinyin | Nghĩa | Bộ thủ"
+            title="Xuất Excel"
           >
             ⬇️ Excel
           </AppButton>
@@ -256,7 +256,7 @@ export const TableView: React.FC<TableViewProps> = ({
             className="btn"
             onClick={onExportTxt}
             disabled={items.length === 0}
-            title="Xuất file .txt: chữ hán - pinyin - nghĩa"
+            title="Xuất TXT"
           >
             ⬇️ TXT
           </AppButton>
@@ -267,14 +267,14 @@ export const TableView: React.FC<TableViewProps> = ({
                 onClick={handleRefreshAllRadicals}
                 disabled={items.length === 0}
                 aria-busy={radicalsBusy}
-                title="Tính lại bộ thủ cho toàn bộ từ trong bài bằng thư viện bộ thủ mới nhất"
+                title="Cập nhật bộ thủ"
               >
                 {radicalsBusy ? (
                   <ProgressRing size={14} thickness={2} label="Đang cập nhật bộ thủ" />
                 ) : (
                   <span aria-hidden="true">🔄</span>
                 )}
-                <span>{radicalsBusy ? 'Đang cập nhật…' : 'Cập nhật bộ thủ'}</span>
+                <span>{radicalsBusy ? 'Đang cập nhật…' : 'Bộ thủ'}</span>
               </AppButton>
               {selectedIds.size > 0 && (
                 <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
@@ -284,7 +284,7 @@ export const TableView: React.FC<TableViewProps> = ({
                 onClick={handleDeleteSelected}
                 disabled={selectedIds.size === 0}
               >
-                🗑️ Xóa đã chọn
+                🗑️ Xóa chọn
               </AppButton>
               {selectedIds.size > 0 && (
                 <AppButton className="btn" onClick={() => setSelectedIds(new Set())}>
@@ -307,8 +307,8 @@ export const TableView: React.FC<TableViewProps> = ({
                     type="checkbox"
                     checked={allSelected}
                     onChange={toggleSelectAll}
-                    title="Chọn tất cả từ đang hiển thị"
-                    aria-label="Chọn tất cả từ đang hiển thị"
+                    title="Chọn tất cả"
+                    aria-label="Chọn tất cả"
                   />
                 </TableCell>
               )}
@@ -334,7 +334,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   </p>
                   {items.length === 0 && !readOnly && (
                     <AppButton className="btn btn-primary" onClick={onOpenImport}>
-                      ➕ Nhập tay / Import Excel, Word ngay
+                      ➕ Thêm từ
                     </AppButton>
                   )}
                 </TableCell>
@@ -367,7 +367,7 @@ export const TableView: React.FC<TableViewProps> = ({
                     <TableCell className="col-hanzi">
                       <button
                         className="hanzi-btn"
-                        title="Bấm để nghe phát âm"
+                        title="Nghe phát âm"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedRowIdx(idx);
@@ -444,7 +444,7 @@ export const TableView: React.FC<TableViewProps> = ({
                       ) : (
                         <button
                           className={`status-pill status-${item.status}`}
-                          title="Bấm để đổi trạng thái"
+                          title="Đổi trạng thái"
                           onClick={(e) => {
                             e.stopPropagation();
                             onCycleStatus(item.id);

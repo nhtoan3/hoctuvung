@@ -122,7 +122,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
     <section className="admin-reports">
       <div className="admin-header">
         <div>
-          <h1 style={{ fontSize: '1.25rem' }}>📊 Báo cáo admin</h1>
+          <h1 style={{ fontSize: '1.25rem' }}>📊 Báo cáo</h1>
           <p className="subtitle">
             Thống kê bài học theo người dùng, ngày tạo và chế độ công khai. Chỉ hiển thị metadata.
           </p>

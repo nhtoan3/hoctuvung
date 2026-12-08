@@ -34,7 +34,7 @@ export const DialogueView: React.FC<DialogueViewProps> = ({ content, onPlayAudio
   if (turns.length === 0) {
     return (
       <div className="empty-state-card" style={{ textAlign: 'center', padding: 40 }}>
-        <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Bài hội thoại chưa có nội dung</h2>
+        <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Chưa có nội dung</h2>
         <p style={{ color: 'var(--text-muted)' }}>
           {content.title
             ? 'Chủ bài chưa thêm lượt nói nào.'
@@ -76,7 +76,7 @@ export const DialogueView: React.FC<DialogueViewProps> = ({ content, onPlayAudio
             className="btn btn-primary"
             onClick={() => onPlayAudio(fullText)}
             disabled={!fullText}
-            title="Nghe toàn bộ hội thoại"
+            title="Nghe cả bài"
           >
             🔊 Nghe cả bài
           </AppButton>

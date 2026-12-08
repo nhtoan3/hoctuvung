@@ -179,7 +179,7 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
     <section>
       <div className="admin-header">
         <div>
-          <h1 style={{ fontSize: '1.25rem' }}>👥 Quản lý tài khoản</h1>
+          <h1 style={{ fontSize: '1.25rem' }}>👥 Tài khoản</h1>
           <p className="subtitle">
             Tạo, sửa, khóa và xóa tài khoản trong bảng <code>login_users</code>.
           </p>
@@ -315,7 +315,7 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             />
             {search && (
               <AppButton className="btn" onClick={() => setSearch('')}>
-                ✕ Xóa lọc
+                ✕ Bỏ lọc
               </AppButton>
             )}
           </div>

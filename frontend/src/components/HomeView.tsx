@@ -80,7 +80,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div className="home-view">
       <div className="home-hero">
         <div>
-          <h1>Khám phá bài học</h1>
+          <h1>Khám phá</h1>
           <p className="subtitle">
             Bài học công khai của cộng đồng và bài được người khác chia sẻ riêng cho bạn.
           </p>
@@ -150,7 +150,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {empty && (
         <div className="empty-state-card">
           <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
-            Chưa có bài học nào để khám phá
+            Chưa có bài học
           </h2>
           <p style={{ color: 'var(--text-muted)' }}>
             {user

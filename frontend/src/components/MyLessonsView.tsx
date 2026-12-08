@@ -239,14 +239,14 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
             📁
           </div>
           <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
-            Bạn chưa có folder lưu trữ bài học
+            Chưa có folder nào
           </h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
             Tạo folder đầu tiên (ví dụ <strong>HSK1</strong>), sau đó bạn có thể tạo bài
             học mới hoặc thêm các bài đã có vào folder.
           </p>
           <AppButton className="btn btn-primary" onClick={onCreateFolder}>
-            📁 Tạo folder đầu tiên
+            📁 Tạo folder
           </AppButton>
         </div>
       )}

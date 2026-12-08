@@ -1233,7 +1233,7 @@ export function App() {
 
           {user && (
             <AppButton className="btn" onClick={() => handleCreateLesson()}>
-              ➕ Tạo bài mới
+              ➕ Tạo bài
             </AppButton>
           )}
           {canEdit && (
@@ -1258,7 +1258,7 @@ export function App() {
                   : ''
               }`}
               onClick={() => setShareOpen(true)}
-              title="Chia sẻ bài học cho mọi người hoặc theo tài khoản"
+              title="Chia sẻ bài học"
             >
               🔗 Chia sẻ
             </AppButton>
@@ -1268,7 +1268,7 @@ export function App() {
         <div className="lesson-bar-right">
           {canEdit && (
             <AppButton className="btn btn-primary" onClick={() => setImportModalOpen(true)}>
-              📥 Thêm / Import
+              📥 Import
             </AppButton>
           )}
         </div>
@@ -1390,7 +1390,7 @@ export function App() {
             )}
             {user && (
               <AppButton className="btn btn-primary" onClick={() => handleCreateLesson()}>
-                ➕ Tạo bài học
+                ➕ Tạo bài
               </AppButton>
             )}
           </div>
@@ -1498,7 +1498,7 @@ export function App() {
                     className={`tab-btn ${currentTab === 'table' ? 'active' : ''}`}
                     onClick={() => setCurrentTab('table')}
                   >
-                    📋 Bảng từ vựng ({total})
+                    📋 Từ vựng ({total})
                   </button>
                   <button
                     className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
@@ -1510,14 +1510,14 @@ export function App() {
                     className={`tab-btn ${currentTab === 'quiz' ? 'active' : ''}`}
                     onClick={() => setCurrentTab('quiz')}
                   >
-                    🎯 Kiểm tra trắc nghiệm
+                    🎯 Trắc nghiệm
                   </button>
                   {user && ownLessonsRef.current.some((l) => (l.items?.length ?? 0) > 0) && (
                     <button
                       className={`tab-btn ${currentTab === 'mixedQuiz' ? 'active' : ''}`}
                       onClick={handleOpenMixedQuiz}
                     >
-                      🎲 Kiểm tra trộn
+                      🎲 Trộn
                     </button>
                   )}
                 </>
@@ -1555,7 +1555,7 @@ export function App() {
                       className={`btn ${questionEditMode ? 'active' : ''}`}
                       onClick={() => setQuestionEditMode(true)}
                     >
-                      ✏️ Soạn câu hỏi
+                      ✏️ Soạn
                     </AppButton>
                   </div>
                 </div>
@@ -1639,7 +1639,7 @@ export function App() {
             <div className="empty-state-card" style={{ textAlign: 'center', padding: 40 }}>
               <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Chưa chọn bài học</h2>
               <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-                Bấm tab <strong>Kiểm tra trộn</strong> để chọn các bài học cần trộn.
+                Bấm tab <strong>Trộn</strong> để chọn bài học.
               </p>
               <AppButton className="btn btn-primary" onClick={handleOpenMixedQuiz}>
                 🎲 Chọn bài học
@@ -1688,7 +1688,7 @@ export function App() {
       {/* Tạo / đổi tên bài học (thay cho window.prompt) */}
       <TextPromptModal
         isOpen={lessonPrompt !== null}
-        title={lessonPrompt?.mode === 'rename' ? '✏️ Đổi tên bài học' : '➕ Tạo bài học mới'}
+        title={lessonPrompt?.mode === 'rename' ? '✏️ Đổi tên bài' : '➕ Tạo bài'}
         description={
           lessonPrompt?.mode === 'rename'
             ? 'Tên mới sẽ được cập nhật cho bài học đang mở.'
@@ -1705,7 +1705,7 @@ export function App() {
       {/* Chọn loại bài mới: từ vựng hay hội thoại */}
       <ConfirmModal
         isOpen={lessonTypePrompt !== null}
-        title="➕ Chọn loại bài học"
+        title="Chọn loại bài"
         message={`Bài "${lessonTypePrompt?.name || ''}" sẽ được tạo.\n\n📖 Từ vựng: danh sách từ kèm bảng tra cứu, flashcard, trắc nghiệm.\n💬 Hội thoại: bài khoá nhiều lượt nói, luyện nghe và soạn câu hỏi (các phase sau).`}
         confirmLabel="📖 Từ vựng"
         thirdLabel="💬 Hội thoại"
@@ -1718,7 +1718,7 @@ export function App() {
       {/* Tạo / đổi tên folder lưu trữ bài học */}
       <TextPromptModal
         isOpen={folderPrompt !== null}
-        title={folderPrompt?.mode === 'rename' ? '✏️ Đổi tên folder' : '📁 Tạo folder mới'}
+        title={folderPrompt?.mode === 'rename' ? '✏️ Đổi tên folder' : '📁 Tạo folder'}
         description={
           folderPrompt?.mode === 'rename'
             ? 'Tên mới sẽ được cập nhật cho folder đang mở.'

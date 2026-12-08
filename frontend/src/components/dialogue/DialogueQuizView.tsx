@@ -154,7 +154,7 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
   if (questions.length === 0) {
     return (
       <div className="empty-state-card" style={{ textAlign: 'center', padding: 40 }}>
-        <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Bài hội thoại chưa có câu hỏi</h2>
+        <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Chưa có câu hỏi</h2>
         <p style={{ color: 'var(--text-muted)' }}>
           Chủ bài cần soạn câu hỏi trước khi làm bài.
         </p>
@@ -313,7 +313,7 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
           <p className="dq-guest-hint">🔒 Đăng nhập để chấm điểm và lưu lịch sử làm bài.</p>
         ) : !result ? (
           <AppButton type="button" className="btn btn-primary" onClick={handleSubmit} disabled={busy}>
-            {busy ? '⏳ Đang chấm...' : '✅ Chấm điểm'}
+            {busy ? 'Đang chấm…' : '✅ Chấm điểm'}
           </AppButton>
         ) : (
           <AppButton
@@ -331,7 +331,7 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
 
       {history.length > 0 && (
         <div className="dq-history">
-          <h3>📊 Lịch sử làm bài</h3>
+          <h3>📊 Lịch sử</h3>
           <ul>
             {history.slice(0, 5).map((attempt) => (
               <li key={attempt.id}>

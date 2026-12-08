@@ -157,7 +157,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         <div className="modal-header">
           <div>
             <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
-              ➕ Thêm / Import từ vựng vào "{lessonName}"
+              ➕ Thêm từ vào "{lessonName}"
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               Pinyin và Bộ thủ sẽ được tự động tạo từ Chữ Hán (có thể chỉnh sửa trước khi lưu)
@@ -177,7 +177,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 setErrorMsg('');
               }}
             >
-              ✍️ Nhập tay / Dán text
+              ✍️ Nhập tay
             </AppButton>
             <AppButton
               className={`btn ${sourceTab === 'excel' ? 'btn-primary' : ''}`}
@@ -186,7 +186,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 setErrorMsg('');
               }}
             >
-              📊 Import Excel (.xlsx, .csv)
+              📊 Excel
             </AppButton>
             <AppButton
               className={`btn ${sourceTab === 'word' ? 'btn-primary' : ''}`}
@@ -195,7 +195,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 setErrorMsg('');
               }}
             >
-              📄 Import Word (.docx)
+              📄 Word
             </AppButton>
           </div>
 
@@ -251,7 +251,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     onClick={handleParseManual}
                     disabled={!manualText.trim()}
                   >
-                    🔍 Phân tích danh sách bên trên
+                    🔍 Phân tích
                   </AppButton>
                 </div>
               </div>
@@ -297,7 +297,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </div>
               <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
                 <AppButton type="button" className="btn" onClick={handleDownloadSampleExcel}>
-                  ⬇️ Tải file Excel mẫu (.xlsx)
+                  ⬇️ File mẫu
                 </AppButton>
               </div>
             </div>
@@ -373,7 +373,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   Xem trước danh sách ({previewRows.length} từ):
                 </strong>
                 <AppButton className="btn btn-danger" onClick={() => setPreviewRows([])}>
-                  🗑️ Xóa danh sách tạm
+                  🗑️ Xóa tạm
                 </AppButton>
               </div>
 
@@ -494,7 +494,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 Hủy
               </AppButton>
               <AppButton className="btn btn-primary" onClick={handleConfirmSave}>
-                💾 Lưu vào bài ({previewRows.length > 0 ? previewRows.length : 'từ văn bản'})
+                💾 Lưu ({previewRows.length > 0 ? previewRows.length : 'văn bản'})
               </AppButton>
             </div>
           </div>

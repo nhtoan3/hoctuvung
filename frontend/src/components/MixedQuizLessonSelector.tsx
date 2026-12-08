@@ -61,7 +61,7 @@ export const MixedQuizLessonSelector: React.FC<MixedQuizLessonSelectorProps> = (
       >
         <div className="modal-header">
           <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
-            🎲 Chọn bài cho Kiểm tra trộn
+            🎲 Chọn bài trộn
           </h2>
           <button className="modal-close-btn" onClick={onClose} aria-label="Đóng" type="button">
             ✕
@@ -115,7 +115,7 @@ export const MixedQuizLessonSelector: React.FC<MixedQuizLessonSelectorProps> = (
             onClick={handleStart}
             disabled={selectedIds.size === 0}
           >
-            {selectedIds.size > 0 ? `Bắt đầu (${selectedIds.size} bài)` : 'Chọn bài để bắt đầu'}
+            {selectedIds.size > 0 ? `Bắt đầu (${selectedIds.size})` : 'Chọn bài'}
           </AppButton>
         </div>
       </div>

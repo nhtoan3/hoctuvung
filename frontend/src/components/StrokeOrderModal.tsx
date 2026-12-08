@@ -314,7 +314,7 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
           disabled={!data}
           onClick={() => renderManualStep(manualStep > 1 ? manualStep - 1 : 1)}
         >
-          ⬅️ Nét trước
+          ‹ Nét
         </AppButton>
         <AppButton
           className="btn"
@@ -323,7 +323,7 @@ const StrokeCharCard: React.FC<StrokeCharCardProps> = ({
             data && renderManualStep(manualStep < data.strokes.length ? manualStep + 1 : 1)
           }
         >
-          Nét tiếp ➡️
+          Nét ›
         </AppButton>
         <AppButton className="btn" disabled={!data} onClick={handlePractice}>
           ✍️ Tập viết
@@ -431,7 +431,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
               🔊 Nghe
             </button>
           </div>
-          <button className="modal-close-btn" onClick={onClose} title="Đóng (Esc)">
+          <button className="modal-close-btn" onClick={onClose} title="Đóng">
             ✕
           </button>
         </div>
@@ -446,7 +446,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <AppButton className="btn" onClick={() => setReplayToken((t) => t + 1)}>
-                ▶️ Viết lại tất cả
+                ▶️ Viết lại
               </AppButton>
               <AppButton
                 className={`btn ${animSpeed !== 0.75 ? 'active' : ''}`}
@@ -457,16 +457,16 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
               <AppButton
                 className={`btn ${loop ? 'active' : ''}`}
                 onClick={() => setLoop((v) => !v)}
-                title="Lặp lại mô phỏng nét"
+                title="Lặp lại"
               >
                 🔁 Lặp lại
               </AppButton>
               <AppButton
                 className={`btn ${highlightRadical ? 'active' : ''}`}
                 onClick={() => setHighlightRadical((v) => !v)}
-                title="Tô màu phân biệt nét thuộc bộ thủ"
+                title="Tô màu bộ thủ"
               >
-                🎨 Tô màu bộ thủ
+                🎨 Bộ thủ
               </AppButton>
             </div>
           </div>

@@ -289,7 +289,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
     <section className="admin-reports">
       <div className="admin-header">
         <div>
-          <h1 style={{ fontSize: '1.25rem' }}>🧩 Thư viện bộ thủ</h1>
+          <h1 style={{ fontSize: '1.25rem' }}>🧩 Bộ thủ</h1>
           <p className="subtitle">
             Quản lý bộ thủ dùng để phân tích từ vựng. Chỉ admin được thêm, sửa, xóa và nhập file.
           </p>
@@ -395,7 +395,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
         </form>
 
         <div className="chart-card radical-import">
-          <div className="chart-title">📥 Nhập từ file hoặc dán text</div>
+          <div className="chart-title">📥 Nhập bộ thủ</div>
           <p className="chart-empty" style={{ marginBottom: 10 }}>
             Thứ tự cột: <strong>Bộ thủ | Biến thể | Tên Hán Việt | Ý nghĩa cốt lõi</strong>. Hỗ trợ
             Excel (.xlsx/.xls/.csv), Word (.docx), text (.txt) và dán trực tiếp.
@@ -449,7 +449,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                 onClick={handleImport}
                 disabled={importing}
               >
-                {importing ? 'Đang nhập…' : `📥 Nhập ${previewRows.length} bộ thủ`}
+                {importing ? 'Đang nhập…' : `📥 Nhập (${previewRows.length})`}
               </AppButton>
             </>
           )}
@@ -472,7 +472,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           />
           {search && (
             <AppButton className="btn" onClick={() => setSearch('')}>
-              ✕ Xóa lọc
+              ✕ Bỏ lọc
             </AppButton>
           )}
           {selectedIds.size > 0 && (
@@ -483,7 +483,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             onClick={handleDeleteSelected}
             disabled={selectedIds.size === 0}
           >
-            🗑️ Xóa đã chọn
+            🗑️ Xóa chọn
           </AppButton>
           {selectedIds.size > 0 && (
             <AppButton className="btn" onClick={() => setSelectedIds(new Set())}>
@@ -505,8 +505,8 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
-                      title="Chọn tất cả bộ thủ trên trang này"
-                      aria-label="Chọn tất cả bộ thủ trên trang này"
+                      title="Chọn tất cả"
+                      aria-label="Chọn tất cả"
                     />
                   </TableCell>
                   <TableCell component="th">Bộ thủ</TableCell>

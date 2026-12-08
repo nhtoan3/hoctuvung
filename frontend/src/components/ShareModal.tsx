@@ -241,7 +241,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               onClick={handleSave}
               disabled={busy}
             >
-              {busy ? '⏳ Đang lưu...' : 'Lưu chia sẻ'}
+              {busy ? 'Đang lưu…' : 'Lưu'}
             </AppButton>
           </div>
         </div>

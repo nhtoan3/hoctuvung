@@ -125,13 +125,13 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               className={`btn ${filter === 'unlearned' ? 'active' : ''}`}
               onClick={() => setFilter('unlearned')}
             >
-              Chưa thuộc & Đang ôn
+              Chưa thuộc/Đang ôn
             </AppButton>
             <AppButton
               className={`btn ${filter === '0' ? 'active' : ''}`}
               onClick={() => setFilter('0')}
             >
-              Chỉ Chưa thuộc
+              Chưa thuộc
             </AppButton>
           </div>
           <div className="toolbar-group">
@@ -139,7 +139,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               className={`btn ${showFrontPinyin ? 'active' : ''}`}
               onClick={() => setShowFrontPinyin((v) => !v)}
             >
-              {showFrontPinyin ? 'Ẩn Pinyin mặt trước' : 'Hiện Pinyin mặt trước'}
+              {showFrontPinyin ? 'Ẩn Pinyin' : 'Hiện Pinyin'}
             </AppButton>
             <AppButton
               className={`btn ${autoAudio ? 'active' : ''}`}
@@ -159,7 +159,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               Không có thẻ nào trong nhóm lọc này!
             </p>
             <AppButton className="btn btn-primary" onClick={() => setFilter('all')}>
-              Xem tất cả thẻ
+              Xem tất cả
             </AppButton>
           </div>
         ) : (
@@ -195,7 +195,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                         onPlayAudio(currentItem.hanzi);
                       }}
                     >
-                      🔊 Nghe phát âm
+                      🔊 Nghe
                     </button>
                   </div>
                   <div className="fc-face-bottom">Bấm vào thẻ để xem Pinyin, Nghĩa & Bộ thủ</div>
@@ -212,7 +212,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                           onOpenStroke(currentItem);
                         }}
                       >
-                        ✏️ Cách viết
+                        ✏️ Viết
                       </button>
                       <button
                         className="audio-btn"

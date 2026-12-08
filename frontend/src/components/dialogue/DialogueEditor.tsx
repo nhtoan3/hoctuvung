@@ -243,7 +243,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
       {bulkOpen && (
         <div className="dialogue-bulk-card">
           <div className="dialogue-bulk-head">
-            <h3>📥 Nhập cả đoạn hội thoại</h3>
+            <h3>📥 Nhập hội thoại</h3>
             <span className="dialogue-bulk-badge">Tự sinh pinyin + nghĩa</span>
           </div>
           <p className="dialogue-bulk-hint">
@@ -268,7 +268,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
               onClick={handleBulkAnalyze}
               disabled={bulkBusy || !bulkText.trim()}
             >
-              {bulkBusy ? '⏳ Đang phân tích...' : '✨ Phân tích & thêm'}
+              {bulkBusy ? 'Đang xử lý…' : '✨ Phân tích'}
             </AppButton>
             <label className="dialogue-bulk-replace">
               <input
@@ -289,7 +289,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
               }}
               disabled={bulkBusy || !bulkText}
             >
-              Xoá nội dung
+              Xoá
             </AppButton>
           </div>
           {bulkError && <div className="auth-message error">{bulkError}</div>}
@@ -303,7 +303,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
             Chưa có lượt nói nào. Bấm “Thêm lượt” hoặc “Nhập nhanh” để bắt đầu.
           </p>
           <AppButton type="button" className="btn btn-primary" onClick={addTurn}>
-            ➕ Thêm lượt đầu tiên
+            ➕ Thêm lượt
           </AppButton>
         </div>
       ) : (
@@ -383,7 +383,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                       type="button"
                       className="btn"
                       onClick={() => fillPinyin(turn)}
-                      title="Tự sinh pinyin từ chữ Hán"
+                      title="Tự sinh pinyin"
                       disabled={!turn.hanzi.trim()}
                     >
                       ✨ Pinyin

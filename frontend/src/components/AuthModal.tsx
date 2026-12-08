@@ -206,7 +206,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               disabled={!configured || busy}
             >
               {busy
-                ? '⏳ Đang xử lý...'
+                ? 'Đang xử lý…'
                 : mode === 'login'
                   ? 'Đăng nhập'
                   : 'Tạo tài khoản'}

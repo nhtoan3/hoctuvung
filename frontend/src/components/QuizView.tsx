@@ -246,7 +246,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
               className="btn btn-primary"
               onClick={() => startQuiz(quizMode, onlyUnlearned)}
             >
-              🔄 Bắt đầu lại
+              🔄 Làm lại
             </AppButton>
           </div>
         </div>
@@ -272,7 +272,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       className="audio-btn"
                       onClick={() => onPlayAudio(currentQ.item.hanzi)}
                     >
-                      🔊 Nghe phát âm
+                      🔊 Nghe
                     </button>
                   </>
                 )}
@@ -295,14 +295,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
                         className="quiz-big-audio-btn"
                         onClick={() => onPlayAudio(currentQ.item.hanzi)}
                       >
-                        🔊 Nghe phát âm
+                        🔊 Nghe
                       </button>
                       <AppButton
                         className="btn"
                         style={{ borderRadius: 99, padding: '10px 16px' }}
                         onClick={() => onPlayAudio(currentQ.item.hanzi, 0.7)}
                       >
-                        🐢 Nghe chậm
+                        🐢 Chậm
                       </AppButton>
                     </div>
                   </>
@@ -363,7 +363,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       🔊 Nghe
                     </button>
                     <AppButton className="btn btn-primary" onClick={handleNext}>
-                      {isLast ? 'Xem kết quả →' : 'Câu tiếp theo →'}
+                      {isLast ? 'Kết quả →' : 'Tiếp →'}
                     </AppButton>
                   </div>
                 </div>
@@ -424,7 +424,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   className="btn btn-primary"
                   onClick={() => startQuiz(quizMode, onlyUnlearned)}
                 >
-                  🔁 Làm lại toàn bộ
+                  🔁 Làm lại
                 </AppButton>
                 {wrongItems.length > 0 && (
                   <>
@@ -432,7 +432,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       className="btn"
                       onClick={() => startQuiz(quizMode, onlyUnlearned, [...wrongItems])}
                     >
-                      🎯 Ôn lại {wrongItems.length} câu sai
+                      🎯 Ôn {wrongItems.length} câu sai
                     </AppButton>
                     {!readOnly && (
                       <AppButton

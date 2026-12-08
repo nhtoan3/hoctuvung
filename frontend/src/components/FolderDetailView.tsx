@@ -92,7 +92,7 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
         <div className="modal-header">
           <div>
             <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
-              ➕ Thêm bài học vào “{folder.name}”
+              ➕ Thêm bài vào “{folder.name}”
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               Chọn bài của bạn hoặc bài được chia sẻ. Bài đang ở folder khác sẽ được
@@ -143,7 +143,7 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
             disabled={selectedKeys.size === 0}
             type="button"
           >
-            {selectedKeys.size > 0 ? `Thêm ${selectedKeys.size} bài` : 'Chọn bài để thêm'}
+            {selectedKeys.size > 0 ? `Thêm (${selectedKeys.size})` : 'Chọn bài'}
           </AppButton>
         </div>
       </div>
@@ -188,10 +188,10 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
           </div>
           <div className="my-lessons-actions">
             <AppButton type="button" className="btn btn-primary" onClick={onCreateLesson}>
-              ➕ Tạo bài học
+              ➕ Tạo bài
             </AppButton>
             <AppButton type="button" className="btn" onClick={() => setPickerOpen(true)}>
-              📥 Thêm bài đã có
+              📥 Thêm bài
             </AppButton>
             <AppButton type="button" className="btn" onClick={onRename}>
               ✏️ Đổi tên
@@ -230,16 +230,16 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
         </div>
       ) : (
         <div className="empty-state-card">
-          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Folder đang trống</h2>
+          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Folder trống</h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
             Tạo bài học mới hoặc thêm các bài đã có (kể cả bài được chia sẻ) vào folder này.
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
             <AppButton className="btn btn-primary" onClick={onCreateLesson}>
-              ➕ Tạo bài học
+              ➕ Tạo bài
             </AppButton>
             <AppButton className="btn" onClick={() => setPickerOpen(true)}>
-              📥 Thêm bài đã có
+              📥 Thêm bài
             </AppButton>
           </div>
         </div>

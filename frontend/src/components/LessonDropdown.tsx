@@ -61,7 +61,7 @@ export const LessonDropdown: React.FC<LessonDropdownProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={active ? `Chọn bài học — đang mở "${active.name}"` : 'Chọn bài học'}
+        title={active ? `Đang mở "${active.name}"` : 'Chọn bài học'}
       >
         <span className="lesson-dropdown-current">
           {active ? active.name : 'Chưa có bài học'}
