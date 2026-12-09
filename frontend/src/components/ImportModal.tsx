@@ -6,6 +6,8 @@ import { detectRadicals, generatePinyin } from '../utils/chineseHelpers';
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
+import { AppDialog } from '../ui/AppDialog';
+import { AppTextField } from '../ui/AppTextField';
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface ImportModalProps {
@@ -16,6 +18,12 @@ interface ImportModalProps {
 }
 
 type ImportSourceTab = 'manual' | 'excel' | 'word';
+
+/** Ô nhập gọn bên trong bảng xem trước. */
+const cellInputSx = {
+  '& .MuiOutlinedInput-input': { padding: '4px 8px', fontSize: '0.86rem' },
+  '& .MuiOutlinedInput-notchedOutline': { borderRadius: '4px' },
+};
 
 export const ImportModal: React.FC<ImportModalProps> = ({
   isOpen,
@@ -147,166 +155,117 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   };
 
   return (
-    <div
-      className="modal-backdrop open"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-dialog" role="dialog" aria-modal="true" style={{ maxWidth: 880 }}>
-        <div className="modal-header">
-          <div>
-            <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
-              ➕ Thêm từ vào "{lessonName}"
-            </h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              Pinyin và Bộ thủ sẽ được tự động tạo từ Chữ Hán (có thể chỉnh sửa trước khi lưu)
-            </p>
-          </div>
-          <button className="modal-close-btn" onClick={onClose} title="Đóng">
-            ✕
-          </button>
+    <AppDialog open onClose={onClose} width={880} role="dialog">
+      <div className="modal-header">
+        <div>
+          <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
+            ➕ Thêm từ vào "{lessonName}"
+          </h2>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            Pinyin và Bộ thủ sẽ được tự động tạo từ Chữ Hán (có thể chỉnh sửa trước khi lưu)
+          </p>
+        </div>
+        <button className="modal-close-btn" onClick={onClose} title="Đóng">
+          ✕
+        </button>
+      </div>
+
+      <div className="modal-body">
+        <div className="import-tabs">
+          <AppButton
+            className={`btn ${sourceTab === 'manual' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setSourceTab('manual');
+              setErrorMsg('');
+            }}
+          >
+            ✍️ Nhập tay
+          </AppButton>
+          <AppButton
+            className={`btn ${sourceTab === 'excel' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setSourceTab('excel');
+              setErrorMsg('');
+            }}
+          >
+            📊 Excel
+          </AppButton>
+          <AppButton
+            className={`btn ${sourceTab === 'word' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setSourceTab('word');
+              setErrorMsg('');
+            }}
+          >
+            📄 Word
+          </AppButton>
         </div>
 
-        <div className="modal-body">
-          <div className="import-tabs">
-            <AppButton
-              className={`btn ${sourceTab === 'manual' ? 'btn-primary' : ''}`}
-              onClick={() => {
-                setSourceTab('manual');
-                setErrorMsg('');
-              }}
+        {sourceTab === 'manual' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <form
+              onSubmit={handleQuickAdd}
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
             >
-              ✍️ Nhập tay
-            </AppButton>
-            <AppButton
-              className={`btn ${sourceTab === 'excel' ? 'btn-primary' : ''}`}
-              onClick={() => {
-                setSourceTab('excel');
-                setErrorMsg('');
-              }}
-            >
-              📊 Excel
-            </AppButton>
-            <AppButton
-              className={`btn ${sourceTab === 'word' ? 'btn-primary' : ''}`}
-              onClick={() => {
-                setSourceTab('word');
-                setErrorMsg('');
-              }}
-            >
-              📄 Word
-            </AppButton>
-          </div>
+              <AppTextField
+                type="text"
+                sx={{ width: 150 }}
+                placeholder="Chữ Hán (vd: 有)"
+                value={quickHanzi}
+                onChange={(e) => setQuickHanzi(e.target.value)}
+              />
+              <AppTextField
+                type="text"
+                sx={{ flex: 1, minWidth: 180 }}
+                placeholder="Nghĩa tiếng Việt (vd: Có)"
+                value={quickMeaning}
+                onChange={(e) => setQuickMeaning(e.target.value)}
+              />
+              <AppButton type="submit" className="btn btn-primary">
+                + Thêm 1 từ
+              </AppButton>
+            </form>
 
-          {sourceTab === 'manual' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <form
-                onSubmit={handleQuickAdd}
-                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
-              >
-                <input
-                  type="text"
-                  className="search-input"
-                  style={{ width: 150 }}
-                  placeholder="Chữ Hán (vd: 有)"
-                  value={quickHanzi}
-                  onChange={(e) => setQuickHanzi(e.target.value)}
-                />
-                <input
-                  type="text"
-                  className="search-input"
-                  style={{ flex: 1, minWidth: 180 }}
-                  placeholder="Nghĩa tiếng Việt (vd: Có)"
-                  value={quickMeaning}
-                  onChange={(e) => setQuickMeaning(e.target.value)}
-                />
-                <AppButton type="submit" className="btn btn-primary">
-                  + Thêm 1 từ
-                </AppButton>
-              </form>
-
-              <div>
-                <div
-                  style={{
-                    fontSize: '0.83rem',
-                    color: 'var(--text-muted)',
-                    marginBottom: 6,
-                    fontWeight: 600,
-                  }}
-                >
-                  Hoặc dán nhiều dòng (hỗ trợ: <code>有 - Có</code>, <code>有 | Có</code>,{' '}
-                  <code>有 - yǒu - Có</code>):
-                </div>
-                <textarea
-                  className="import-textarea"
-                  placeholder={'有 - Có\n多少 - Bao nhiêu\n家 - Nhà, gia đình'}
-                  value={manualText}
-                  onChange={(e) => setManualText(e.target.value)}
-                />
-                <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
-                  <AppButton
-                    type="button"
-                    className="btn"
-                    onClick={handleParseManual}
-                    disabled={!manualText.trim()}
-                  >
-                    🔍 Phân tích
-                  </AppButton>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {sourceTab === 'excel' && (
             <div>
               <div
-                className={`dropzone ${dragOver ? 'dragover' : ''}`}
-                onClick={() => excelInputRef.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  const f = e.dataTransfer.files[0];
-                  if (f) handleFileUpload(f, 'excel');
+                style={{
+                  fontSize: '0.83rem',
+                  color: 'var(--text-muted)',
+                  marginBottom: 6,
+                  fontWeight: 600,
                 }}
               >
-                <div style={{ fontSize: '1.8rem', marginBottom: 6 }}>📊</div>
-                <div style={{ fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
-                  Kéo thả file Excel (.xlsx, .xls, .csv) vào đây hoặc bấm để chọn file
-                </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  Định dạng cột: <strong>Chữ Hán | Nghĩa</strong> (ví dụ: <code>有 | Có</code>,{' '}
-                  <code>多少 | Bao nhiêu</code>) hoặc 4 cột (Chữ Hán | Pinyin | Nghĩa | Bộ thủ)
-                </div>
-                <input
-                  ref={excelInputRef}
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFileUpload(f, 'excel');
-                    e.target.value = '';
-                  }}
-                />
+                Hoặc dán nhiều dòng (hỗ trợ: <code>有 - Có</code>, <code>有 | Có</code>,{' '}
+                <code>有 - yǒu - Có</code>):
               </div>
-              <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
-                <AppButton type="button" className="btn" onClick={handleDownloadSampleExcel}>
-                  ⬇️ File mẫu
+              <AppTextField
+                fullWidth
+                multiline
+                minRows={5}
+                placeholder={'有 - Có\n多少 - Bao nhiêu\n家 - Nhà, gia đình'}
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-input': { padding: '10px 12px', lineHeight: 1.6 } }}
+              />
+              <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
+                <AppButton
+                  type="button"
+                  className="btn"
+                  onClick={handleParseManual}
+                  disabled={!manualText.trim()}
+                >
+                  🔍 Phân tích
                 </AppButton>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {sourceTab === 'word' && (
+        {sourceTab === 'excel' && (
+          <div>
             <div
               className={`dropzone ${dragOver ? 'dragover' : ''}`}
-              onClick={() => wordInputRef.current?.click()}
+              onClick={() => excelInputRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOver(true);
@@ -316,190 +275,242 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 e.preventDefault();
                 setDragOver(false);
                 const f = e.dataTransfer.files[0];
-                if (f) handleFileUpload(f, 'word');
+                if (f) handleFileUpload(f, 'excel');
               }}
             >
-              <div style={{ fontSize: '1.8rem', marginBottom: 6 }}>📄</div>
+              <div style={{ fontSize: '1.8rem', marginBottom: 6 }}>📊</div>
               <div style={{ fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
-                Kéo thả file Word (.docx) vào đây hoặc bấm để chọn file
+                Kéo thả file Excel (.xlsx, .xls, .csv) vào đây hoặc bấm để chọn file
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Hỗ trợ từng dòng <code>有 - Có</code>, <code>多少 - Bao nhiêu</code> hoặc bảng 2
-                cột trong Word
+                Định dạng cột: <strong>Chữ Hán | Nghĩa</strong> (ví dụ: <code>有 | Có</code>,{' '}
+                <code>多少 | Bao nhiêu</code>) hoặc 4 cột (Chữ Hán | Pinyin | Nghĩa | Bộ thủ)
               </div>
               <input
-                ref={wordInputRef}
+                ref={excelInputRef}
                 type="file"
-                accept=".docx"
+                accept=".xlsx,.xls,.csv"
                 style={{ display: 'none' }}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) handleFileUpload(f, 'word');
+                  if (f) handleFileUpload(f, 'excel');
                   e.target.value = '';
                 }}
               />
             </div>
-          )}
-
-          {errorMsg && (
-            <div
-              style={{
-                marginTop: 12,
-                padding: '10px 14px',
-                background: 'var(--red-bg)',
-                color: 'var(--red-text)',
-                border: '1px solid var(--red-border)',
-                borderRadius: 8,
-                fontSize: '0.86rem',
-                fontWeight: 600,
-              }}
-            >
-              ⚠️ {errorMsg}
-            </div>
-          )}
-
-          {previewRows.length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                }}
-              >
-                <strong style={{ fontSize: '0.9rem', color: 'var(--primary)' }}>
-                  Xem trước danh sách ({previewRows.length} từ):
-                </strong>
-                <AppButton className="btn btn-danger" onClick={() => setPreviewRows([])}>
-                  🗑️ Xóa tạm
-                </AppButton>
-              </div>
-
-              <div className="preview-table-wrap">
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell component="th" style={{ width: 42, textAlign: 'center' }}>#</TableCell>
-                      <TableCell component="th" style={{ width: 110 }}>Chữ Hán</TableCell>
-                      <TableCell component="th" style={{ width: 130 }}>Pinyin</TableCell>
-                      <TableCell component="th">Nghĩa tiếng Việt</TableCell>
-                      <TableCell component="th">Bộ thủ</TableCell>
-                      <TableCell component="th" style={{ width: 52, textAlign: 'center' }}>Xóa</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {pageItems.map((row, idx) => {
-                      const rowIndex = pageStart + idx;
-                      return (
-                        <TableRow key={rowIndex}>
-                          <TableCell style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                            {rowIndex + 1}
-                          </TableCell>
-                          <TableCell>
-                            <input
-                              className="preview-input hanzi-font"
-                              style={{ fontWeight: 700, fontSize: '1.05rem' }}
-                              value={row.hanzi}
-                              onChange={(e) => updatePreviewRow(rowIndex, 'hanzi', e.target.value)}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <input
-                              className="preview-input"
-                              style={{ fontStyle: 'italic' }}
-                              value={row.pinyin}
-                              onChange={(e) => updatePreviewRow(rowIndex, 'pinyin', e.target.value)}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <input
-                              className="preview-input"
-                              value={row.meaning}
-                              onChange={(e) => updatePreviewRow(rowIndex, 'meaning', e.target.value)}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <input
-                              className="preview-input"
-                              value={row.radicals}
-                              placeholder="vd: bộ nguyệt (月)"
-                              onChange={(e) =>
-                                updatePreviewRow(rowIndex, 'radicals', e.target.value)
-                              }
-                            />
-                          </TableCell>
-                          <TableCell style={{ textAlign: 'center' }}>
-                            <button
-                              className="row-delete-btn"
-                              onClick={() => removePreviewRow(rowIndex)}
-                              title="Xóa dòng"
-                            >
-                              ✕
-                            </button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              <TablePagination
-                page={page}
-                pageSize={pageSize}
-                total={previewRows.length}
-                onPageChange={setPage}
-                onPageSizeChange={setPageSize}
-                itemLabel="từ"
-              />
-            </div>
-          )}
-
-          <div
-            style={{
-              marginTop: 18,
-              paddingTop: 14,
-              borderTop: '1px solid var(--border)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <div style={{ display: 'flex', gap: 14, alignItems: 'center', fontSize: '0.86rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input
-                  type="radio"
-                  name="saveMode"
-                  checked={saveMode === 'append'}
-                  onChange={() => setSaveMode('append')}
-                />
-                Thêm nối tiếp vào bài
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input
-                  type="radio"
-                  name="saveMode"
-                  checked={saveMode === 'replace'}
-                  onChange={() => setSaveMode('replace')}
-                />
-                Thay thế toàn bộ bài
-              </label>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8 }}>
-              <AppButton className="btn" onClick={onClose}>
-                Hủy
-              </AppButton>
-              <AppButton className="btn btn-primary" onClick={handleConfirmSave}>
-                💾 Lưu ({previewRows.length > 0 ? previewRows.length : 'văn bản'})
+            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
+              <AppButton type="button" className="btn" onClick={handleDownloadSampleExcel}>
+                ⬇️ File mẫu
               </AppButton>
             </div>
           </div>
+        )}
+
+        {sourceTab === 'word' && (
+          <div
+            className={`dropzone ${dragOver ? 'dragover' : ''}`}
+            onClick={() => wordInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const f = e.dataTransfer.files[0];
+              if (f) handleFileUpload(f, 'word');
+            }}
+          >
+            <div style={{ fontSize: '1.8rem', marginBottom: 6 }}>📄</div>
+            <div style={{ fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
+              Kéo thả file Word (.docx) vào đây hoặc bấm để chọn file
+            </div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Hỗ trợ từng dòng <code>有 - Có</code>, <code>多少 - Bao nhiêu</code> hoặc bảng 2
+              cột trong Word
+            </div>
+            <input
+              ref={wordInputRef}
+              type="file"
+              accept=".docx"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFileUpload(f, 'word');
+                e.target.value = '';
+              }}
+            />
+          </div>
+        )}
+
+        {errorMsg && (
+          <div
+            style={{
+              marginTop: 12,
+              padding: '10px 14px',
+              background: 'var(--red-bg)',
+              color: 'var(--red-text)',
+              border: '1px solid var(--red-border)',
+              borderRadius: 8,
+              fontSize: '0.86rem',
+              fontWeight: 600,
+            }}
+          >
+            ⚠️ {errorMsg}
+          </div>
+        )}
+
+        {previewRows.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <strong style={{ fontSize: '0.9rem', color: 'var(--primary)' }}>
+                Xem trước danh sách ({previewRows.length} từ):
+              </strong>
+              <AppButton className="btn btn-danger" onClick={() => setPreviewRows([])}>
+                🗑️ Xóa tạm
+              </AppButton>
+            </div>
+
+            <div className="preview-table-wrap">
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell component="th" style={{ width: 42, textAlign: 'center' }}>#</TableCell>
+                    <TableCell component="th" style={{ width: 110 }}>Chữ Hán</TableCell>
+                    <TableCell component="th" style={{ width: 130 }}>Pinyin</TableCell>
+                    <TableCell component="th">Nghĩa tiếng Việt</TableCell>
+                    <TableCell component="th">Bộ thủ</TableCell>
+                    <TableCell component="th" style={{ width: 52, textAlign: 'center' }}>Xóa</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {pageItems.map((row, idx) => {
+                    const rowIndex = pageStart + idx;
+                    return (
+                      <TableRow key={rowIndex}>
+                        <TableCell style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                          {rowIndex + 1}
+                        </TableCell>
+                        <TableCell>
+                          <AppTextField
+                            fullWidth
+                            value={row.hanzi}
+                            onChange={(e) => updatePreviewRow(rowIndex, 'hanzi', e.target.value)}
+                            sx={cellInputSx}
+                            slotProps={{
+                              htmlInput: {
+                                className: 'hanzi-font',
+                                style: { fontWeight: 700, fontSize: '1.05rem' },
+                              },
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <AppTextField
+                            fullWidth
+                            value={row.pinyin}
+                            onChange={(e) => updatePreviewRow(rowIndex, 'pinyin', e.target.value)}
+                            sx={cellInputSx}
+                            slotProps={{ htmlInput: { style: { fontStyle: 'italic' } } }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <AppTextField
+                            fullWidth
+                            value={row.meaning}
+                            onChange={(e) => updatePreviewRow(rowIndex, 'meaning', e.target.value)}
+                            sx={cellInputSx}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <AppTextField
+                            fullWidth
+                            value={row.radicals}
+                            placeholder="vd: bộ nguyệt (月)"
+                            onChange={(e) =>
+                              updatePreviewRow(rowIndex, 'radicals', e.target.value)
+                            }
+                            sx={cellInputSx}
+                          />
+                        </TableCell>
+                        <TableCell style={{ textAlign: 'center' }}>
+                          <button
+                            className="row-delete-btn"
+                            onClick={() => removePreviewRow(rowIndex)}
+                            title="Xóa dòng"
+                          >
+                            ✕
+                          </button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={previewRows.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="từ"
+            />
+          </div>
+        )}
+
+        <div
+          style={{
+            marginTop: 18,
+            paddingTop: 14,
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', fontSize: '0.86rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="saveMode"
+                checked={saveMode === 'append'}
+                onChange={() => setSaveMode('append')}
+              />
+              Thêm nối tiếp vào bài
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="saveMode"
+                checked={saveMode === 'replace'}
+                onChange={() => setSaveMode('replace')}
+              />
+              Thay thế toàn bộ bài
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <AppButton className="btn" onClick={onClose}>
+              Hủy
+            </AppButton>
+            <AppButton className="btn btn-primary" onClick={handleConfirmSave}>
+              💾 Lưu ({previewRows.length > 0 ? previewRows.length : 'văn bản'})
+            </AppButton>
+          </div>
         </div>
       </div>
-    </div>
+    </AppDialog>
   );
 };

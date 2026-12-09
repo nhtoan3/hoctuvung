@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Lesson } from '../types';
 import { AppButton } from '../ui/AppButton';
+import { AppDialog } from '../ui/AppDialog';
 
 interface MixedQuizLessonSelectorProps {
   isOpen: boolean;
@@ -51,74 +52,66 @@ export const MixedQuizLessonSelector: React.FC<MixedQuizLessonSelectorProps> = (
   };
 
   return (
-    <div className="modal-backdrop open" onClick={onClose}>
-      <div
-        className="modal-dialog"
-        role="dialog"
-        aria-modal="true"
-        style={{ maxWidth: 560 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
-            🎲 Chọn bài trộn
-          </h2>
-          <button className="modal-close-btn" onClick={onClose} aria-label="Đóng" type="button">
-            ✕
-          </button>
-        </div>
-
-        <div className="modal-body">
-          <p className="modal-hint">
-            Chọn một hoặc nhiều bài học. Các từ vựng sẽ được trộn ngẫu nhiên.
-          </p>
-
-          {selectedIds.size > 0 && (
-            <div className="mixed-quiz-summary">
-              <span>✅ Đã chọn <strong>{selectedIds.size}</strong> bài</span>
-              <span>📝 Tổng <strong>{totalItems}</strong> từ vựng</span>
-            </div>
-          )}
-
-          <div className="lesson-selector-list">
-            {lessons.map((lesson) => {
-              const isSelected = selectedIds.has(lesson.id);
-              const itemCount = lesson.items?.length || 0;
-              return (
-                <label
-                  key={lesson.id}
-                  className={`lesson-selector-item ${isSelected ? 'selected' : ''}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => toggleLesson(lesson.id)}
-                  />
-                  <span className="lesson-selector-name">{lesson.name}</span>
-                  <span className="lesson-selector-count">{itemCount} từ</span>
-                </label>
-              );
-            })}
-          </div>
-
-          {lessons.length === 0 && (
-            <p className="empty-hint">Bạn chưa có bài học nào để trộn.</p>
-          )}
-        </div>
-
-        <div className="modal-footer">
-          <AppButton className="btn" onClick={onClose}>
-            Hủy
-          </AppButton>
-          <AppButton
-            className="btn btn-primary"
-            onClick={handleStart}
-            disabled={selectedIds.size === 0}
-          >
-            {selectedIds.size > 0 ? `Bắt đầu (${selectedIds.size})` : 'Chọn bài'}
-          </AppButton>
-        </div>
+    <AppDialog open onClose={onClose} width={560} role="dialog">
+      <div className="modal-header">
+        <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
+          🎲 Chọn bài trộn
+        </h2>
+        <button className="modal-close-btn" onClick={onClose} aria-label="Đóng" type="button">
+          ✕
+        </button>
       </div>
-    </div>
+
+      <div className="modal-body">
+        <p className="modal-hint">
+          Chọn một hoặc nhiều bài học. Các từ vựng sẽ được trộn ngẫu nhiên.
+        </p>
+
+        {selectedIds.size > 0 && (
+          <div className="mixed-quiz-summary">
+            <span>✅ Đã chọn <strong>{selectedIds.size}</strong> bài</span>
+            <span>📝 Tổng <strong>{totalItems}</strong> từ vựng</span>
+          </div>
+        )}
+
+        <div className="lesson-selector-list">
+          {lessons.map((lesson) => {
+            const isSelected = selectedIds.has(lesson.id);
+            const itemCount = lesson.items?.length || 0;
+            return (
+              <label
+                key={lesson.id}
+                className={`lesson-selector-item ${isSelected ? 'selected' : ''}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  onChange={() => toggleLesson(lesson.id)}
+                />
+                <span className="lesson-selector-name">{lesson.name}</span>
+                <span className="lesson-selector-count">{itemCount} từ</span>
+              </label>
+            );
+          })}
+        </div>
+
+        {lessons.length === 0 && (
+          <p className="empty-hint">Bạn chưa có bài học nào để trộn.</p>
+        )}
+      </div>
+
+      <div className="modal-footer">
+        <AppButton className="btn" onClick={onClose}>
+          Hủy
+        </AppButton>
+        <AppButton
+          className="btn btn-primary"
+          onClick={handleStart}
+          disabled={selectedIds.size === 0}
+        >
+          {selectedIds.size > 0 ? `Bắt đầu (${selectedIds.size})` : 'Chọn bài'}
+        </AppButton>
+      </div>
+    </AppDialog>
   );
 };

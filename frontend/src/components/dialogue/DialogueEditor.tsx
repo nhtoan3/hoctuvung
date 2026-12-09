@@ -3,6 +3,7 @@ import { DialogueContent, DialogueTurn } from '../../types';
 import { generatePinyin } from '../../utils/chineseHelpers';
 import { translateDialogueLines } from '../../utils/apiClient';
 import { AppButton } from '../../ui/AppButton';
+import { AppTextField } from '../../ui/AppTextField';
 
 interface DialogueEditorProps {
   value: DialogueContent;
@@ -184,9 +185,9 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
         <div className="dialogue-editor-meta">
           <label className="dialogue-field">
             <span>Tiêu đề phụ</span>
-            <input
+            <AppTextField
               type="text"
-              className="preview-input"
+              fullWidth
               value={draft.title || ''}
               placeholder="vd: Mua sắm ở chợ"
               onChange={(e) => apply({ ...draft, title: e.target.value })}
@@ -194,9 +195,9 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
           </label>
           <label className="dialogue-field">
             <span>Bối cảnh</span>
-            <input
+            <AppTextField
               type="text"
-              className="preview-input"
+              fullWidth
               value={draft.scenario || ''}
               placeholder="vd: Hai người mua táo ở chợ"
               onChange={(e) => apply({ ...draft, scenario: e.target.value })}
@@ -204,9 +205,9 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
           </label>
           <label className="dialogue-field dialogue-field-narrow">
             <span>Trình độ</span>
-            <input
+            <AppTextField
               type="text"
-              className="preview-input"
+              fullWidth
               value={draft.level || ''}
               placeholder="vd: HSK2"
               onChange={(e) => apply({ ...draft, level: e.target.value })}
@@ -250,11 +251,14 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
             Mỗi dòng theo dạng <code>Tên nhân vật: câu tiếng Trung</code>. Dòng không có dấu hai
             chấm sẽ được nối vào lượt ngay trước.
           </p>
-          <textarea
-            className="preview-input hanzi-font dialogue-bulk-input"
-            rows={7}
+          <AppTextField
+            fullWidth
+            multiline
+            minRows={7}
             value={bulkText}
             placeholder={'A: 你好吗？\nB: 我很好，谢谢！'}
+            slotProps={{ htmlInput: { className: 'hanzi-font' } }}
+            sx={{ '& .MuiOutlinedInput-input': { fontSize: '0.95rem', lineHeight: 1.6 } }}
             onChange={(e) => {
               setBulkText(e.target.value);
               if (bulkError) setBulkError('');
@@ -312,13 +316,16 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
             <li key={turn.id} className="dialogue-edit-row">
               <div className="dialogue-edit-row-head">
                 <span className="dialogue-edit-index">#{index + 1}</span>
-                <input
+                <AppTextField
                   type="text"
-                  className="preview-input dialogue-speaker-input"
                   value={turn.speaker}
                   placeholder="A"
                   onChange={(e) => updateTurn(turn.id, { speaker: e.target.value })}
                   title="Nhãn người nói"
+                  sx={{
+                    width: 80,
+                    '& .MuiOutlinedInput-input': { padding: '6px 8px', textAlign: 'center' },
+                  }}
                 />
                 <div className="dialogue-edit-row-actions">
                   <AppButton
@@ -360,11 +367,13 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
               </div>
               <label className="dialogue-field">
                 <span>Chữ Hán</span>
-                <textarea
-                  className="preview-input hanzi-font"
-                  rows={2}
+                <AppTextField
+                  fullWidth
+                  multiline
+                  minRows={2}
                   value={turn.hanzi}
                   placeholder="vd: 你好！苹果多少钱一斤？"
+                  slotProps={{ htmlInput: { className: 'hanzi-font' } }}
                   onChange={(e) => updateTurn(turn.id, { hanzi: e.target.value })}
                 />
               </label>
@@ -372,12 +381,12 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                 <label className="dialogue-field">
                   <span>Pinyin</span>
                   <div className="dialogue-pinyin-input">
-                    <input
+                    <AppTextField
                       type="text"
-                      className="preview-input"
                       value={turn.pinyin}
                       placeholder="nǐ hǎo! píngguǒ duōshǎo qián yì jīn?"
                       onChange={(e) => updateTurn(turn.id, { pinyin: e.target.value })}
+                      sx={{ flex: 1, minWidth: 0 }}
                     />
                     <AppButton
                       type="button"
@@ -392,9 +401,9 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
                 </label>
                 <label className="dialogue-field">
                   <span>Nghĩa tiếng Việt</span>
-                  <input
+                  <AppTextField
                     type="text"
-                    className="preview-input"
+                    fullWidth
                     value={turn.meaning}
                     placeholder="vd: Xin chào! Táo bao nhiêu tiền một cân?"
                     onChange={(e) => updateTurn(turn.id, { meaning: e.target.value })}

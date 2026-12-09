@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppButton } from '../ui/AppButton';
+import { AppSelect } from '../ui/AppSelect';
 
 interface TablePaginationProps {
   /** Trang hiện tại, bắt đầu từ 1. */
@@ -42,17 +43,19 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
         {onPageSizeChange && (
           <label className="pagination-size">
             Số dòng:
-            <select
-              value={pageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+            <AppSelect
+              value={String(pageSize)}
+              onChange={(value) => onPageSizeChange(Number(value))}
+              options={pageSizeOptions.map((size) => ({
+                value: String(size),
+                label: size <= 0 ? 'Tất cả' : String(size),
+              }))}
               aria-label="Số dòng mỗi trang"
-            >
-              {pageSizeOptions.map((size) => (
-                <option key={size} value={size}>
-                  {size <= 0 ? 'Tất cả' : size}
-                </option>
-              ))}
-            </select>
+              sx={{
+                minWidth: 78,
+                '& .MuiSelect-select': { padding: '4px 8px', fontSize: '0.82rem' },
+              }}
+            />
           </label>
         )}
         <AppButton

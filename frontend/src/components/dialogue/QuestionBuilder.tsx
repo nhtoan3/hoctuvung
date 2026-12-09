@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DialogueQuestion, DialogueQuestionType } from '../../types';
 import { AppButton } from '../../ui/AppButton';
+import { AppSelect } from '../../ui/AppSelect';
+import { AppTextField } from '../../ui/AppTextField';
 
 interface QuestionBuilderProps {
   value: DialogueQuestion[];
@@ -185,12 +187,12 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                 title="Đáp án đúng"
               />
             )}
-            <input
+            <AppTextField
               type="text"
-              className="preview-input"
               value={option}
               placeholder={`Lựa chọn ${index + 1}`}
               onChange={(e) => updateOption(index, e.target.value)}
+              sx={{ flex: 1 }}
             />
             {(question.type === 'single_choice' || question.type === 'multi_choice') && (
               <AppButton
@@ -255,11 +257,15 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
             <li key={question.id} className="qb-card">
               <div className="qb-card-head">
                 <span className="qb-index">#{index + 1}</span>
-                <select
-                  className="preview-input qb-type-select"
+                <AppSelect
                   value={question.type}
-                  onChange={(e) => {
-                    const type = e.target.value as DialogueQuestionType;
+                  sx={{ flex: 1, minWidth: 170 }}
+                  options={(Object.keys(TYPE_LABELS) as DialogueQuestionType[]).map((type) => ({
+                    value: type,
+                    label: TYPE_LABELS[type],
+                  }))}
+                  onChange={(value) => {
+                    const type = value as DialogueQuestionType;
                     const replacement = createQuestion(type, question.id);
                     update(question.id, {
                       ...replacement,
@@ -267,21 +273,15 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                       points: question.points,
                     });
                   }}
-                >
-                  {(Object.keys(TYPE_LABELS) as DialogueQuestionType[]).map((type) => (
-                    <option key={type} value={type}>
-                      {TYPE_LABELS[type]}
-                    </option>
-                  ))}
-                </select>
+                />
                 <label className="qb-points">
                   Điểm
-                  <input
+                  <AppTextField
                     type="number"
-                    min={1}
-                    className="preview-input"
                     value={question.points ?? 10}
                     onChange={(e) => update(question.id, { points: Number(e.target.value) })}
+                    sx={{ width: 76 }}
+                    slotProps={{ htmlInput: { min: 1 } }}
                   />
                 </label>
                 <div className="qb-card-actions">
@@ -316,9 +316,10 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
 
               <label className="dialogue-field">
                 <span>Câu hỏi</span>
-                <textarea
-                  className="preview-input"
-                  rows={2}
+                <AppTextField
+                  fullWidth
+                  multiline
+                  minRows={2}
                   value={question.prompt}
                   placeholder="vd: Người mua hỏi giá loại quả gì?"
                   onChange={(e) => update(question.id, { prompt: e.target.value })}
@@ -334,9 +335,9 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
               {question.type === 'fill_blank' && (
                 <label className="dialogue-field">
                   <span>Đáp án đúng (nhiều đáp án cách nhau bằng |)</span>
-                  <input
+                  <AppTextField
                     type="text"
-                    className="preview-input"
+                    fullWidth
                     value={stringList(question.answer).join(' | ')}
                     placeholder="vd: 苹果 | táo"
                     onChange={(e) =>
@@ -352,9 +353,9 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                 <>
                   <label className="dialogue-field">
                     <span>Đáp án gợi ý (tuỳ chọn)</span>
-                    <input
+                    <AppTextField
                       type="text"
-                      className="preview-input"
+                      fullWidth
                       value={typeof question.answer === 'string' ? question.answer : ''}
                       placeholder="vd: Vì mua nhiều"
                       onChange={(e) => update(question.id, { answer: e.target.value })}
@@ -362,9 +363,10 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
                   </label>
                   <label className="dialogue-field">
                     <span>Rubric chấm điểm (dùng cho AI ở Phase C)</span>
-                    <textarea
-                      className="preview-input"
-                      rows={2}
+                    <AppTextField
+                      fullWidth
+                      multiline
+                      minRows={2}
                       value={question.rubric || ''}
                       placeholder="vd: Chấp nhận mọi câu nêu ý 'mua số lượng nhiều'."
                       onChange={(e) => update(question.id, { rubric: e.target.value })}
@@ -375,9 +377,9 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
 
               <label className="dialogue-field">
                 <span>Giải thích (hiện sau khi chấm)</span>
-                <input
+                <AppTextField
                   type="text"
-                  className="preview-input"
+                  fullWidth
                   value={question.explanation || ''}
                   placeholder="vd: Câu 1 nhắc '苹果' = táo"
                   onChange={(e) => update(question.id, { explanation: e.target.value })}

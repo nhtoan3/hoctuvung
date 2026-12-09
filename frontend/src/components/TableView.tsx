@@ -4,6 +4,7 @@ import { ProgressRing } from './ProgressRing';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
+import { AppTextField } from '../ui/AppTextField';
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 
 interface TableViewProps {
@@ -198,9 +199,9 @@ export const TableView: React.FC<TableViewProps> = ({
     <section>
       <div className="toolbar-card">
         <div className="toolbar-group">
-          <input
+          <AppTextField
             type="text"
-            className="search-input"
+            sx={{ minWidth: 240 }}
             placeholder="Tìm chữ Hán, pinyin, nghĩa, bộ thủ..."
             value={searchQuery}
             onChange={(e) => {

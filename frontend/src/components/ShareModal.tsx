@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ShareUser } from '../types';
 import { fetchShareUsers } from '../utils/apiClient';
 import { AppButton } from '../ui/AppButton';
+import { AppDialog } from '../ui/AppDialog';
+import { AppTextField } from '../ui/AppTextField';
 
 type ShareMode = 'private' | 'public' | 'users';
 
@@ -83,15 +85,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     };
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
-
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return users;
@@ -150,20 +143,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   );
 
   return (
-    <div
-      className="modal-backdrop open"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
+    <AppDialog
+      open
+      onClose={() => {
+        if (!busy) onClose();
       }}
+      width={540}
+      role="dialog"
+      labelledBy="share-modal-title"
     >
-      <div
-        className="modal-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-modal-title"
-        style={{ maxWidth: 540 }}
-      >
-        <div className="modal-header">
+      <div className="modal-header">
           <div>
             <h2
               id="share-modal-title"
@@ -187,10 +176,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
           {mode === 'users' && (
             <div className="share-user-panel">
-              <input
+              <AppTextField
+                fullWidth
                 type="text"
-                className="preview-input"
-                style={{ width: '100%', padding: '9px 11px' }}
                 placeholder="Tìm theo tên đăng nhập hoặc email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -244,8 +232,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               {busy ? 'Đang lưu…' : 'Lưu'}
             </AppButton>
           </div>
-        </div>
       </div>
-    </div>
+    </AppDialog>
   );
 };

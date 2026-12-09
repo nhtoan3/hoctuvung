@@ -8,7 +8,9 @@ import {
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
-import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { AppSelect } from '../ui/AppSelect';
+import { AppTextField } from '../ui/AppTextField';
+import { Table, TableBody, TableCell, TableHead, TableRow, Alert } from '@mui/material';
 
 interface UserManagerProps {
   /** Tài khoản admin đang đăng nhập — không cho tự xóa/tự khóa. */
@@ -190,12 +192,13 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
       </div>
 
       {(error || notice) && (
-        <div className={error ? 'sync-error-banner' : 'info-banner'}>
-          <span>{error ? `⚠️ ${error}` : `✅ ${notice}`}</span>
-          <AppButton className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
-            Đóng
-          </AppButton>
-        </div>
+        <Alert
+          severity={error ? 'error' : 'success'}
+          onClose={() => (error ? setError('') : setNotice(''))}
+          sx={{ mb: 2 }}
+        >
+          {error || notice}
+        </Alert>
       )}
 
       <div className="admin-user-grid">
@@ -208,12 +211,12 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             <label className="auth-label" htmlFor="user-username">
               Tên đăng nhập *
             </label>
-            <input
+            <AppTextField
               id="user-username"
-              className="preview-input"
+              fullWidth
               value={form.username}
-              maxLength={50}
               placeholder="ví dụ: an.nguyen"
+              slotProps={{ htmlInput: { maxLength: 50 } }}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
             />
           </div>
@@ -222,13 +225,13 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             <label className="auth-label" htmlFor="user-email">
               Email
             </label>
-            <input
+            <AppTextField
               id="user-email"
+              fullWidth
               type="email"
-              className="preview-input"
               value={form.email}
-              maxLength={200}
               placeholder="ví dụ: an@example.com"
+              slotProps={{ htmlInput: { maxLength: 200 } }}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
@@ -237,10 +240,10 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             <label className="auth-label" htmlFor="user-password">
               Mật khẩu {form.id ? '(để trống nếu giữ nguyên)' : '*'}
             </label>
-            <input
+            <AppTextField
               id="user-password"
+              fullWidth
               type="password"
-              className="preview-input"
               value={form.password}
               placeholder="ít nhất 6 ký tự"
               autoComplete="new-password"
@@ -252,16 +255,17 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             <label className="auth-label" htmlFor="user-role">
               Vai trò
             </label>
-            <select
+            <AppSelect
               id="user-role"
-              className="preview-input"
+              fullWidth
               value={form.role}
               disabled={isSelf}
-              onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
-            >
-              <option value="user">Người dùng</option>
-              <option value="admin">Admin</option>
-            </select>
+              options={[
+                { value: 'user', label: 'Người dùng' },
+                { value: 'admin', label: 'Admin' },
+              ]}
+              onChange={(value) => setForm({ ...form, role: value as UserRole })}
+            />
           </div>
 
           <label className="admin-checkbox-row">
@@ -306,9 +310,9 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
           </div>
 
           <div className="toolbar-group" style={{ marginBottom: 10 }}>
-            <input
+            <AppTextField
               type="text"
-              className="search-input"
+              sx={{ minWidth: 240 }}
               placeholder="Tìm tên đăng nhập, email, vai trò…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

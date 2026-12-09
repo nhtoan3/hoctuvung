@@ -10,7 +10,8 @@ import { applyRadicals, refreshRadicals } from '../utils/radicalLibrary';
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
-import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { AppTextField } from '../ui/AppTextField';
+import { Table, TableBody, TableCell, TableHead, TableRow, Alert } from '@mui/material';
 
 interface RadicalManagerProps {
   onClose: () => void;
@@ -307,12 +308,13 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
       </div>
 
       {(error || notice) && (
-        <div className={error ? 'sync-error-banner' : 'info-banner'}>
-          <span>{error ? `⚠️ ${error}` : `✅ ${notice}`}</span>
-          <AppButton className="btn" onClick={() => (error ? setError('') : setNotice(''))}>
-            Đóng
-          </AppButton>
-        </div>
+        <Alert
+          severity={error ? 'error' : 'success'}
+          onClose={() => (error ? setError('') : setNotice(''))}
+          sx={{ mb: 2 }}
+        >
+          {error || notice}
+        </Alert>
       )}
 
       <div className="radical-admin-grid">
@@ -325,12 +327,12 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             <label className="auth-label" htmlFor="radical-char">
               Bộ thủ *
             </label>
-            <input
+            <AppTextField
               id="radical-char"
-              className="preview-input"
+              fullWidth
               value={form.radical}
-              maxLength={8}
               placeholder="ví dụ: 水"
+              slotProps={{ htmlInput: { maxLength: 8 } }}
               onChange={(e) => setForm({ ...form, radical: e.target.value })}
             />
           </div>
@@ -339,9 +341,9 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             <label className="auth-label" htmlFor="radical-variants">
               Biến thể
             </label>
-            <input
+            <AppTextField
               id="radical-variants"
-              className="preview-input"
+              fullWidth
               value={form.variants}
               placeholder="ví dụ: 氵, 氺"
               onChange={(e) => setForm({ ...form, variants: e.target.value })}
@@ -352,9 +354,9 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             <label className="auth-label" htmlFor="radical-name">
               Tên Hán Việt *
             </label>
-            <input
+            <AppTextField
               id="radical-name"
-              className="preview-input"
+              fullWidth
               value={form.name}
               placeholder="ví dụ: thủy"
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -365,10 +367,11 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             <label className="auth-label" htmlFor="radical-meaning">
               Ý nghĩa cốt lõi
             </label>
-            <textarea
+            <AppTextField
               id="radical-meaning"
-              className="preview-input"
-              rows={2}
+              fullWidth
+              multiline
+              minRows={2}
               value={form.meaning}
               placeholder="ví dụ: nước"
               onChange={(e) => setForm({ ...form, meaning: e.target.value })}
@@ -423,9 +426,10 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
             />
           </div>
 
-          <textarea
-            className="preview-input"
-            rows={5}
+          <AppTextField
+            fullWidth
+            multiline
+            minRows={5}
             value={manualText}
             placeholder={'Dán mỗi dòng một bộ thủ, ví dụ:\n日 |  | nhật | mặt trời\n水 | 氵 | thủy | nước'}
             onChange={(e) => {
@@ -463,9 +467,9 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
         </div>
 
         <div className="toolbar-group" style={{ marginBottom: 10 }}>
-          <input
+          <AppTextField
             type="text"
-            className="search-input"
+            sx={{ minWidth: 240 }}
             placeholder="Tìm bộ thủ, biến thể, tên hoặc nghĩa…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

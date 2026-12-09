@@ -11,6 +11,7 @@ import {
   submitDialogueAttempt,
 } from '../../utils/apiClient';
 import { AppButton } from '../../ui/AppButton';
+import { AppTextField } from '../../ui/AppTextField';
 
 interface DialogueQuizViewProps {
   questions: DialogueQuestion[];
@@ -241,9 +242,9 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
               )}
 
               {question.type === 'fill_blank' && (
-                <input
+                <AppTextField
                   type="text"
-                  className="preview-input"
+                  fullWidth
                   value={typeof value === 'string' ? value : ''}
                   placeholder="Nhập đáp án..."
                   disabled={Boolean(result)}
@@ -252,9 +253,10 @@ export const DialogueQuizView: React.FC<DialogueQuizViewProps> = ({
               )}
 
               {question.type === 'short_answer' && (
-                <textarea
-                  className="preview-input"
-                  rows={3}
+                <AppTextField
+                  fullWidth
+                  multiline
+                  minRows={3}
                   value={typeof value === 'string' ? value : ''}
                   placeholder="Trả lời bằng tiếng Việt hoặc tiếng Trung..."
                   disabled={Boolean(result)}

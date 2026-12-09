@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { AppButton } from '../ui/AppButton';
+import { AppDialog } from '../ui/AppDialog';
 
 export type ConfirmResult = 'confirm' | 'cancel' | 'third';
 
@@ -45,89 +46,73 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     return () => window.clearTimeout(timer);
   }, [isOpen, danger, cancelLabel]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onCancel]);
-
   if (!isOpen) return null;
 
   return (
-    <div
-      className="modal-backdrop open"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
+    <AppDialog
+      open
+      onClose={onCancel}
+      width={460}
+      role="alertdialog"
+      labelledBy="confirm-modal-title"
     >
-      <div
-        className="modal-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-modal-title"
-        style={{ maxWidth: 460 }}
-      >
-        <div className="modal-header">
-          <h2
-            id="confirm-modal-title"
-            style={{ fontSize: '1.06rem', color: 'var(--primary)', fontWeight: 700 }}
-          >
-            {title}
-          </h2>
-          <button className="modal-close-btn" onClick={onCancel} title="Đóng" type="button">
-            ✕
-          </button>
-        </div>
+      <div className="modal-header">
+        <h2
+          id="confirm-modal-title"
+          style={{ fontSize: '1.06rem', color: 'var(--primary)', fontWeight: 700 }}
+        >
+          {title}
+        </h2>
+        <button className="modal-close-btn" onClick={onCancel} title="Đóng" type="button">
+          ✕
+        </button>
+      </div>
 
-        <div className="modal-body">
-          {message && (
-            <p
-              style={{
-                fontSize: '0.88rem',
-                lineHeight: 1.55,
-                color: 'var(--text)',
-                whiteSpace: 'pre-line',
-                margin: 0,
-              }}
-            >
-              {message}
-            </p>
-          )}
-
-          <div
+      <div className="modal-body">
+        {message && (
+          <p
             style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginTop: 18,
+              fontSize: '0.88rem',
+              lineHeight: 1.55,
+              color: 'var(--text)',
+              whiteSpace: 'pre-line',
+              margin: 0,
             }}
           >
-            {cancelLabel !== null && (
-              <AppButton ref={cancelRef} type="button" className="btn" onClick={onCancel}>
-                {cancelLabel}
-              </AppButton>
-            )}
-            {thirdLabel && (
-              <AppButton type="button" className="btn" onClick={onThird}>
-                {thirdLabel}
-              </AppButton>
-            )}
-            <AppButton
-              ref={confirmRef}
-              type="button"
-              className={`btn ${danger ? 'btn-danger-solid' : 'btn-primary'}`}
-              style={{ fontWeight: 700 }}
-              onClick={onConfirm}
-            >
-              {confirmLabel}
+            {message}
+          </p>
+        )}
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginTop: 18,
+          }}
+        >
+          {cancelLabel !== null && (
+            <AppButton ref={cancelRef} type="button" className="btn" onClick={onCancel}>
+              {cancelLabel}
             </AppButton>
-          </div>
+          )}
+          {thirdLabel && (
+            <AppButton type="button" className="btn" onClick={onThird}>
+              {thirdLabel}
+            </AppButton>
+          )}
+          <AppButton
+            ref={confirmRef}
+            type="button"
+            className={`btn ${danger ? 'btn-danger-solid' : 'btn-primary'}`}
+            style={{ fontWeight: 700 }}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </AppButton>
         </div>
       </div>
-    </div>
+    </AppDialog>
   );
 };

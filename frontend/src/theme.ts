@@ -158,7 +158,111 @@ export const appTheme = createTheme({
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: 12,
+          borderRadius: 14,
+          border: '1px solid #DCE3E6',
+          borderTop: '4px solid #316A70',
+          backgroundImage: 'none',
+          boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
+        },
+      },
+    },
+    // Ô nhập liệu: giữ đúng độ dày viền / bo góc / màu focus của form cũ.
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          borderRadius: 8,
+          backgroundColor: '#FFFFFF',
+          fontFamily: 'inherit',
+          fontSize: '0.9rem',
+          '& .MuiOutlinedInput-notchedOutline': {
+            borderColor: '#DCE3E6',
+          },
+          '&:hover .MuiOutlinedInput-notchedOutline': {
+            borderColor: '#A9BFC4',
+          },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+            borderColor: '#316A70',
+            borderWidth: 1,
+            boxShadow: '0 0 0 3px rgba(49, 106, 112, 0.12)',
+          },
+          '&.Mui-disabled': {
+            backgroundColor: '#F6F8F9',
+          },
+        },
+        input: {
+          padding: '8px 11px',
+        },
+        sizeSmall: {
+          fontSize: '0.86rem',
+        },
+      },
+    },
+    MuiInputLabel: {
+      styleOverrides: {
+        root: {
+          fontFamily: 'inherit',
+          fontSize: '0.86rem',
+          fontWeight: 600,
+          color: '#566573',
+          '&.Mui-focused': {
+            color: '#316A70',
+          },
+        },
+      },
+    },
+    MuiFormHelperText: {
+      styleOverrides: {
+        root: {
+          fontFamily: 'inherit',
+          fontSize: '0.74rem',
+          marginLeft: 2,
+        },
+      },
+    },
+    MuiSelect: {
+      styleOverrides: {
+        select: {
+          padding: '8px 11px',
+          fontSize: '0.88rem',
+        },
+        icon: {
+          color: '#566573',
+        },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          fontFamily: 'inherit',
+          fontSize: '0.86rem',
+        },
+      },
+    },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: {
+          fontFamily: 'inherit',
+          fontSize: '0.74rem',
+          fontWeight: 500,
+          backgroundColor: '#1C2833',
+          padding: '5px 9px',
+          borderRadius: 6,
+        },
+      },
+    },
+    MuiSnackbar: {
+      styleOverrides: {
+        root: {
+          fontFamily: 'inherit',
+        },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        root: {
+          fontFamily: 'inherit',
+          fontSize: '0.84rem',
+          borderRadius: 8,
         },
       },
     },

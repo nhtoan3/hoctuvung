@@ -7,7 +7,8 @@ import {
 } from '../utils/apiClient';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
-import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { AppTextField } from '../ui/AppTextField';
+import { Table, TableBody, TableCell, TableHead, TableRow, Alert } from '@mui/material';
 
 interface AdminReportsProps {
   onClose: () => void;
@@ -147,23 +148,23 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
           <label className="auth-label" htmlFor="report-from">
             Từ ngày
           </label>
-          <input
+          <AppTextField
             id="report-from"
             type="date"
-            className="preview-input"
             value={from}
             onChange={(e) => applyFilter(() => setFrom(e.target.value))}
+            sx={{ width: 150 }}
           />
 
           <label className="auth-label" htmlFor="report-to">
             Đến ngày
           </label>
-          <input
+          <AppTextField
             id="report-to"
             type="date"
-            className="preview-input"
             value={to}
             onChange={(e) => applyFilter(() => setTo(e.target.value))}
+            sx={{ width: 150 }}
           />
 
           {(from || to) && (
@@ -194,7 +195,11 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
         </div>
       </div>
 
-      {error && <div className="sync-error-banner">⚠️ {error}</div>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       <div className="stat-grid">
         <div className="stat-card">

@@ -3,6 +3,7 @@ import HanziWriter from 'hanzi-writer';
 import { VocabItem } from '../types';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { AppButton } from '../ui/AppButton';
+import { AppDialog } from '../ui/AppDialog';
 
 interface StrokeOrderModalProps {
   item: VocabItem | null;
@@ -410,107 +411,95 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
   if (!item) return null;
 
   return (
-    <div
-      className="modal-backdrop open"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="modal-dialog"
-        role="dialog"
-        aria-modal="true"
-        style={{ maxWidth: 1000 }}
-      >
-        <div className="modal-header">
-          <div className="modal-word-info">
-            <span className="modal-word-hanzi hanzi-font">{item.hanzi}</span>
-            <span className="modal-word-pinyin">{item.pinyin}</span>
-            <span className="modal-word-meaning">— {item.meaning}</span>
-            <button className="audio-btn" onClick={() => onPlayAudio(item.hanzi)}>
-              🔊 Nghe
-            </button>
-          </div>
-          <button className="modal-close-btn" onClick={onClose} title="Đóng">
-            ✕
+    <AppDialog open onClose={onClose} width={1000} role="dialog">
+      <div className="modal-header">
+        <div className="modal-word-info">
+          <span className="modal-word-hanzi hanzi-font">{item.hanzi}</span>
+          <span className="modal-word-pinyin">{item.pinyin}</span>
+          <span className="modal-word-meaning">— {item.meaning}</span>
+          <button className="audio-btn" onClick={() => onPlayAudio(item.hanzi)}>
+            🔊 Nghe
           </button>
         </div>
+        <button className="modal-close-btn" onClick={onClose} title="Đóng">
+          ✕
+        </button>
+      </div>
 
-        <div className="modal-body">
-          <div className="char-selector-bar">
-            <div className="char-selector-left">
-              <span className="char-selector-label">Cả cụm:</span>
-              <span className="stroke-phrase hanzi-font">{chars.join('')}</span>
-              <span className="stroke-count-badge">{chars.length} chữ</span>
-            </div>
-
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <AppButton className="btn" onClick={() => setReplayToken((t) => t + 1)}>
-                ▶️ Viết lại
-              </AppButton>
-              <AppButton
-                className={`btn ${animSpeed !== 0.75 ? 'active' : ''}`}
-                onClick={() => setAnimSpeed((s) => nextSpeed(s))}
-              >
-                🐢 Tốc độ: {formatSpeed(animSpeed)}
-              </AppButton>
-              <AppButton
-                className={`btn ${loop ? 'active' : ''}`}
-                onClick={() => setLoop((v) => !v)}
-                title="Lặp lại"
-              >
-                🔁 Lặp lại
-              </AppButton>
-              <AppButton
-                className={`btn ${highlightRadical ? 'active' : ''}`}
-                onClick={() => setHighlightRadical((v) => !v)}
-                title="Tô màu bộ thủ"
-              >
-                🎨 Bộ thủ
-              </AppButton>
-            </div>
+      <div className="modal-body">
+        <div className="char-selector-bar">
+          <div className="char-selector-left">
+            <span className="char-selector-label">Cả cụm:</span>
+            <span className="stroke-phrase hanzi-font">{chars.join('')}</span>
+            <span className="stroke-count-badge">{chars.length} chữ</span>
           </div>
 
-          <div className="stroke-all-grid">
-            {chars.map((ch, idx) => (
-              <StrokeCharCard
-                key={`${ch}-${idx}`}
-                char={ch}
-                index={idx}
-                speed={animSpeed}
-                highlightRadical={highlightRadical}
-                replayToken={replayToken}
-                loop={loop}
-              />
-            ))}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <AppButton className="btn" onClick={() => setReplayToken((t) => t + 1)}>
+              ▶️ Viết lại
+            </AppButton>
+            <AppButton
+              className={`btn ${animSpeed !== 0.75 ? 'active' : ''}`}
+              onClick={() => setAnimSpeed((s) => nextSpeed(s))}
+            >
+              🐢 Tốc độ: {formatSpeed(animSpeed)}
+            </AppButton>
+            <AppButton
+              className={`btn ${loop ? 'active' : ''}`}
+              onClick={() => setLoop((v) => !v)}
+              title="Lặp lại"
+            >
+              🔁 Lặp lại
+            </AppButton>
+            <AppButton
+              className={`btn ${highlightRadical ? 'active' : ''}`}
+              onClick={() => setHighlightRadical((v) => !v)}
+              title="Tô màu bộ thủ"
+            >
+              🎨 Bộ thủ
+            </AppButton>
+          </div>
+        </div>
+
+        <div className="stroke-all-grid">
+          {chars.map((ch, idx) => (
+            <StrokeCharCard
+              key={`${ch}-${idx}`}
+              char={ch}
+              index={idx}
+              speed={animSpeed}
+              highlightRadical={highlightRadical}
+              replayToken={replayToken}
+              loop={loop}
+            />
+          ))}
+        </div>
+
+        <div className="stroke-footer">
+          <div className="stroke-legend">
+            <span>
+              <i className="legend-dot" style={{ background: '#1C2833' }} />
+              Nét đã viết
+            </span>
+            <span>
+              <i className="legend-dot" style={{ background: '#C0392B' }} />
+              Nét đang viết
+            </span>
+            <span>
+              <i className="legend-circle" />
+              Điểm đặt bút
+            </span>
           </div>
 
-          <div className="stroke-footer">
-            <div className="stroke-legend">
-              <span>
-                <i className="legend-dot" style={{ background: '#1C2833' }} />
-                Nét đã viết
-              </span>
-              <span>
-                <i className="legend-dot" style={{ background: '#C0392B' }} />
-                Nét đang viết
-              </span>
-              <span>
-                <i className="legend-circle" />
-                Điểm đặt bút
-              </span>
-            </div>
-
-            <div className="radical-info-bar">
-              <strong>Bộ thủ cấu tạo:</strong> <RadicalsDisplay radicals={item.radicals} />
-            </div>
-            <div className="standard-note">
-              Chuẩn bút thuận Hán giản thể hiện hành (GB13000.1 / Make Me a Hanzi). Bấm vào từng ô
-              nét để soi điểm đặt bút; bấm "Tập viết" để tự viết trên ô chữ Điền.
-            </div>
+          <div className="radical-info-bar">
+            <strong>Bộ thủ cấu tạo:</strong> <RadicalsDisplay radicals={item.radicals} />
+          </div>
+          <div className="standard-note">
+            Chuẩn bút thuận Hán giản thể hiện hành (GB13000.1 / Make Me a Hanzi). Bấm vào từng ô
+            nét để soi điểm đặt bút; bấm "Tập viết" để tự viết trên ô chữ Điền.
           </div>
         </div>
       </div>
-    </div>
+    </AppDialog>
   );
 };
