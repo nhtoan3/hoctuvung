@@ -18,20 +18,32 @@ function authErrorMessage(err: unknown): string {
   if (/duplicate key|23505|already exists/i.test(message)) {
     return 'Tên đăng nhập này đã có người dùng.';
   }
+  if (/email này đã được dùng/i.test(message)) {
+    return 'Email này đã được dùng cho tài khoản khác.';
+  }
+  if (/đang chờ xác thực/i.test(message)) {
+    return 'Tên đăng nhập hoặc email đang chờ xác thực. Kiểm tra hộp thư hoặc thử lại sau vài phút.';
+  }
+  if (/nhập email hợp lệ/i.test(message)) {
+    return 'Nhập email hợp lệ để nhận mã xác nhận.';
+  }
+  if (/tên đăng nhập vừa được người khác sử dụng/i.test(message)) {
+    return 'Tên đăng nhập vừa được người khác sử dụng. Hãy chọn tên khác.';
+  }
   if (/ít nhất 6 ký tự/i.test(message)) {
     return 'Mật khẩu phải có ít nhất 6 ký tự.';
   }
   if (/ít nhất 3 ký tự/i.test(message)) {
     return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
   }
-  if (/mã xác thực không đúng/i.test(message)) {
-    return 'Mã xác thực không đúng. Kiểm tra lại email.';
+  if (/mã xác nhận không đúng|mã xác thực không đúng/i.test(message)) {
+    return 'Mã không đúng. Kiểm tra lại email.';
   }
   if (/mã đã hết hạn|mã này đã được dùng|nhập sai quá nhiều lần/i.test(message)) {
     return 'Mã đã hết hiệu lực. Bấm "Gửi lại mã" để nhận mã mới.';
   }
-  if (/phiên xác thực/i.test(message)) {
-    return 'Phiên xác thực đã hết hạn. Hãy đăng nhập lại.';
+  if (/phiên xác thực|phiên đăng ký/i.test(message)) {
+    return 'Phiên đã hết hạn. Hãy thử lại từ đầu.';
   }
   if (/gửi được mã xác thực|gmail/i.test(message)) {
     return 'Không gửi được mã xác thực tới email. Thử lại sau ít phút.';
@@ -70,6 +82,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [info, setInfo] = useState('');
   const [resendIn, setResendIn] = useState(0);
 
+  const isRegisterStep = twoFactor?.purpose === 'register';
   const step: 'credentials' | 'otp' = twoFactor ? 'otp' : 'credentials';
 
   useEffect(() => {
@@ -115,6 +128,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     }
     if (password.length < 6) {
       setError('Mật khẩu phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (mode === 'signup' && twoFactorEnabled && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email.trim())) {
+      setError('Nhập email hợp lệ để nhận mã xác nhận.');
       return;
     }
 
@@ -183,14 +200,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <div>
             <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
               {step === 'otp'
-                ? '🔐 Xác thực 2 lớp'
+                ? isRegisterStep
+                  ? '✅ Xác nhận email'
+                  : '🔐 Xác thực 2 lớp'
                 : mode === 'login'
                   ? '👤 Đăng nhập'
                   : '✨ Tạo tài khoản'}
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               {step === 'otp'
-                ? 'Nhập mã xác thực đã gửi tới email của bạn.'
+                ? isRegisterStep
+                  ? 'Nhập mã xác nhận để hoàn tất tạo tài khoản.'
+                  : 'Nhập mã xác thực đã gửi tới email của bạn.'
                 : 'Lưu bài học riêng và đồng bộ trên mọi thiết bị.'}
             </p>
           </div>
@@ -213,7 +234,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   📧
                 </span>
                 <div>
-                  <strong>Kiểm tra email</strong>
+                  <strong>{isRegisterStep ? 'Xác nhận email đăng ký' : 'Kiểm tra email'}</strong>
                   <p>
                     Mã gồm 6 chữ số đã gửi tới <strong>{twoFactor.email}</strong>.
                   </p>
@@ -243,7 +264,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 style={{ padding: '10px 14px', fontWeight: 700 }}
                 disabled={busy || code.length !== 6}
               >
-                {busy ? 'Đang kiểm tra…' : 'Xác nhận'}
+                {busy ? 'Đang kiểm tra…' : isRegisterStep ? 'Xác nhận & tạo' : 'Xác nhận'}
               </AppButton>
 
               <div className="otp-actions">
@@ -321,6 +342,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       autoComplete="email"
                       disabled={!configured || busy}
                     />
+                    {twoFactorEnabled && (
+                      <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                        Mã xác nhận sẽ gửi tới email này.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -356,7 +382,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
               <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                 {twoFactorEnabled
-                  ? 'Tài khoản cần có email để nhận mã xác thực khi đăng nhập.'
+                  ? 'Đăng ký cần email thật để nhận mã xác nhận; tài khoản chỉ được tạo sau khi nhập đúng mã.'
                   : 'Tài khoản lưu trong bảng login_users trên Supabase. Khách chỉ xem được các bài học được chia sẻ công khai.'}
               </p>
             </>

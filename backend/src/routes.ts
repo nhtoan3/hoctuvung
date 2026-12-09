@@ -6,7 +6,16 @@ import {
   TWO_FACTOR_ENABLED,
 } from './config.js';
 import { sendOtpEmail } from './mailer.js';
-import { issueOtp, canReceiveOtp, maskEmail, resendOtp, verifyOtp } from './otp.js';
+import {
+  beginRegistration,
+  issueOtp,
+  canReceiveOtp,
+  maskEmail,
+  resendOtp,
+  resendRegistration,
+  verifyOtp,
+  verifyRegistration,
+} from './otp.js';
 import {
   AuthUser,
   DialogueContent,
@@ -288,6 +297,7 @@ async function respondWithSession(user: AuthUser, res: Response): Promise<void> 
     await sendOtpEmail(challenge.email, challenge.code);
     res.json({
       requires2fa: true,
+      purpose: 'login',
       challengeId: challenge.challengeId,
       email: maskEmail(challenge.email),
     });
@@ -318,8 +328,56 @@ apiRouter.post(
     const email = str(req.body?.email).trim();
     if (username.length < 3) throw new ApiError(400, 'Tên đăng nhập phải có ít nhất 3 ký tự.');
     if (password.length < 6) throw new ApiError(400, 'Mật khẩu phải có ít nhất 6 ký tự.');
-    const user = await registerUser(username, password, email);
-    await respondWithSession(user, res);
+
+    // Chưa cấu hình gửi mail: giữ luồng cũ (tạo tài khoản ngay) để app không chết.
+    if (!TWO_FACTOR_ENABLED) {
+      const user = await registerUser(username, password, email);
+      res.json({ user, token: signToken(user) });
+      return;
+    }
+
+    // Đã cấu hình mail: bắt buộc xác thực email mới tạo tài khoản.
+    if (!canReceiveOtp(email)) {
+      throw new ApiError(400, 'Nhập email hợp lệ để nhận mã xác nhận.');
+    }
+    const challenge = await beginRegistration({ username, email, password });
+    await sendOtpEmail(challenge.email, challenge.code);
+    res.json({
+      requires2fa: true,
+      purpose: 'register',
+      challengeId: challenge.challengeId,
+      email: maskEmail(challenge.email),
+    });
+  })
+);
+
+// Xác nhận email đăng ký: đúng mã thì tạo tài khoản và trả token luôn.
+apiRouter.post(
+  '/auth/register/verify',
+  asyncHandler(async (req, res) => {
+    const challengeId = str(req.body?.challengeId).trim();
+    const code = str(req.body?.code).replace(/\D/g, '');
+    if (!challengeId) throw new ApiError(400, 'Thiếu phiên đăng ký. Hãy đăng ký lại.');
+    if (code.length !== 6) throw new ApiError(400, 'Mã xác nhận gồm 6 chữ số.');
+    const user = await verifyRegistration(challengeId, code);
+    res.json({ user, token: signToken(user) });
+  })
+);
+
+// Gửi lại mã xác nhận khi đăng ký.
+apiRouter.post(
+  '/auth/register/resend',
+  asyncHandler(async (req, res) => {
+    const challengeId = str(req.body?.challengeId).trim();
+    if (!challengeId) throw new ApiError(400, 'Thiếu phiên đăng ký. Hãy đăng ký lại.');
+    const challenge = await resendRegistration(challengeId);
+    await sendOtpEmail(challenge.email, challenge.code);
+    res.json({
+      requires2fa: true,
+      purpose: 'register',
+      challengeId: challenge.challengeId,
+      email: maskEmail(challenge.email),
+    });
   })
 );
 

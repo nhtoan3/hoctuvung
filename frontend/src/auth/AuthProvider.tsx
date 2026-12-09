@@ -9,19 +9,24 @@ import React, {
 import { AuthUser } from '../types';
 import {
   AuthResult,
+  OtpPurpose,
   checkHealth,
   clearStoredSession,
   isTwoFactorChallenge,
   loginUser,
   readStoredSession,
   registerUser,
+  resendRegistration as resendRegistrationRequest,
   resendTwoFactor as resendTwoFactorRequest,
   saveStoredSession,
+  verifyRegistration as verifyRegistrationRequest,
   verifyTwoFactor as verifyTwoFactorRequest,
 } from '../utils/apiClient';
 
-/** Bước nhập mã 6 số sau khi đăng nhập (khi backend bật 2FA qua email). */
+/** Bước nhập mã 6 số (2FA khi đăng nhập, hoặc xác nhận email khi đăng ký). */
 export interface TwoFactorState {
+  /** 'login' = xác thực 2 lớp, 'register' = xác nhận email đăng ký. */
+  purpose: OtpPurpose;
   challengeId: string;
   /** Email đã ẩn bớt, ví dụ n****n@gmail.com. */
   email: string;
@@ -84,7 +89,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const applyResult = useCallback((result: AuthResult): AuthOutcome => {
     if (isTwoFactorChallenge(result)) {
-      setTwoFactor({ challengeId: result.challengeId, email: result.email });
+      setTwoFactor({
+        purpose: result.purpose === 'register' ? 'register' : 'login',
+        challengeId: result.challengeId,
+        email: result.email,
+      });
       return '2fa';
     }
 
@@ -111,7 +120,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!twoFactor) {
         throw new Error('Phiên xác thực đã hết hạn. Hãy đăng nhập lại.');
       }
-      const session = await verifyTwoFactorRequest(twoFactor.challengeId, code);
+      const session =
+        twoFactor.purpose === 'register'
+          ? await verifyRegistrationRequest(twoFactor.challengeId, code)
+          : await verifyTwoFactorRequest(twoFactor.challengeId, code);
       saveStoredSession(session);
       setUser(session.user);
       setTwoFactor(null);
@@ -123,8 +135,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!twoFactor) {
       throw new Error('Phiên xác thực đã hết hạn. Hãy đăng nhập lại.');
     }
-    const challenge = await resendTwoFactorRequest(twoFactor.challengeId);
-    setTwoFactor({ challengeId: challenge.challengeId, email: challenge.email });
+    const challenge =
+      twoFactor.purpose === 'register'
+        ? await resendRegistrationRequest(twoFactor.challengeId)
+        : await resendTwoFactorRequest(twoFactor.challengeId);
+    setTwoFactor({
+      purpose: twoFactor.purpose,
+      challengeId: challenge.challengeId,
+      email: challenge.email,
+    });
   }, [twoFactor]);
 
   const cancelTwoFactor = useCallback(() => setTwoFactor(null), []);

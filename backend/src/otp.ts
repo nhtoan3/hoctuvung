@@ -6,13 +6,16 @@ import {
   OTP_TTL_SECONDS,
 } from './config.js';
 import { ApiError } from './errors.js';
-import { issueOtpCode, verifyOtpCode } from './supabase.js';
+import { issueOtpCode, registerReissue, registerStart, registerVerify, verifyOtpCode } from './supabase.js';
 import { AuthUser } from './types.js';
 
 const CODE_LENGTH = 6;
 
+/** 'otp' = xác thực 2 lớp khi đăng nhập, 'register' = xác nhận email khi đăng ký. */
+type ChallengeKind = 'otp' | 'register';
+
 interface ChallengePayload {
-  typ: 'otp';
+  typ: ChallengeKind;
   sub: string;
   email: string;
   jti: string;
@@ -41,27 +44,28 @@ function encodeChallenge(payload: ChallengePayload): string {
   return `${encoded}.${sign(encoded)}`;
 }
 
-function decodeChallenge(token: string): ChallengePayload | null {
+function decodeChallenge(token: string, expected: ChallengeKind): ChallengePayload | null {
   const parts = (token || '').trim().split('.');
   if (parts.length !== 2) return null;
   const [encoded, signature] = parts;
   if (!encoded || !signature) return null;
 
-  let expected: string;
+  let expectedSignature: string;
   try {
-    expected = sign(encoded);
+    expectedSignature = sign(encoded);
   } catch {
     return null;
   }
 
   const given = Buffer.from(signature, 'utf8');
-  const want = Buffer.from(expected, 'utf8');
+  const want = Buffer.from(expectedSignature, 'utf8');
   if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as ChallengePayload;
-    if (!payload || payload.typ !== 'otp') return null;
+    if (!payload || payload.typ !== expected) return null;
     if (typeof payload.sub !== 'string' || typeof payload.jti !== 'string') return null;
+    if (typeof payload.email !== 'string') return null;
     if (typeof payload.exp !== 'number' || payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch {
@@ -118,6 +122,15 @@ function assertSendRate(email: string): void {
   }
 }
 
+/** Sinh mã 6 số ngẫu nhiên (có số 0 đứng đầu). */
+function newCode(): string {
+  return String(randomInt(0, 10 ** CODE_LENGTH)).padStart(CODE_LENGTH, '0');
+}
+
+function challengeExpiry(): number {
+  return Math.floor(Date.now() / 1000) + OTP_TTL_SECONDS + 60;
+}
+
 async function issueChallenge(userId: string, email: string): Promise<OtpChallenge> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) {
@@ -127,7 +140,7 @@ async function issueChallenge(userId: string, email: string): Promise<OtpChallen
   assertSendRate(normalized);
 
   const jti = randomUUID();
-  const code = String(randomInt(0, 10 ** CODE_LENGTH)).padStart(CODE_LENGTH, '0');
+  const code = newCode();
 
   await issueOtpCode({
     id: jti,
@@ -141,7 +154,7 @@ async function issueChallenge(userId: string, email: string): Promise<OtpChallen
     sub: userId,
     email: normalized,
     jti,
-    exp: Math.floor(Date.now() / 1000) + OTP_TTL_SECONDS + 60,
+    exp: challengeExpiry(),
   };
 
   return { challengeId: encodeChallenge(payload), code, email: normalized };
@@ -154,7 +167,7 @@ export function issueOtp(user: AuthUser): Promise<OtpChallenge> {
 
 /** Gửi lại mã cho phiên xác thực còn hiệu lực. */
 export function resendOtp(challengeId: string): Promise<OtpChallenge> {
-  const challenge = decodeChallenge(challengeId);
+  const challenge = decodeChallenge(challengeId, 'otp');
   if (!challenge) {
     throw new ApiError(400, 'Phiên xác thực đã hết hạn. Hãy đăng nhập lại.');
   }
@@ -163,7 +176,7 @@ export function resendOtp(challengeId: string): Promise<OtpChallenge> {
 
 /** Kiểm tra mã 6 số và trả về tài khoản khi thành công. */
 export async function verifyOtp(challengeId: string, code: string): Promise<AuthUser> {
-  const challenge = decodeChallenge(challengeId);
+  const challenge = decodeChallenge(challengeId, 'otp');
   if (!challenge) {
     throw new ApiError(400, 'Phiên xác thực đã hết hạn. Hãy đăng nhập lại.');
   }
@@ -184,5 +197,101 @@ export async function verifyOtp(challengeId: string, code: string): Promise<Auth
       throw new ApiError(429, 'Nhập sai quá nhiều lần. Bấm gửi lại mã mới.');
     default:
       throw new ApiError(400, 'Mã xác thực không còn hiệu lực. Hãy đăng nhập lại.');
+  }
+}
+
+// ============================================================
+// Đăng ký: chỉ tạo tài khoản sau khi xác thực email
+// ============================================================
+
+export interface RegistrationInput {
+  username: string;
+  email: string;
+  password: string;
+}
+
+/**
+ * Bắt đầu đăng ký: lưu tạm tài khoản (mật khẩu đã băm bcrypt trong Postgres)
+ * và phát mã xác nhận. Chưa có dòng nào trong login_users ở bước này.
+ */
+export async function beginRegistration(input: RegistrationInput): Promise<OtpChallenge> {
+  const email = input.email.trim().toLowerCase();
+  if (!canReceiveOtp(email)) {
+    throw new ApiError(400, 'Nhập email hợp lệ để nhận mã xác nhận.');
+  }
+
+  assertSendRate(email);
+
+  const jti = randomUUID();
+  const code = newCode();
+
+  await registerStart({
+    id: jti,
+    username: input.username,
+    email,
+    password: input.password,
+    codeHash: hashCode(jti, code),
+    ttlSeconds: OTP_TTL_SECONDS,
+  });
+
+  const payload: ChallengePayload = {
+    typ: 'register',
+    sub: '',
+    email,
+    jti,
+    exp: challengeExpiry(),
+  };
+
+  return { challengeId: encodeChallenge(payload), code, email };
+}
+
+/** Gửi lại mã xác nhận cho một đăng ký đang chờ. */
+export async function resendRegistration(challengeId: string): Promise<OtpChallenge> {
+  const challenge = decodeChallenge(challengeId, 'register');
+  if (!challenge) {
+    throw new ApiError(400, 'Phiên đăng ký đã hết hạn. Hãy đăng ký lại.');
+  }
+
+  assertSendRate(challenge.email);
+
+  const code = newCode();
+  await registerReissue({
+    id: challenge.jti,
+    codeHash: hashCode(challenge.jti, code),
+    ttlSeconds: OTP_TTL_SECONDS,
+  });
+
+  return {
+    challengeId: encodeChallenge({ ...challenge, exp: challengeExpiry() }),
+    code,
+    email: challenge.email,
+  };
+}
+
+/** Kiểm tra mã xác nhận; đúng thì tạo tài khoản thật và trả về user. */
+export async function verifyRegistration(challengeId: string, code: string): Promise<AuthUser> {
+  const challenge = decodeChallenge(challengeId, 'register');
+  if (!challenge) {
+    throw new ApiError(400, 'Phiên đăng ký đã hết hạn. Hãy đăng ký lại.');
+  }
+
+  const result = await registerVerify(challenge.jti, hashCode(challenge.jti, code));
+
+  switch (result.status) {
+    case 'ok':
+      if (!result.user) throw new ApiError(500, 'Không tạo được tài khoản.');
+      return result.user;
+    case 'wrong':
+      throw new ApiError(400, 'Mã xác nhận không đúng.');
+    case 'expired':
+      throw new ApiError(400, 'Mã đã hết hạn. Bấm gửi lại mã.');
+    case 'used':
+      throw new ApiError(400, 'Mã này đã được dùng. Hãy đăng nhập.');
+    case 'locked':
+      throw new ApiError(429, 'Nhập sai quá nhiều lần. Bấm gửi lại mã mới.');
+    case 'taken':
+      throw new ApiError(409, 'Tên đăng nhập vừa được người khác sử dụng. Hãy chọn tên khác.');
+    default:
+      throw new ApiError(400, 'Phiên đăng ký không còn hiệu lực. Hãy đăng ký lại.');
   }
 }

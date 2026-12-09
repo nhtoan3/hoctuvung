@@ -22,9 +22,14 @@ export interface ApiSession {
   token: string;
 }
 
-/** Bước 2 của đăng nhập: cần nhập mã 6 số đã gửi tới email. */
+/** Mục đích của mã: xác thực 2 lớp khi đăng nhập, hoặc xác nhận email khi đăng ký. */
+export type OtpPurpose = 'login' | 'register';
+
+/** Bước nhập mã 6 số đã gửi tới email. */
 export interface TwoFactorChallenge {
   requires2fa: true;
+  /** Không có (API cũ) thì hiểu là 'login'. */
+  purpose?: OtpPurpose;
   challengeId: string;
   /** Email đã được ẩn bớt, ví dụ n****n@gmail.com. */
   email: string;
@@ -192,6 +197,24 @@ export async function verifyTwoFactor(challengeId: string, code: string): Promis
 
 export async function resendTwoFactor(challengeId: string): Promise<TwoFactorChallenge> {
   return request<TwoFactorChallenge>('/api/auth/2fa/resend', {
+    method: 'POST',
+    body: jsonBody({ challengeId }),
+  });
+}
+
+/** Xác nhận email đăng ký: đúng mã thì API tạo tài khoản và trả token. */
+export async function verifyRegistration(
+  challengeId: string,
+  code: string
+): Promise<ApiSession> {
+  return request<ApiSession>('/api/auth/register/verify', {
+    method: 'POST',
+    body: jsonBody({ challengeId, code }),
+  });
+}
+
+export async function resendRegistration(challengeId: string): Promise<TwoFactorChallenge> {
+  return request<TwoFactorChallenge>('/api/auth/register/resend', {
     method: 'POST',
     body: jsonBody({ challengeId }),
   });

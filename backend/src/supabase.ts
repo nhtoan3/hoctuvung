@@ -126,6 +126,55 @@ export async function verifyOtpCode(id: string, codeHash: string): Promise<OtpVe
   };
 }
 
+export async function registerStart(params: {
+  id: string;
+  username: string;
+  email: string;
+  password: string;
+  codeHash: string;
+  ttlSeconds: number;
+}): Promise<void> {
+  const { error } = await client().rpc('register_start', {
+    p_id: params.id,
+    p_username: params.username,
+    p_email: params.email,
+    p_password: params.password,
+    p_code_hash: params.codeHash,
+    p_ttl_seconds: params.ttlSeconds,
+  });
+  if (error) throw new ApiError(400, error.message);
+}
+
+export async function registerReissue(params: {
+  id: string;
+  codeHash: string;
+  ttlSeconds: number;
+}): Promise<void> {
+  const { error } = await client().rpc('register_reissue', {
+    p_id: params.id,
+    p_code_hash: params.codeHash,
+    p_ttl_seconds: params.ttlSeconds,
+  });
+  if (error) throw new ApiError(400, error.message);
+}
+
+export async function registerVerify(id: string, codeHash: string): Promise<OtpVerifyResult> {
+  const { data, error } = await client().rpc('register_verify', {
+    p_id: id,
+    p_code_hash: codeHash,
+  });
+  if (error) throw new ApiError(500, error.message);
+
+  const row = firstRow(data) as (LoginUserRow & { status?: string }) | null;
+  if (!row) return { status: 'missing', user: null };
+
+  const status = String(row.status || 'missing');
+  return {
+    status,
+    user: status === 'ok' ? rowToAuthUser(row) : null,
+  };
+}
+
 // ============================================================
 // Lessons
 // ============================================================
