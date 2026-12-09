@@ -2,12 +2,9 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { ApiError } from './errors.js';
 import { AuthedRequest, optionalAuth, requireAdmin, requireAuth, signToken } from './auth.js';
 import {
-  GOOGLE_CLIENT_ID,
-  GOOGLE_CONFIGURED,
   SUPABASE_CONFIGURED,
   TWO_FACTOR_ENABLED,
 } from './config.js';
-import { verifyGoogleCredential } from './google.js';
 import { sendOtpEmail } from './mailer.js';
 import { issueOtp, canReceiveOtp, maskEmail, resendOtp, verifyOtp } from './otp.js';
 import {
@@ -39,7 +36,6 @@ import {
   fetchPublicLessons,
   fetchRadicals,
   fetchSharedLessons,
-  googleLoginUser,
   importRadicals,
   listShareUsers,
   loginUser,
@@ -260,8 +256,6 @@ apiRouter.get('/health', (_req, res) => {
   res.json({
     ok: true,
     configured: SUPABASE_CONFIGURED,
-    // Client ID Google là thông tin công khai; rỗng nghĩa là chưa bật Google.
-    googleClientId: GOOGLE_CONFIGURED ? GOOGLE_CLIENT_ID : '',
     twoFactor: TWO_FACTOR_ENABLED,
     time: new Date().toISOString(),
   });
@@ -329,20 +323,7 @@ apiRouter.post(
   })
 );
 
-// Đăng nhập Google: frontend gửi ID token (Google Identity Services).
-apiRouter.post(
-  '/auth/google',
-  asyncHandler(async (req, res) => {
-    if (!GOOGLE_CONFIGURED) {
-      throw new ApiError(503, 'Máy chủ chưa cấu hình đăng nhập Google.');
-    }
-    const profile = await verifyGoogleCredential(str(req.body?.credential));
-    const user = await googleLoginUser(profile);
-    await respondWithSession(user, res);
-  })
-);
-
-// Bước 2: kiểm tra mã 6 số gửi qua Gmail.
+// Bước 2: kiểm tra mã 6 số gửi qua email.
 apiRouter.post(
   '/auth/2fa/verify',
   asyncHandler(async (req, res) => {

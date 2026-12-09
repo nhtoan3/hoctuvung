@@ -49,16 +49,8 @@ export const GEMINI_API_KEY = trim(process.env.GEMINI_API_KEY);
 export const GEMINI_MODEL = trim(process.env.GEMINI_MODEL) || 'gemini-2.5-flash-lite';
 
 // ============================================================
-// Đăng nhập Google + mã xác thực gửi qua Gmail
+// Mã xác thực 2 lớp gửi qua email
 // ============================================================
-
-/**
- * OAuth Client ID của Google (loại "Web application"). Không phải bí mật —
- * frontend nhận giá trị này qua /api/health để hiện nút "Đăng nhập Google".
- * Để trống => ẩn nút Google, chỉ còn đăng nhập bằng tài khoản/mật khẩu.
- */
-export const GOOGLE_CLIENT_ID = trim(process.env.GOOGLE_CLIENT_ID);
-export const GOOGLE_CONFIGURED = Boolean(GOOGLE_CLIENT_ID);
 
 /**
  * Gmail SMTP dùng App Password (myaccount.google.com/apppasswords).

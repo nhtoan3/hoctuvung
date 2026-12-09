@@ -30,12 +30,6 @@ services:
       # Render tự sinh chuỗi ngẫu nhiên để ký token đăng nhập.
       - key: AUTH_SECRET
         generateValue: true
-      # Đăng nhập Google (Google Identity Services).
-      # Tạo OAuth Client ID loại "Web application" tại console.cloud.google.com
-      # và thêm origin frontend vào "Authorized JavaScript origins".
-      # Không điền thì nút "Đăng nhập Google" bị ẩn.
-      - key: GOOGLE_CLIENT_ID
-        sync: false
       # Gửi mã xác thực 2 lớp qua email.
       # Cách 1 (khuyên dùng trên Render Free): Brevo HTTP API qua HTTPS.
       #   - Tạo tài khoản brevo.com, xác minh email người gửi, lấy API key.

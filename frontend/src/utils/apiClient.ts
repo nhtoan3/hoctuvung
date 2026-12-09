@@ -39,9 +39,7 @@ export function isTwoFactorChallenge(result: AuthResult): result is TwoFactorCha
 export interface HealthStatus {
   ok: boolean;
   configured: boolean;
-  /** Rỗng/không có nghĩa là backend chưa cấu hình đăng nhập Google. */
-  googleClientId?: string;
-  /** Backend đã cấu hình Gmail để gửi mã xác thực chưa. */
+  /** Backend đã cấu hình email để gửi mã xác thực chưa. */
   twoFactor?: boolean;
 }
 
@@ -182,14 +180,6 @@ export async function registerUser(
   return request<AuthResult>('/api/auth/register', {
     method: 'POST',
     body: jsonBody({ username, password, email }),
-  });
-}
-
-/** Đăng nhập Google: gửi ID token do Google Identity Services trả về. */
-export async function googleSignIn(credential: string): Promise<AuthResult> {
-  return request<AuthResult>('/api/auth/google', {
-    method: 'POST',
-    body: jsonBody({ credential }),
   });
 }
 

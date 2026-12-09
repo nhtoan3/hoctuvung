@@ -11,7 +11,6 @@ import {
   AuthResult,
   checkHealth,
   clearStoredSession,
-  googleSignIn as googleSignInRequest,
   isTwoFactorChallenge,
   loginUser,
   readStoredSession,
@@ -21,7 +20,7 @@ import {
   verifyTwoFactor as verifyTwoFactorRequest,
 } from '../utils/apiClient';
 
-/** Bước nhập mã 6 số sau khi đăng nhập (khi backend bật 2FA qua Gmail). */
+/** Bước nhập mã 6 số sau khi đăng nhập (khi backend bật 2FA qua email). */
 export interface TwoFactorState {
   challengeId: string;
   /** Email đã ẩn bớt, ví dụ n****n@gmail.com. */
@@ -37,14 +36,11 @@ interface AuthContextValue {
   /** API + Supabase phía server đã sẵn sàng chưa. */
   configured: boolean;
   isAdmin: boolean;
-  /** Rỗng nghĩa là backend chưa cấu hình Google. */
-  googleClientId: string;
-  /** Backend đã cấu hình Gmail để gửi mã xác thực. */
+  /** Backend đã cấu hình email để gửi mã xác thực. */
   twoFactorEnabled: boolean;
   twoFactor: TwoFactorState | null;
   signIn: (username: string, password: string) => Promise<AuthOutcome>;
   signUp: (username: string, password: string, email: string) => Promise<AuthOutcome>;
-  signInWithGoogle: (credential: string) => Promise<AuthOutcome>;
   verifyTwoFactor: (code: string) => Promise<void>;
   resendTwoFactor: () => Promise<void>;
   cancelTwoFactor: () => void;
@@ -57,7 +53,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
-  const [googleClientId, setGoogleClientId] = useState('');
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [twoFactor, setTwoFactor] = useState<TwoFactorState | null>(null);
 
@@ -75,7 +70,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .then((health) => {
         if (cancelled) return;
         setConfigured(Boolean(health.ok && health.configured));
-        setGoogleClientId(health.googleClientId || '');
         setTwoFactorEnabled(Boolean(health.twoFactor));
       })
       .catch(() => {
@@ -109,11 +103,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signUp = useCallback(
     async (username: string, password: string, email: string) =>
       applyResult(await registerUser(username, password, email)),
-    [applyResult]
-  );
-
-  const signInWithGoogle = useCallback(
-    async (credential: string) => applyResult(await googleSignInRequest(credential)),
     [applyResult]
   );
 
@@ -152,12 +141,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loading,
       configured,
       isAdmin: user?.role === 'admin',
-      googleClientId,
       twoFactorEnabled,
       twoFactor,
       signIn,
       signUp,
-      signInWithGoogle,
       verifyTwoFactor,
       resendTwoFactor,
       cancelTwoFactor,
@@ -167,12 +154,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user,
       loading,
       configured,
-      googleClientId,
       twoFactorEnabled,
       twoFactor,
       signIn,
       signUp,
-      signInWithGoogle,
       verifyTwoFactor,
       resendTwoFactor,
       cancelTwoFactor,

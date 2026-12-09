@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { AppButton } from '../ui/AppButton';
 
@@ -8,40 +8,6 @@ interface AuthModalProps {
 }
 
 type AuthMode = 'login' | 'signup';
-
-const GOOGLE_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
-
-let googleScriptPromise: Promise<void> | null = null;
-
-/** Nạp Google Identity Services một lần cho cả phiên trình duyệt. */
-function loadGoogleScript(): Promise<void> {
-  if (window.google?.accounts?.id) return Promise.resolve();
-
-  if (!googleScriptPromise) {
-    googleScriptPromise = new Promise<void>((resolve, reject) => {
-      const existing = document.querySelector<HTMLScriptElement>('script[data-google-gsi]');
-      if (existing) {
-        existing.addEventListener('load', () => resolve());
-        existing.addEventListener('error', () => reject(new Error('google script error')));
-        return;
-      }
-
-      const script = document.createElement('script');
-      script.src = GOOGLE_SCRIPT_SRC;
-      script.async = true;
-      script.defer = true;
-      script.dataset.googleGsi = 'true';
-      script.onload = () => resolve();
-      script.onerror = () => {
-        googleScriptPromise = null;
-        reject(new Error('google script error'));
-      };
-      document.head.appendChild(script);
-    });
-  }
-
-  return googleScriptPromise;
-}
 
 function authErrorMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
@@ -67,17 +33,11 @@ function authErrorMessage(err: unknown): string {
   if (/phiên xác thực/i.test(message)) {
     return 'Phiên xác thực đã hết hạn. Hãy đăng nhập lại.';
   }
-  if (/chưa cấu hình google|google_client_id/i.test(message)) {
-    return 'Máy chủ chưa cấu hình đăng nhập Google.';
-  }
-  if (/không xác minh được tài khoản google/i.test(message)) {
-    return 'Không xác minh được tài khoản Google. Thử đăng nhập lại.';
-  }
   if (/gửi được mã xác thực|gmail/i.test(message)) {
     return 'Không gửi được mã xác thực tới email. Thử lại sau ít phút.';
   }
   if (/could not find the function|does not exist/i.test(message)) {
-    return 'Chưa cài đủ SQL. Hãy chạy supabase-login-users.sql và supabase-google-auth.sql trên Supabase.';
+    return 'Chưa cài đủ SQL. Hãy chạy supabase-login-users.sql và supabase-auth-2fa.sql trên Supabase.';
   }
   if (/supabase chưa được cấu hình|máy chủ chưa cấu hình/i.test(message)) {
     return 'Máy chủ chưa cấu hình Supabase. Kiểm tra biến môi trường backend.';
@@ -91,12 +51,10 @@ function authErrorMessage(err: unknown): string {
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const {
     configured,
-    googleClientId,
     twoFactorEnabled,
     twoFactor,
     signIn,
     signUp,
-    signInWithGoogle,
     verifyTwoFactor,
     resendTwoFactor,
     cancelTwoFactor,
@@ -110,18 +68,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
-  const [googleError, setGoogleError] = useState('');
   const [resendIn, setResendIn] = useState(0);
 
-  const googleSlotRef = useRef<HTMLDivElement | null>(null);
-  const googleHandlerRef = useRef<(credential: string) => void>(() => {});
   const step: 'credentials' | 'otp' = twoFactor ? 'otp' : 'credentials';
 
   useEffect(() => {
     if (isOpen) {
       setError('');
       setInfo('');
-      setGoogleError('');
       setPassword('');
       setCode('');
     }
@@ -141,51 +95,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     const timer = window.setTimeout(() => setResendIn((value) => value - 1), 1000);
     return () => window.clearTimeout(timer);
   }, [resendIn]);
-
-  // Luôn dùng handler mới nhất mà không cần khởi tạo lại Google.
-  useEffect(() => {
-    googleHandlerRef.current = (credential: string) => {
-      void handleGoogleCredential(credential);
-    };
-  });
-
-  // Hiện nút Google Identity Services khi backend đã cấu hình.
-  useEffect(() => {
-    if (!isOpen || !googleClientId || step !== 'credentials') return;
-    const mount = googleSlotRef.current;
-    if (!mount) return;
-
-    let cancelled = false;
-    setGoogleError('');
-
-    loadGoogleScript()
-      .then(() => {
-        if (cancelled || !mount || !window.google?.accounts?.id) return;
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: (response) => googleHandlerRef.current(response.credential),
-        });
-        mount.innerHTML = '';
-        const width = Math.round(mount.getBoundingClientRect().width) || 320;
-        window.google.accounts.id.renderButton(mount, {
-          type: 'standard',
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'rectangular',
-          logo_alignment: 'left',
-          locale: 'vi',
-          width: Math.min(400, Math.max(220, width)),
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setGoogleError('Không tải được Google. Kiểm tra kết nối mạng.');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, googleClientId, step]);
 
   if (!isOpen) return null;
 
@@ -222,21 +131,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       setBusy(false);
     }
   };
-
-  async function handleGoogleCredential(credential: string) {
-    setError('');
-    setInfo('');
-    setGoogleError('');
-    setBusy(true);
-    try {
-      const outcome = await signInWithGoogle(credential);
-      if (outcome === 'session') onClose();
-    } catch (err) {
-      setGoogleError(authErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -368,14 +262,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             </form>
           ) : (
             <>
-              {googleClientId && (
-                <>
-                  <div className="auth-google-slot" ref={googleSlotRef} />
-                  {googleError && <div className="auth-message error">{googleError}</div>}
-                  <div className="auth-divider">hoặc dùng tài khoản</div>
-                </>
-              )}
-
               <div className="auth-tabs">
                 <AppButton
                   type="button"

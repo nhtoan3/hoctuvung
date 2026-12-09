@@ -6,7 +6,6 @@ import {
   AUTH_SECRET,
   BREVO_API_KEY,
   CORS_ORIGIN,
-  GOOGLE_CONFIGURED,
   MAIL_FROM,
   NODE_ENV,
   PORT,
@@ -71,9 +70,6 @@ if (!SUPABASE_CONFIGURED) {
 }
 if (!AUTH_SECRET) {
   console.warn('[api] Thiếu AUTH_SECRET ở production — đăng nhập sẽ không hoạt động.');
-}
-if (!GOOGLE_CONFIGURED) {
-  console.warn('[api] Thiếu GOOGLE_CLIENT_ID — nút đăng nhập Google sẽ bị ẩn.');
 }
 if (!TWO_FACTOR_ENABLED) {
   console.warn(
