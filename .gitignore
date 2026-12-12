@@ -10,3 +10,5 @@ plan/
 .env
 .env.*
 !.env.example
+/.codegraph/
+/.opencode/

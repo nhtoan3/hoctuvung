@@ -6,7 +6,6 @@ import {
   TWO_FACTOR_ENABLED,
 } from './config.js';
 import { sendOtpEmail } from './mailer.js';
-import { allowTtsRequest, GOOGLE_TTS_ENABLED, synthesizeSpeech } from './tts.js';
 import {
   beginRegistration,
   issueOtp,
@@ -276,35 +275,10 @@ apiRouter.get('/health', (_req, res) => {
     ok: true,
     configured: SUPABASE_CONFIGURED,
     twoFactor: TWO_FACTOR_ENABLED,
-    tts: GOOGLE_TTS_ENABLED,
+    tts: false,
     time: new Date().toISOString(),
   });
 });
-
-// ============================================================
-// Phát âm — proxy Google Cloud TTS (giấu API key ở server)
-// ============================================================
-
-apiRouter.get(
-  '/tts',
-  asyncHandler(async (req, res) => {
-    if (!GOOGLE_TTS_ENABLED) {
-      throw new ApiError(503, 'Chưa cấu hình Google Cloud TTS.');
-    }
-    if (!allowTtsRequest(req.ip || 'unknown')) {
-      throw new ApiError(429, 'Quá nhiều yêu cầu phát âm, thử lại sau một phút.');
-    }
-
-    const audio = await synthesizeSpeech({
-      text: str(req.query.text),
-      pinyin: str(req.query.pinyin),
-    });
-
-    res.set('Content-Type', 'audio/mpeg');
-    res.set('Cache-Control', 'public, max-age=31536000, immutable');
-    res.send(audio);
-  })
-);
 
 // ============================================================
 // Users — danh sách tài khoản để chọn khi chia sẻ bài
