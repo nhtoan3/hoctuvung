@@ -100,39 +100,58 @@ export async function generateReadingPassage(input: {
   )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
 
   let raw = '';
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.8,
-          maxOutputTokens: 4096,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+  // Gemini thỉnh thoảng trả 503 (model quá tải) hoặc 429 — thử lại vài lần
+  // với thời gian giãn cách tăng dần. Lỗi cấu hình (400/401/403/404) không thử lại.
+  const RETRY_DELAYS_MS = [1000, 2500];
+  let lastError = '';
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.8,
+            maxOutputTokens: 4096,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
 
-    if (!response.ok) {
-      throw new Error(`Gemini trả về HTTP ${response.status}`);
+      if (!response.ok) {
+        lastError = `Gemini trả về HTTP ${response.status}`;
+        const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
+        if (!retryable || attempt === RETRY_DELAYS_MS.length) break;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+        continue;
+      }
+
+      const data = (await response.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      raw =
+        data.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text || '')
+          .join('')
+          .trim() || '';
+      if (!raw) throw new Error('Gemini không trả nội dung.');
+      lastError = '';
+      break;
+    } catch (error) {
+      // Lỗi mạng/timeout: thử lại nếu còn lượt.
+      lastError = error instanceof Error ? error.message : 'lỗi không xác định';
+      if (attempt < RETRY_DELAYS_MS.length) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+        continue;
+      }
     }
-
-    const data = (await response.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    raw =
-      data.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || '')
-        .join('')
-        .trim() || '';
-    if (!raw) throw new Error('Gemini không trả nội dung.');
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : 'lỗi không xác định';
+  }
+  if (!raw) {
     throw new ApiError(
       502,
-      `Không tạo được đoạn văn lúc này (${detail}). Thử lại sau ít phút.`
+      `Không tạo được đoạn văn lúc này (${lastError || 'lỗi không xác định'}). Máy chủ AI có thể đang quá tải — thử lại sau ít phút.`
     );
   }
 
