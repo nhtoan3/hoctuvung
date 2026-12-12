@@ -6,6 +6,7 @@ import {
   TWO_FACTOR_ENABLED,
 } from './config.js';
 import { sendOtpEmail } from './mailer.js';
+import { allowTtsRequest, GOOGLE_TTS_ENABLED, synthesizeSpeech } from './tts.js';
 import {
   beginRegistration,
   issueOtp,
@@ -34,6 +35,7 @@ import {
   deleteManagedUser,
   deleteRadical,
   deleteRadicals,
+  deleteReadingPassage,
   fetchAdminLessonReport,
   fetchAdminLessonStats,
   fetchAdminOverview,
@@ -44,6 +46,7 @@ import {
   fetchOwnLessons,
   fetchPublicLessons,
   fetchRadicals,
+  fetchReadingPassages,
   fetchSharedLessons,
   importRadicals,
   listShareUsers,
@@ -54,12 +57,19 @@ import {
   saveLessonFolder,
   saveManagedUser,
   saveRadical,
+  saveReadingPassage,
   syncAllLessons,
   updateLessonSharing,
   upsertLesson,
 } from './supabase.js';
 import { gradeQuestions } from './grading.js';
 import { translateLines } from './translate.js';
+import {
+  allowReadingGeneration,
+  generateReadingPassage,
+  MAX_READING_ITEMS,
+  MIN_READING_ITEMS,
+} from './reading.js';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
 
@@ -266,9 +276,35 @@ apiRouter.get('/health', (_req, res) => {
     ok: true,
     configured: SUPABASE_CONFIGURED,
     twoFactor: TWO_FACTOR_ENABLED,
+    tts: GOOGLE_TTS_ENABLED,
     time: new Date().toISOString(),
   });
 });
+
+// ============================================================
+// Phát âm — proxy Google Cloud TTS (giấu API key ở server)
+// ============================================================
+
+apiRouter.get(
+  '/tts',
+  asyncHandler(async (req, res) => {
+    if (!GOOGLE_TTS_ENABLED) {
+      throw new ApiError(503, 'Chưa cấu hình Google Cloud TTS.');
+    }
+    if (!allowTtsRequest(req.ip || 'unknown')) {
+      throw new ApiError(429, 'Quá nhiều yêu cầu phát âm, thử lại sau một phút.');
+    }
+
+    const audio = await synthesizeSpeech({
+      text: str(req.query.text),
+      pinyin: str(req.query.pinyin),
+    });
+
+    res.set('Content-Type', 'audio/mpeg');
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(audio);
+  })
+);
 
 // ============================================================
 // Users — danh sách tài khoản để chọn khi chia sẻ bài
@@ -539,6 +575,93 @@ apiRouter.get(
       kind
     );
     res.json({ attempts });
+  })
+);
+
+// ============================================================
+// Luyện đọc — sinh đoạn văn từ từ vựng của bài
+// ============================================================
+
+apiRouter.post(
+  '/lessons/:id/reading-passages',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const lessonId = str(req.params.id).trim();
+    const ownerId = str(req.body?.ownerId).trim();
+    if (!lessonId) throw new ApiError(400, 'Bài học thiếu id.');
+    if (!ownerId) throw new ApiError(400, 'Thiếu ownerId của bài học.');
+
+    const rawIds: unknown[] = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
+    const itemIds = [
+      ...new Set(
+        rawIds
+          .map((value) => Number(value))
+          .filter((value) => Number.isInteger(value) && value > 0)
+      ),
+    ];
+    if (itemIds.length < MIN_READING_ITEMS) {
+      throw new ApiError(400, `Chọn ít nhất ${MIN_READING_ITEMS} từ vựng để tạo đoạn văn.`);
+    }
+    if (itemIds.length > MAX_READING_ITEMS) {
+      throw new ApiError(400, `Mỗi lần chỉ tạo được đoạn văn từ tối đa ${MAX_READING_ITEMS} từ.`);
+    }
+
+    const lesson = await fetchLessonForViewer(ownerId, lessonId, req.authUser!.id);
+    const idSet = new Set(itemIds);
+    const words = lesson.items
+      .filter((item) => idSet.has(item.id))
+      .map((item) => ({
+        hanzi: item.hanzi,
+        pinyin: item.pinyin,
+        meaning: item.meaning,
+      }))
+      .filter((word) => word.hanzi.trim() !== '');
+    if (words.length < MIN_READING_ITEMS) {
+      throw new ApiError(400, 'Không tìm thấy đủ từ vựng đã chọn trong bài học.');
+    }
+
+    if (!allowReadingGeneration(req.authUser!.id)) {
+      throw new ApiError(429, 'Bạn tạo đoạn văn quá nhanh, thử lại sau ít phút.');
+    }
+
+    const generated = await generateReadingPassage({ words, lessonName: lesson.name });
+    const passage = await saveReadingPassage({
+      userId: req.authUser!.id,
+      ownerId,
+      lessonId,
+      title: generated.title,
+      titleMeaning: generated.titleMeaning,
+      sourceWords: words,
+      sentences: generated.sentences,
+    });
+
+    res.json({ passage });
+  })
+);
+
+apiRouter.get(
+  '/lessons/:id/reading-passages',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const lessonId = str(req.params.id).trim();
+    const ownerId = str(req.query.ownerId).trim();
+    if (!lessonId) throw new ApiError(400, 'Bài học thiếu id.');
+    if (!ownerId) throw new ApiError(400, 'Thiếu ownerId của bài học.');
+
+    const passages = await fetchReadingPassages(req.authUser!.id, ownerId, lessonId);
+    res.json({ passages });
+  })
+);
+
+apiRouter.delete(
+  '/reading-passages/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Đoạn văn thiếu id.');
+    const deleted = await deleteReadingPassage(req.authUser!.id, id);
+    if (!deleted) throw new ApiError(404, 'Không tìm thấy đoạn văn.');
+    res.status(204).end();
   })
 );
 

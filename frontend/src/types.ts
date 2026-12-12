@@ -145,7 +145,8 @@ export type AppTab =
   | 'mixedQuiz'
   | 'dialogue'
   | 'dialogueEdit'
-  | 'dialogueQuestions';
+  | 'dialogueQuestions'
+  | 'reading';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
 
 export interface AdminOverview {
@@ -203,5 +204,30 @@ export interface DialogueAttempt {
   score: number | null;
   payload: unknown;
   detail: unknown;
+  createdAt: string;
+}
+
+/** Một câu trong đoạn văn luyện đọc. */
+export interface ReadingSentence {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Từ vựng nguồn đã dùng để sinh đoạn văn. */
+export interface ReadingSourceWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Đoạn văn luyện đọc đã lưu trong reading_passages. */
+export interface ReadingPassage {
+  id: string;
+  lessonId: string;
+  title: string;
+  titleMeaning: string;
+  sourceWords: ReadingSourceWord[];
+  sentences: ReadingSentence[];
   createdAt: string;
 }

@@ -1,6 +1,11 @@
 node_modules
 dist
 .DS_Store
+
+# Tài liệu kiến trúc nội bộ (SAD, ghi chú) — không đưa lên git
+docs/
+# Plan triển khai tính năng (agent development) — không đưa lên git
+plan/
 *.local
 .env
 .env.*

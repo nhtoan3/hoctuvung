@@ -17,6 +17,9 @@ import {
   LessonRef,
   ManagedUser,
   Radical,
+  ReadingPassage,
+  ReadingSentence,
+  ReadingSourceWord,
   ShareUser,
   VocabItem,
   VocabStatus,
@@ -518,6 +521,119 @@ export async function fetchDialogueAttempts(
     .limit(50);
   if (error) throw new ApiError(500, error.message);
   return ((data || []) as DialogueAttemptRow[]).map(rowToAttempt);
+}
+
+// ============================================================
+// Đoạn văn luyện đọc (reading_passages)
+// ============================================================
+
+interface ReadingPassageRow {
+  id: string;
+  owner_id: string;
+  lesson_id: string;
+  title: string;
+  title_meaning: string;
+  source_words: unknown;
+  sentences: unknown;
+  created_at: string;
+}
+
+const READING_COLUMNS =
+  'id, owner_id, lesson_id, title, title_meaning, source_words, sentences, created_at';
+
+function normalizeReadingSourceWords(raw: unknown): ReadingSourceWord[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .slice(0, 120)
+    .map((item) => ({
+      hanzi: String(item.hanzi ?? '').trim().slice(0, 200),
+      pinyin: String(item.pinyin ?? '').trim().slice(0, 300),
+      meaning: String(item.meaning ?? '').trim().slice(0, 500),
+    }))
+    .filter((word) => word.hanzi !== '');
+}
+
+function normalizeReadingSentences(raw: unknown): ReadingSentence[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .slice(0, 40)
+    .map((item) => ({
+      hanzi: String(item.hanzi ?? '').trim().slice(0, 200),
+      pinyin: String(item.pinyin ?? '').trim().slice(0, 300),
+      meaning: String(item.meaning ?? '').trim().slice(0, 500),
+    }))
+    .filter((sentence) => sentence.hanzi !== '');
+}
+
+function rowToReadingPassage(row: ReadingPassageRow): ReadingPassage {
+  return {
+    id: String(row.id),
+    lessonId: String(row.lesson_id),
+    title: String(row.title || ''),
+    titleMeaning: String(row.title_meaning || ''),
+    sourceWords: normalizeReadingSourceWords(row.source_words),
+    sentences: normalizeReadingSentences(row.sentences),
+    createdAt: String(row.created_at),
+  };
+}
+
+/** Lưu một đoạn văn luyện đọc do user tạo từ bài của chủ `ownerId`. */
+export async function saveReadingPassage(input: {
+  userId: string;
+  ownerId: string;
+  lessonId: string;
+  title: string;
+  titleMeaning: string;
+  sourceWords: ReadingSourceWord[];
+  sentences: ReadingSentence[];
+}): Promise<ReadingPassage> {
+  const { data, error } = await client()
+    .from('reading_passages')
+    .insert({
+      user_id: input.userId,
+      owner_id: input.ownerId,
+      lesson_id: input.lessonId,
+      title: input.title,
+      title_meaning: input.titleMeaning,
+      source_words: input.sourceWords,
+      sentences: input.sentences,
+    })
+    .select(READING_COLUMNS)
+    .single();
+  if (error) throw new ApiError(500, error.message);
+  return rowToReadingPassage(data as ReadingPassageRow);
+}
+
+/** Lịch sử đoạn văn của chính user cho một bài học. */
+export async function fetchReadingPassages(
+  userId: string,
+  ownerId: string,
+  lessonId: string
+): Promise<ReadingPassage[]> {
+  const { data, error } = await client()
+    .from('reading_passages')
+    .select(READING_COLUMNS)
+    .eq('user_id', userId)
+    .eq('owner_id', ownerId)
+    .eq('lesson_id', lessonId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) throw new ApiError(500, error.message);
+  return ((data || []) as ReadingPassageRow[]).map(rowToReadingPassage);
+}
+
+/** Xoá một đoạn văn của chính user. */
+export async function deleteReadingPassage(userId: string, id: string): Promise<boolean> {
+  const { data, error } = await client()
+    .from('reading_passages')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', id)
+    .select('id');
+  if (error) throw new ApiError(500, error.message);
+  return Array.isArray(data) && data.length > 0;
 }
 
 /** Danh sách tài khoản đang hoạt động (trừ chính mình) để chọn khi chia sẻ. */

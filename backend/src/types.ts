@@ -173,3 +173,28 @@ export interface DialogueAttempt {
   detail: unknown;
   createdAt: string;
 }
+
+/** Một câu trong đoạn văn luyện đọc. */
+export interface ReadingSentence {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Từ vựng nguồn đã dùng để sinh đoạn văn. */
+export interface ReadingSourceWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Đoạn văn luyện đọc đã lưu trong reading_passages. */
+export interface ReadingPassage {
+  id: string;
+  lessonId: string;
+  title: string;
+  titleMeaning: string;
+  sourceWords: ReadingSourceWord[];
+  sentences: ReadingSentence[];
+  createdAt: string;
+}

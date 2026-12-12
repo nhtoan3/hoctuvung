@@ -18,6 +18,7 @@ import { detectRadicals } from './utils/chineseHelpers';
 import { TableView } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
+import { ReadingView } from './components/reading/ReadingView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
@@ -1501,6 +1502,12 @@ export function App() {
                     📋 Từ vựng ({total})
                   </button>
                   <button
+                    className={`tab-btn ${currentTab === 'reading' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('reading')}
+                  >
+                    📖 Luyện đọc
+                  </button>
+                  <button
                     className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
                     onClick={() => setCurrentTab('flashcard')}
                   >
@@ -1590,6 +1597,17 @@ export function App() {
               onExportExcel={handleExportExcel}
               onExportTxt={handleExportTxt}
               readOnly={!canEdit}
+            />
+          )}
+
+          {currentTab === 'reading' && activeLesson.kind !== 'dialogue' && (
+            <ReadingView
+              items={items}
+              ownerId={activeLesson.ownerId || ''}
+              lessonId={activeLesson.id}
+              canGenerate={Boolean(user)}
+              onPlayAudio={(text) => handlePlayAudio(text)}
+              onRequestLogin={() => setAuthModalOpen(true)}
             />
           )}
 

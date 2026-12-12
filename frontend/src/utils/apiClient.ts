@@ -11,6 +11,7 @@ import {
   ManagedUser,
   ParsedRadicalRow,
   Radical,
+  ReadingPassage,
   ShareUser,
 } from '../types';
 
@@ -327,6 +328,44 @@ export async function translateDialogueLines(texts: string[]): Promise<string[]>
     body: jsonBody({ texts }),
   });
   return data.meanings || [];
+}
+
+// ============================================================
+// Luyện đọc — sinh đoạn văn từ từ vựng của bài
+// ============================================================
+
+/** Sinh đoạn văn mới và lưu vào lịch sử của user. */
+export async function generateReadingPassage(
+  ownerId: string,
+  lessonId: string,
+  itemIds: number[]
+): Promise<ReadingPassage> {
+  const data = await request<{ passage: ReadingPassage }>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/reading-passages`,
+    {
+      method: 'POST',
+      body: jsonBody({ ownerId, itemIds }),
+    }
+  );
+  return data.passage;
+}
+
+/** Danh sách đoạn văn đã tạo cho một bài học (mới nhất trước). */
+export async function fetchReadingPassages(
+  ownerId: string,
+  lessonId: string
+): Promise<ReadingPassage[]> {
+  const query = new URLSearchParams({ ownerId });
+  const data = await request<{ passages: ReadingPassage[] }>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/reading-passages?${query.toString()}`
+  );
+  return data.passages || [];
+}
+
+export async function deleteReadingPassage(passageId: string): Promise<void> {
+  await request<void>(`/api/reading-passages/${encodeURIComponent(passageId)}`, {
+    method: 'DELETE',
+  });
 }
 
 // ============================================================
