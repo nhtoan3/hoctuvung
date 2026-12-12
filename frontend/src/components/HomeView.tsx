@@ -182,6 +182,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onPlayAudio={onPlayAudio}
           onClose={onClosePassage}
           isOwn={Boolean(user) && openPassage.userId === user!.id}
+          canGrade={Boolean(user)}
+          onRequestLogin={onSignIn}
         />
       )}
 

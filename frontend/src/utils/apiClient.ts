@@ -11,8 +11,10 @@ import {
   ManagedUser,
   ParsedRadicalRow,
   Radical,
+  ReadingGradeResult,
   ReadingModelOption,
   ReadingPassage,
+  ReadingPassageAttempt,
   ShareUser,
 } from '../types';
 
@@ -342,14 +344,14 @@ export async function generateReadingPassage(
   itemIds: number[],
   model?: string
 ): Promise<ReadingPassage> {
-  const data = await request<{ passage: ReadingPassage }>(
+  const data = await request<{ passage: ReadingPassage; model?: string }>(
     `/api/lessons/${encodeURIComponent(lessonId)}/reading-passages`,
     {
       method: 'POST',
       body: jsonBody({ ownerId, itemIds, ...(model ? { model } : {}) }),
     }
   );
-  return data.passage;
+  return data.model ? { ...data.passage, generatedByModel: data.model } : data.passage;
 }
 
 /** Danh sách model Gemini free chọn được để sinh đoạn văn + model mặc định máy chủ. */
@@ -386,11 +388,14 @@ export async function generateReadingPassageMulti(
   sources: { ownerId: string; lessonId: string; itemIds: number[] }[],
   model?: string
 ): Promise<ReadingPassage> {
-  const data = await request<{ passage: ReadingPassage }>('/api/reading-passages/generate', {
-    method: 'POST',
-    body: jsonBody({ sources, ...(model ? { model } : {}) }),
-  });
-  return data.passage;
+  const data = await request<{ passage: ReadingPassage; model?: string }>(
+    '/api/reading-passages/generate',
+    {
+      method: 'POST',
+      body: jsonBody({ sources, ...(model ? { model } : {}) }),
+    }
+  );
+  return data.model ? { ...data.passage, generatedByModel: data.model } : data.passage;
 }
 
 /** Mọi đoạn văn của tôi + đoạn người khác chia sẻ riêng cho tôi. */
@@ -423,6 +428,34 @@ export async function updateReadingPassageSharing(
     method: 'PUT',
     body: jsonBody({ isPublic, sharedWith }),
   });
+}
+
+/**
+ * Gửi câu trả lời cho các câu hỏi hiểu đoạn văn để AI chấm và lưu lượt làm.
+ * `answers` xếp theo thứ tự câu hỏi trong passage.questions.
+ */
+export async function gradeReadingPassage(
+  passageId: string,
+  answers: string[],
+  model?: string
+): Promise<{ result: ReadingGradeResult; attempt: ReadingPassageAttempt }> {
+  return request<{ result: ReadingGradeResult; attempt: ReadingPassageAttempt }>(
+    `/api/reading-passages/${encodeURIComponent(passageId)}/grade`,
+    {
+      method: 'POST',
+      body: jsonBody({ answers, ...(model ? { model } : {}) }),
+    }
+  );
+}
+
+/** Các lượt làm câu hỏi của tôi cho một đoạn văn (mới nhất trước). */
+export async function fetchReadingPassageAttempts(
+  passageId: string
+): Promise<ReadingPassageAttempt[]> {
+  const data = await request<{ attempts: ReadingPassageAttempt[] }>(
+    `/api/reading-passages/${encodeURIComponent(passageId)}/attempts`
+  );
+  return data.attempts || [];
 }
 
 // ============================================================

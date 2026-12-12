@@ -17,7 +17,10 @@ import {
   LessonRef,
   ManagedUser,
   Radical,
+  ReadingGradeResult,
   ReadingPassage,
+  ReadingPassageAttempt,
+  ReadingQuestion,
   ReadingSentence,
   ReadingSourceRef,
   ReadingSourceWord,
@@ -538,13 +541,14 @@ interface ReadingPassageRow {
   title_meaning: string;
   source_words: unknown;
   sentences: unknown;
+  questions: unknown;
   is_public: boolean;
   created_at: string;
   updated_at: string;
 }
 
 const READING_COLUMNS =
-  'id, user_id, owner_id, lesson_id, source_refs, title, title_meaning, source_words, sentences, is_public, created_at, updated_at';
+  'id, user_id, owner_id, lesson_id, source_refs, title, title_meaning, source_words, sentences, questions, is_public, created_at, updated_at';
 
 function normalizeReadingSourceRefs(raw: unknown): ReadingSourceRef[] {
   if (!Array.isArray(raw)) return [];
@@ -585,6 +589,18 @@ function normalizeReadingSentences(raw: unknown): ReadingSentence[] {
     .filter((sentence) => sentence.hanzi !== '');
 }
 
+function normalizeReadingQuestions(raw: unknown): ReadingQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .slice(0, 5)
+    .map((item) => ({
+      question: String(item.question ?? '').trim().slice(0, 300),
+      answer: String(item.answer ?? '').trim().slice(0, 300),
+    }))
+    .filter((question) => question.question !== '' && question.answer !== '');
+}
+
 function rowToReadingPassage(row: ReadingPassageRow): ReadingPassage {
   const refs = normalizeReadingSourceRefs(row.source_refs);
   return {
@@ -599,6 +615,7 @@ function rowToReadingPassage(row: ReadingPassageRow): ReadingPassage {
     titleMeaning: String(row.title_meaning || ''),
     sourceWords: normalizeReadingSourceWords(row.source_words),
     sentences: normalizeReadingSentences(row.sentences),
+    questions: normalizeReadingQuestions(row.questions),
     isPublic: row.is_public === true,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at || row.created_at),
@@ -639,6 +656,7 @@ export async function saveReadingPassage(input: {
   titleMeaning: string;
   sourceWords: ReadingSourceWord[];
   sentences: ReadingSentence[];
+  questions?: ReadingQuestion[];
 }): Promise<ReadingPassage> {
   const refs = input.sourceRefs
     .map((ref) => ({
@@ -661,6 +679,7 @@ export async function saveReadingPassage(input: {
       title_meaning: input.titleMeaning,
       source_words: input.sourceWords,
       sentences: input.sentences,
+      questions: input.questions || [],
       is_public: false,
     })
     .select(READING_COLUMNS)
@@ -848,6 +867,93 @@ export async function deleteReadingPassage(userId: string, id: string): Promise<
     .select('id');
   if (error) throw new ApiError(500, error.message);
   return Array.isArray(data) && data.length > 0;
+}
+
+// ============================================================
+// Lượt làm câu hỏi đoạn văn (reading_passage_attempts)
+// ============================================================
+
+interface ReadingPassageAttemptRow {
+  id: string;
+  passage_id: string;
+  user_id: string;
+  score: number | null;
+  answers: unknown;
+  detail: unknown;
+  created_at: string;
+}
+
+const READING_ATTEMPT_COLUMNS =
+  'id, passage_id, user_id, score, answers, detail, created_at';
+
+function normalizeReadingDetail(raw: unknown): ReadingGradeResult | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const detail = raw as Record<string, unknown>;
+  if (!Array.isArray(detail.results)) return null;
+  return {
+    score: Number(detail.score) || 0,
+    total: Number(detail.total) || 0,
+    percent: Number(detail.percent) || 0,
+    results: (detail.results as Record<string, unknown>[]).map((item) => ({
+      index: Number(item.index) || 0,
+      correct: item.correct === true,
+      feedback: String(item.feedback ?? '').slice(0, 300),
+      correctAnswer: String(item.correctAnswer ?? '').slice(0, 300),
+    })),
+    model: String(detail.model ?? ''),
+  };
+}
+
+function rowToReadingPassageAttempt(row: ReadingPassageAttemptRow): ReadingPassageAttempt {
+  return {
+    id: String(row.id),
+    passageId: String(row.passage_id),
+    score: row.score === null || row.score === undefined ? null : Number(row.score),
+    answers: Array.isArray(row.answers)
+      ? (row.answers as unknown[]).slice(0, 5).map((value) => String(value ?? '').slice(0, 500))
+      : [],
+    detail: normalizeReadingDetail(row.detail),
+    createdAt: String(row.created_at),
+  };
+}
+
+/** Lưu một lượt trả lời câu hỏi đoạn văn của user kèm kết quả AI chấm. */
+export async function saveReadingPassageAttempt(input: {
+  passageId: string;
+  userId: string;
+  score: number;
+  answers: string[];
+  detail: ReadingGradeResult;
+}): Promise<ReadingPassageAttempt> {
+  const { data, error } = await client()
+    .from('reading_passage_attempts')
+    .insert({
+      passage_id: input.passageId,
+      user_id: input.userId,
+      score: input.score,
+      answers: input.answers,
+      detail: input.detail,
+    })
+    .select(READING_ATTEMPT_COLUMNS)
+    .single();
+  if (error) throw new ApiError(500, error.message);
+  return rowToReadingPassageAttempt(data as ReadingPassageAttemptRow);
+}
+
+/** Lịch sử làm câu hỏi của chính user cho một đoạn văn (mới nhất trước). */
+export async function fetchReadingPassageAttempts(
+  userId: string,
+  passageId: string
+): Promise<ReadingPassageAttempt[]> {
+  const { data, error } = await client()
+    .from('reading_passage_attempts')
+    .select(READING_ATTEMPT_COLUMNS)
+    .eq('user_id', userId)
+    .eq('passage_id', passageId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) throw new ApiError(500, error.message);
+  return ((data || []) as ReadingPassageAttemptRow[]).map(rowToReadingPassageAttempt);
 }
 
 /** Danh sách tài khoản đang hoạt động (trừ chính mình) để chọn khi chia sẻ. */

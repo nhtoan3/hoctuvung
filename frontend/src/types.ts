@@ -242,6 +242,41 @@ export interface ReadingModelOption {
   description?: string;
 }
 
+/** Một câu hỏi kiểm tra hiểu đoạn văn sinh kèm (lưu snapshot cùng đoạn văn). */
+export interface ReadingQuestion {
+  question: string;
+  /** Đáp án chuẩn — chỉ dùng ở backend để chấm, UI không hiện trước khi chấm. */
+  answer: string;
+}
+
+/** Kết quả AI chấm một câu trả lời trong đoạn văn luyện đọc. */
+export interface ReadingGradeResultItem {
+  index: number;
+  correct: boolean;
+  feedback: string;
+  correctAnswer: string;
+}
+
+/** Kết quả AI chấm toàn bộ câu trả lời của một đoạn văn. */
+export interface ReadingGradeResult {
+  score: number;
+  total: number;
+  percent: number;
+  results: ReadingGradeResultItem[];
+  /** Model thực tế đã chấm (có thể là dự phòng). */
+  model: string;
+}
+
+/** Một lượt làm câu hỏi đoạn văn đã lưu (hiển thị lại lần làm gần nhất). */
+export interface ReadingPassageAttempt {
+  id: string;
+  passageId: string;
+  score: number | null;
+  answers: string[];
+  detail: ReadingGradeResult | null;
+  createdAt: string;
+}
+
 /** Đoạn văn luyện đọc đã lưu trong reading_passages. */
 export interface ReadingPassage {
   id: string;
@@ -253,11 +288,18 @@ export interface ReadingPassage {
   titleMeaning: string;
   sourceWords: ReadingSourceWord[];
   sentences: ReadingSentence[];
+  /** Câu hỏi kiểm tra hiểu đoạn văn (đoạn cũ có thể rỗng). */
+  questions: ReadingQuestion[];
   /** Công khai cho mọi người kể cả khách (hiện ở Trang chủ). */
   isPublic: boolean;
   /** Chỉ có khi xem đoạn của chính mình. */
   sharedWith?: string[];
   authorName?: string;
+  /**
+   * Model thực tế đã sinh đoạn văn này — chỉ gắn ở phiên vừa tạo để hiển thị,
+   * không lưu trong DB nên mở lại lịch sử sẽ không có.
+   */
+  generatedByModel?: string;
   createdAt: string;
   updatedAt: string;
 }

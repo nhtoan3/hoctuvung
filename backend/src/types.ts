@@ -188,6 +188,43 @@ export interface ReadingSourceWord {
   meaning: string;
 }
 
+/** Một câu hỏi kiểm tra hiểu đoạn văn (sinh kèm đoạn văn, lưu snapshot cùng đoạn). */
+export interface ReadingQuestion {
+  /** Câu hỏi tiếng Việt về nội dung đoạn văn. */
+  question: string;
+  /** Đáp án chuẩn ngắn gọn để AI đối chiếu khi chấm. */
+  answer: string;
+}
+
+/** Kết quả AI chấm một câu trả lời trong đoạn văn luyện đọc. */
+export interface ReadingGradeResultItem {
+  index: number;
+  correct: boolean;
+  feedback: string;
+  correctAnswer: string;
+}
+
+/** Kết quả AI chấm toàn bộ câu trả lời của một đoạn văn. */
+export interface ReadingGradeResult {
+  score: number;
+  total: number;
+  /** Điểm phần trăm 0..100. */
+  percent: number;
+  results: ReadingGradeResultItem[];
+  /** Model thực tế đã chấm (có thể là dự phòng). */
+  model: string;
+}
+
+/** Một lượt làm câu hỏi đoạn văn đã lưu trong reading_passage_attempts. */
+export interface ReadingPassageAttempt {
+  id: string;
+  passageId: string;
+  score: number | null;
+  answers: string[];
+  detail: ReadingGradeResult | null;
+  createdAt: string;
+}
+
 /** Một bài nguồn của đoạn văn luyện đọc (đoạn có thể gộp nhiều bài). */
 export interface ReadingSourceRef {
   ownerId: string;
@@ -207,6 +244,8 @@ export interface ReadingPassage {
   titleMeaning: string;
   sourceWords: ReadingSourceWord[];
   sentences: ReadingSentence[];
+  /** Câu hỏi kiểm tra hiểu đoạn văn sinh kèm (đoạn cũ có thể rỗng). */
+  questions: ReadingQuestion[];
   /** Công khai cho mọi người kể cả khách (hiện ở Trang chủ). */
   isPublic: boolean;
   /**

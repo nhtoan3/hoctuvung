@@ -48,6 +48,7 @@ import {
   fetchPublicLessons,
   fetchPublicReadingPassages,
   fetchRadicals,
+  fetchReadingPassageAttempts,
   fetchReadingPassageForViewer,
   fetchReadingPassages,
   fetchSharedLessons,
@@ -61,6 +62,7 @@ import {
   saveManagedUser,
   saveRadical,
   saveReadingPassage,
+  saveReadingPassageAttempt,
   syncAllLessons,
   updateLessonSharing,
   updateReadingPassageSharing,
@@ -70,7 +72,9 @@ import { gradeQuestions } from './grading.js';
 import { translateLines } from './translate.js';
 import {
   allowReadingGeneration,
+  allowReadingGrading,
   generateReadingPassage,
+  gradeReadingAnswers,
   isAllowedReadingModel,
   listReadingModels,
   MAX_READING_ITEMS,
@@ -646,6 +650,7 @@ async function generatePassageFromSources(
     titleMeaning: generated.titleMeaning,
     sourceWords: words,
     sentences: generated.sentences,
+    questions: generated.questions,
   });
   return { passage, model: generated.model };
 }
@@ -770,6 +775,57 @@ apiRouter.delete(
     const deleted = await deleteReadingPassage(req.authUser!.id, id);
     if (!deleted) throw new ApiError(404, 'Không tìm thấy đoạn văn.');
     res.status(204).end();
+  })
+);
+
+// Câu hỏi hiểu đoạn văn: AI chấm câu trả lời tự luận và lưu lượt làm của user.
+apiRouter.post(
+  '/reading-passages/:id/grade',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Đoạn văn thiếu id.');
+    const userId = req.authUser!.id;
+    const passage = await fetchReadingPassageForViewer(id, userId);
+    const questions = passage.questions || [];
+    if (questions.length === 0) {
+      throw new ApiError(400, 'Đoạn văn này chưa có câu hỏi. Hãy tạo đoạn văn mới.');
+    }
+    const rawAnswers: unknown[] = Array.isArray(req.body?.answers) ? req.body.answers : [];
+    const answers = questions.map((_, index) =>
+      str(rawAnswers[index]).trim().slice(0, 500)
+    );
+    if (!allowReadingGrading(userId)) {
+      throw new ApiError(429, 'Bạn chấm bài quá nhanh, thử lại sau ít phút.');
+    }
+    const result = await gradeReadingAnswers({
+      title: passage.title,
+      sentences: passage.sentences,
+      questions,
+      answers,
+      model: parseReadingModel(req.body?.model) || undefined,
+    });
+    const attempt = await saveReadingPassageAttempt({
+      passageId: passage.id,
+      userId,
+      score: result.percent,
+      answers,
+      detail: result,
+    });
+    res.json({ result, attempt });
+  })
+);
+
+apiRouter.get(
+  '/reading-passages/:id/attempts',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Đoạn văn thiếu id.');
+    // Chỉ xem được lượt làm khi xem được chính đoạn văn đó.
+    await fetchReadingPassageForViewer(id, req.authUser!.id);
+    const attempts = await fetchReadingPassageAttempts(req.authUser!.id, id);
+    res.json({ attempts });
   })
 );
 

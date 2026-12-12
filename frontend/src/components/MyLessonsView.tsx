@@ -276,8 +276,9 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         <div className="info-banner warn">
           <span>
             ⚠️ Không tải được đoạn văn luyện đọc: {readingPassagesError}. Nếu đây là lần đầu
-            dùng tính năng này, hãy chạy các file <code>supabase-reading-passages.sql</code> và{' '}
-            <code>supabase-reading-passages-extend.sql</code> trong Supabase SQL Editor.
+            dùng tính năng này, hãy chạy các file <code>supabase-reading-passages.sql</code>,{' '}
+            <code>supabase-reading-passages-extend.sql</code> và{' '}
+            <code>supabase-reading-passages-questions.sql</code> trong Supabase SQL Editor.
           </span>
         </div>
       )}
@@ -300,6 +301,8 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
           isOwn={openPassage.userId === user.id}
           onShare={onSharePassage}
           onDelete={onDeletePassage}
+          canGrade={Boolean(user)}
+          onRequestLogin={onSignIn}
         />
       )}
 

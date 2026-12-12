@@ -101,6 +101,14 @@ export const ReadingModelSelect: React.FC<ReadingModelSelectProps> = ({
     },
     ...models.map((model) => ({ value: model.id, label: model.label })),
   ];
+  // Luôn hiện rõ lúc này sẽ dùng model nào: model đã chọn, hoặc mặc định khi để Tự động.
+  const hint =
+    selected?.description ||
+    (value === ''
+      ? defaultModel
+        ? `Tự động dùng ${defaultModel} trước — model bận sẽ tự chuyển sang model free khác`
+        : 'Tự động dùng model mặc định của máy chủ'
+      : undefined);
 
   return (
     <span className="reading-model-select">
@@ -113,9 +121,7 @@ export const ReadingModelSelect: React.FC<ReadingModelSelectProps> = ({
         disabled={disabled}
         aria-label="Chọn model AI sinh đoạn văn"
       />
-      {selected?.description && (
-        <span className="reading-model-hint">{selected.description}</span>
-      )}
+      {hint && <span className="reading-model-hint">{hint}</span>}
     </span>
   );
 };

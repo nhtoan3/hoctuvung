@@ -111,7 +111,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         setHistoryError(
           `${
             err instanceof Error ? err.message : 'Không tải được lịch sử đoạn văn.'
-          } Nếu vừa cập nhật, hãy chạy các file supabase-reading-passages.sql và supabase-reading-passages-extend.sql trong Supabase.`
+          } Nếu vừa cập nhật, hãy chạy các file supabase-reading-passages.sql, supabase-reading-passages-extend.sql và supabase-reading-passages-questions.sql trong Supabase.`
         );
       })
       .finally(() => {
@@ -334,6 +334,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
           isOwn={isOwnCurrent}
           onShare={onSharePassage}
           onDelete={handleDelete}
+          canGrade={canGenerate}
+          onRequestLogin={onRequestLogin}
         />
       )}
 

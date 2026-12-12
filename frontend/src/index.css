@@ -5759,3 +5759,57 @@ button.fc-expand-btn.btn {
     min-width: 0;
   }
 }
+
+/* Câu hỏi kiểm tra hiểu đoạn văn + AI chấm */
+.passage-questions {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.passage-questions h5 {
+  margin: 0 0 6px;
+  color: var(--primary);
+  font-size: 1rem;
+}
+
+.passage-questions-hint {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.passage-question-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passage-question-text {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.passage-question-feedback {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+}
+
+.passage-question-feedback.is-correct {
+  color: var(--primary);
+}
+
+.passage-question-feedback.is-wrong {
+  color: var(--danger, #c62828);
+}
+
+.passage-questions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
