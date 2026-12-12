@@ -228,7 +228,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
           <h3>📖 Luyện đọc đoạn văn</h3>
           <p className="reading-hint">
             Chọn từ vựng trong bài này hoặc gộp nhiều bài — AI sẽ viết một đoạn văn ngắn có
-            nghĩa dùng các từ đó, kèm pinyin và bản dịch tiếng Việt.
+            nghĩa CHỈ dùng các từ đã chọn (kèm các từ ngữ pháp tối thiểu để nối câu), không
+            thêm từ mới ngoài bài, kèm pinyin và bản dịch tiếng Việt.
           </p>
         </div>
 

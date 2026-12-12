@@ -167,7 +167,60 @@ function hasChineseChar(value: string): boolean {
   return /[\u3400-\u9fff]/.test(value);
 }
 
-function normalizeQuestion(raw: unknown): ReadingQuestion | null {
+/**
+ * Chữ Hán ngữ pháp tối thiểu được phép dùng trong đoạn văn/câu hỏi dù không nằm
+ * trong từ đã chọn: đại từ, trợ từ & cấu trúc câu, liên từ, phó từ mức độ/thời
+ * gian, từ hỏi, lượng từ và số đếm cơ bản. Đây là từ nối câu, KHÔNG phải từ vựng
+ * nội dung — danh từ/động từ/tính từ/địa danh/tên riêng mới vẫn bị chặn bởi
+ * hậu kiểm theo tập chữ của các từ đã chọn (xem buildAllowedReadingChars).
+ */
+const READING_GRAMMAR_CHARS =
+  '我你您他她它我们你们他们她们它们自己' +
+  '这那这些那些这里那里这儿那儿哪里哪儿' +
+  '什么谁哪个哪些怎么怎样为什么为何多少几多' +
+  '吗呢吧啊呀哦嗯请谢谢' +
+  '的了着过得地在是不没有有' +
+  '很也都还又就才再只太真更最非常特别' +
+  '刚正在已经将常一直总是常常有时' +
+  '和跟与同或或者从到离向往朝对对于关于给把被让用以因为所以但是可是如果那么然后后来于是接着' +
+  '会能可以应该要想愿敢肯需要必须比一起' +
+  '里外上下前后中间个只本张条件' +
+  '一二三四五六七八九十两';
+
+/** Dạng chữ liệt kê trong prompt để model biết chính xác các từ nối câu được phép dùng. */
+const READING_GRAMMAR_WORDS_FOR_PROMPT =
+  '我们、你们、他们、她们、它们、这、那、这里、那里、什么、谁、怎么、为什么、哪里、多少、几、吗、呢、吧、的、了、着、过、在、是、不、没有、很、也、都、还、又、就、才、再、只、太、真、更、最、和、跟、与、从、到、对、给、把、被、让、用、因为、所以、但是、可是、如果、那么、然后、已经、正在、会、能、可以、应该、要、想、请、个、只、本、张、条、件、里、外、上下、前后、中间、一起';
+
+/**
+ * Tập chữ được phép xuất hiện trong hanzi/title/câu hỏi/đáp án của một đoạn văn:
+ * mọi chữ cấu thành các từ đã chọn + từ ngữ pháp tối thiểu ở trên. Chữ nào ngoài
+ * tập này đều bị coi là "từ vựng chưa học" do model tự thêm vào.
+ */
+function buildAllowedReadingChars(words: ReadingSourceWord[]): Set<string> {
+  const allowed = new Set<string>([...READING_GRAMMAR_CHARS]);
+  for (const word of words) {
+    for (const char of word.hanzi || '') allowed.add(char);
+  }
+  return allowed;
+}
+
+/**
+ * Các chữ ngoài phạm vi trong một đoạn chữ Hán (duy nhất, theo thứ tự xuất hiện).
+ * Chỉ xét chữ Hán và chữ Latin/số dạng chữ; dấu câu, khoảng trắng và chữ số Ả Rập bỏ qua.
+ */
+function findOutOfScopeChars(text: string, allowedChars: Set<string>): string[] {
+  const offenders: string[] = [];
+  for (const char of text) {
+    if (!/[\u3400-\u9fffA-Za-z]/.test(char)) continue;
+    if (!allowedChars.has(char) && !offenders.includes(char)) offenders.push(char);
+  }
+  return offenders;
+}
+
+function normalizeQuestion(
+  raw: unknown,
+  allowedChars?: Set<string>
+): ReadingQuestion | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const source = raw as Record<string, unknown>;
   const question = clamp(source.question, 300);
@@ -175,6 +228,14 @@ function normalizeQuestion(raw: unknown): ReadingQuestion | null {
   // Chỉ giữ câu hỏi/đáp án tiếng Trung; model lỡ trả tiếng Việt thì bỏ câu đó
   // thay vì lưu snapshot tiếng Việt vào đoạn văn.
   if (!question || !answer || !hasChineseChar(question) || !hasChineseChar(answer)) return null;
+  // Câu hỏi/đáp án cũng phải nằm trong phạm vi từ đã chọn (+ từ ngữ pháp tối thiểu).
+  if (
+    allowedChars &&
+    (findOutOfScopeChars(question, allowedChars).length > 0 ||
+      findOutOfScopeChars(answer, allowedChars).length > 0)
+  ) {
+    return null;
+  }
   return { question, answer };
 }
 
@@ -303,8 +364,10 @@ export async function callGeminiText(input: {
 const callGeminiJsonText = callGeminiText;
 
 /**
- * Gọi Gemini sinh một đoạn văn tiếng Trung dùng các từ vựng đã chọn,
- * kèm pinyin và bản dịch tiếng Việt từng câu.
+ * Gọi Gemini sinh một đoạn văn tiếng Trung CHỈ dùng các từ vựng đã chọn
+ * (cộng từ ngữ pháp tối thiểu để nối câu), kèm pinyin và bản dịch tiếng Việt
+ * từng câu. Đầu ra được hậu kiểm theo tập chữ được phép: model thêm từ chưa
+ * học thì sinh lại một lần, vẫn vi phạm thì loại câu đó khỏi đoạn văn.
  */
 export async function generateReadingPassage(input: {
   words: ReadingSourceWord[];
@@ -330,73 +393,143 @@ export async function generateReadingPassage(input: {
   const words = input.words.slice(0, MAX_READING_ITEMS);
   const lessonName = clamp(input.lessonName, 120).replace(/\s+/g, ' ') || 'Bài học';
 
-  const prompt = [
-    'Bạn là giáo viên tiếng Trung viết bài đọc cho người Việt.',
-    'Hãy viết MỘT đoạn văn tiếng Trung liền mạch 5–8 câu, trình độ HSK2–HSK3,',
-    'chủ đề tự chọn sao cho tự nhiên, có mở đầu và kết thúc rõ ràng.',
-    'Bắt buộc dùng càng nhiều từ vựng dưới đây càng tốt, giữ nguyên chữ Hán của từ.',
-    'Mỗi câu dài 8–25 chữ Hán, không đánh số câu trong trường hanzi.',
-    '',
-    `Từ vựng của bài "${lessonName}":`,
-    ...words.map(
-      (word, index) =>
-        `${index + 1}. ${word.hanzi}${word.pinyin ? ` (${word.pinyin})` : ''}${
-          word.meaning ? ` — ${word.meaning}` : ''
-        }`
-    ),
-    '',
-    'Trả về DUY NHẤT JSON đúng dạng sau, không thêm chữ nào ngoài JSON:',
-    '{"title":"tiêu đề tiếng Trung ngắn","titleMeaning":"nghĩa tiếng Việt của tiêu đề",',
-    '"sentences":[{"hanzi":"câu tiếng Trung","pinyin":"pinyin cả câu có dấu thanh","meaning":"bản dịch tiếng Việt tự nhiên"}],',
-    '"questions":[{"question":"câu hỏi tiếng Trung kiểm tra việc hiểu đoạn văn","answer":"đáp án chuẩn ngắn gọn bằng tiếng Trung"}]}',
-    '- title: tối đa 12 chữ Hán.',
-    '- pinyin: pinyin của cả câu, các âm tiết cách nhau bằng khoảng trắng.',
-    '- meaning: dịch sát nghĩa nhưng tự nhiên, không thêm giải thích.',
-    `- questions: đúng ${READING_QUESTION_COUNT} câu hỏi kiểm tra hiểu nội dung đoạn văn vừa viết, BẰNG TIẾNG TRUNG (chữ Hán giản thể, trình độ HSK2–HSK3),`,
-    '  bám sát chi tiết trong đoạn (nhân vật, hành động, nơi chốn, thời gian, nguyên nhân...),',
-    '  chỉ hỏi những gì trả lời được từ đoạn văn, dùng từ ngữ đơn giản; câu hỏi không chứa tiếng Việt.',
-    '- answer: đáp án chuẩn ngắn gọn đúng một ý, viết bằng tiếng Trung (chữ Hán), không thêm giải thích,',
-    '  không chứa tiếng Việt — đây là câu trả lời học viên phải viết lại được bằng tiếng Trung.',
-  ].join('\n');
+  // Tập chữ được phép: chữ của các từ đã chọn + từ ngữ pháp tối thiểu (xem buildAllowedReadingChars).
+  const allowedChars = buildAllowedReadingChars(words);
 
-  const { raw, model: usedModel } = await callGeminiJsonText({
-    prompt,
-    model: input.model,
-    temperature: 0.8,
-    // Tăng ngân sách token để chứa thêm phần questions cùng đoạn văn.
-    maxOutputTokens: 6144,
-    failureLabel: 'Không tạo được đoạn văn lúc này',
-  });
+  const buildPrompt = (outOfScopeChars: string[]) =>
+    [
+      'Bạn là giáo viên tiếng Trung viết bài đọc cho người Việt.',
+      'Hãy viết MỘT đoạn văn tiếng Trung liền mạch 5–8 câu, trình độ HSK2–HSK3,',
+      'chủ đề tự chọn sao cho tự nhiên, có mở đầu và kết thúc rõ ràng.',
+      '',
+      'QUY TẮC CỨNG VỀ PHẠM VI TỪ VỰNG — bắt buộc tuân thủ tuyệt đối:',
+      '- Đoạn văn, tiêu đề, câu hỏi và đáp án CHỈ được dùng các từ vựng trong danh sách dưới đây làm từ nội dung. Giữ nguyên chữ Hán của từng từ, không thay bằng từ khác nghĩa gần giống.',
+      '- TUYỆT ĐỐI không thêm từ vựng chưa học: không bịa thêm danh từ, động từ, tính từ, thành ngữ, đồ vật, hoạt động, món ăn, địa danh hay tên riêng nào ngoài danh sách.',
+      `- Chỉ được dùng thêm các từ ngữ pháp tối thiểu sau để nối câu (không tính là từ vựng mới): ${READING_GRAMMAR_WORDS_FOR_PROMPT}. Ngoài các từ này và danh sách từ vựng, không dùng thêm chữ Hán nào khác.`,
+      '- Nếu một ý không diễn đạt được bằng các từ đã cho thì bỏ ý đó và viết câu ngắn hơn bằng từ đã cho. Cấm dùng từ mới để câu nghe hay hơn.',
+      '- Ưu tiên dùng càng nhiều từ trong danh sách càng tốt nhưng vẫn phải tự nhiên; dùng lại một từ nhiều lần được phép, không cần dùng hết tất cả các từ.',
+      'Mỗi câu dài 8–25 chữ Hán, không đánh số câu trong trường hanzi.',
+      ...(outOfScopeChars.length > 0
+        ? [
+            '',
+            `LƯU Ý LẦN VIẾT LẠI: lần trước bạn đã dùng các chữ ngoài phạm vi từ vựng sau: ${outOfScopeChars.join(
+              '、'
+            )}. Hãy viết lại hoàn toàn, tuyệt đối không dùng các chữ này nữa (trừ khi chữ đó có trong danh sách từ vựng) và tự kiểm tra từng câu trước khi trả.`,
+          ]
+        : []),
+      '',
+      `Từ vựng của bài "${lessonName}":`,
+      ...words.map(
+        (word, index) =>
+          `${index + 1}. ${word.hanzi}${word.pinyin ? ` (${word.pinyin})` : ''}${
+            word.meaning ? ` — ${word.meaning}` : ''
+          }`
+      ),
+      '',
+      'Trả về DUY NHẤT JSON đúng dạng sau, không thêm chữ nào ngoài JSON:',
+      '{"title":"tiêu đề tiếng Trung ngắn","titleMeaning":"nghĩa tiếng Việt của tiêu đề",',
+      '"sentences":[{"hanzi":"câu tiếng Trung","pinyin":"pinyin cả câu có dấu thanh","meaning":"bản dịch tiếng Việt tự nhiên"}],',
+      '"questions":[{"question":"câu hỏi tiếng Trung kiểm tra việc hiểu đoạn văn","answer":"đáp án chuẩn ngắn gọn bằng tiếng Trung"}]}',
+      '- title: tối đa 12 chữ Hán và cũng chỉ dùng từ trong danh sách từ vựng (+ từ ngữ pháp tối thiểu).',
+      '- pinyin: pinyin của cả câu, các âm tiết cách nhau bằng khoảng trắng.',
+      '- meaning: dịch sát nghĩa nhưng tự nhiên, không thêm giải thích.',
+      `- questions: đúng ${READING_QUESTION_COUNT} câu hỏi kiểm tra hiểu nội dung đoạn văn vừa viết, BẰNG TIẾNG TRUNG (chữ Hán giản thể, trình độ HSK2–HSK3),`,
+      '  bám sát chi tiết trong đoạn (nhân vật, hành động, nơi chốn, thời gian, nguyên nhân...),',
+      '  chỉ hỏi những gì trả lời được từ đoạn văn, dùng từ ngữ đơn giản; câu hỏi không chứa tiếng Việt.',
+      '  Câu hỏi và đáp án cũng chỉ được dùng từ vựng trong danh sách + các từ ngữ pháp tối thiểu ở trên, không thêm từ mới ngoài danh sách.',
+      '- answer: đáp án chuẩn ngắn gọn đúng một ý, viết bằng tiếng Trung (chữ Hán), không thêm giải thích,',
+      '  không chứa tiếng Việt — đây là câu trả lời học viên phải viết lại được bằng tiếng Trung.',
+    ].join('\n');
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new ApiError(502, 'Gemini trả dữ liệu không hợp lệ. Thử lại sau ít phút.');
+  let sentences: ReadingSentence[] = [];
+  let title = '';
+  let titleMeaning = '';
+  let questions: ReadingQuestion[] = [];
+  let usedModel = '';
+  let outOfScopeChars: string[] = [];
+
+  // Tối đa 2 lượt: lượt đầu theo prompt thường; vi phạm phạm vi từ vựng thì viết lại
+  // kèm danh sách chữ ngoài phạm vi (temperature thấp hơn để bám quy tắc hơn).
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { raw, model } = await callGeminiJsonText({
+      prompt: buildPrompt(outOfScopeChars),
+      model: input.model,
+      temperature: attempt === 0 ? 0.8 : 0.5,
+      // Tăng ngân sách token để chứa thêm phần questions cùng đoạn văn.
+      maxOutputTokens: 6144,
+      failureLabel: 'Không tạo được đoạn văn lúc này',
+    });
+    usedModel = model;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new ApiError(502, 'Gemini trả dữ liệu không hợp lệ. Thử lại sau ít phút.');
+    }
+
+    const source = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<
+      string,
+      unknown
+    >;
+    const rawSentences = (Array.isArray(source.sentences) ? source.sentences : [])
+      .slice(0, MAX_SENTENCES)
+      .map(normalizeSentence)
+      .filter((sentence): sentence is ReadingSentence => sentence !== null);
+
+    if (rawSentences.length < 2) {
+      throw new ApiError(502, 'Đoạn văn AI trả về chưa đủ câu. Thử tạo lại.');
+    }
+
+    const rawTitle = clamp(source.title, 80);
+    const rawTitleMeaning = clamp(source.titleMeaning, 200);
+
+    // Câu hỏi sinh kèm: thiếu/hỏng/không đúng phạm vi không làm hỏng đoạn văn — chỉ lưu phần dùng được.
+    const pickQuestions = (): ReadingQuestion[] =>
+      (Array.isArray(source.questions) ? source.questions : [])
+        .slice(0, READING_QUESTION_COUNT)
+        .map((rawQuestion) => normalizeQuestion(rawQuestion, allowedChars))
+        .filter((question): question is ReadingQuestion => question !== null);
+
+    const offenders = [
+      ...new Set([
+        ...findOutOfScopeChars(rawTitle, allowedChars),
+        ...rawSentences.flatMap((sentence) => findOutOfScopeChars(sentence.hanzi, allowedChars)),
+      ]),
+    ];
+
+    if (offenders.length === 0) {
+      sentences = rawSentences;
+      title = rawTitle;
+      titleMeaning = rawTitleMeaning;
+      questions = pickQuestions();
+      break;
+    }
+
+    outOfScopeChars = offenders;
+    if (attempt === 1) {
+      // Sinh lại vẫn thêm từ ngoài phạm vi: chỉ giữ câu/tiêu đề hợp lệ, tuyệt đối không lưu từ mới vào DB.
+      sentences = rawSentences.filter(
+        (sentence) => findOutOfScopeChars(sentence.hanzi, allowedChars).length === 0
+      );
+      title = findOutOfScopeChars(rawTitle, allowedChars).length === 0 ? rawTitle : '';
+      titleMeaning = title ? rawTitleMeaning : '';
+      questions = pickQuestions();
+      if (sentences.length < 2) {
+        throw new ApiError(
+          502,
+          `AI vẫn thêm từ vựng ngoài các bài đã chọn (${offenders.join(
+            '、'
+          )}). Hãy thử tạo lại, đổi model khác hoặc chọn thêm các từ đó vào bài học trước.`
+        );
+      }
+    }
+    // attempt 0 vi phạm: lặp lại lượt 2 với danh sách chữ ngoài phạm vi trong prompt.
   }
-
-  const source = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<
-    string,
-    unknown
-  >;
-  const sentences = (Array.isArray(source.sentences) ? source.sentences : [])
-    .slice(0, MAX_SENTENCES)
-    .map(normalizeSentence)
-    .filter((sentence): sentence is ReadingSentence => sentence !== null);
-
-  if (sentences.length < 2) {
-    throw new ApiError(502, 'Đoạn văn AI trả về chưa đủ câu. Thử tạo lại.');
-  }
-
-  // Câu hỏi sinh kèm: thiếu/hỏng không làm hỏng đoạn văn — chỉ lưu phần dùng được.
-  const questions = (Array.isArray(source.questions) ? source.questions : [])
-    .slice(0, READING_QUESTION_COUNT)
-    .map(normalizeQuestion)
-    .filter((question): question is ReadingQuestion => question !== null);
 
   return {
-    title: clamp(source.title, 80),
-    titleMeaning: clamp(source.titleMeaning, 200),
+    title,
+    titleMeaning,
     sentences,
     questions,
     model: usedModel,

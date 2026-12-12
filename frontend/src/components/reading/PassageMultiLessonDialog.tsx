@@ -176,7 +176,8 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
       <div className="modal-body">
         <p className="modal-hint">
           Chọn bài rồi tick các từ vựng muốn dùng (tối đa {MAX_SOURCES} bài, {MIN_WORDS}–
-          {MAX_WORDS} từ). AI sẽ viết một đoạn văn có nghĩa dùng các từ đó, kèm pinyin và bản
+          {MAX_WORDS} từ). AI sẽ viết một đoạn văn có nghĩa CHỈ dùng các từ đã chọn (kèm các
+          từ ngữ pháp tối thiểu để nối câu), không thêm từ mới ngoài bài, kèm pinyin và bản
           dịch tiếng Việt.
         </p>
 
