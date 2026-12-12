@@ -48,22 +48,6 @@ export const CORS_ORIGIN = trim(process.env.CORS_ORIGIN) || '*';
 export const GEMINI_API_KEY = trim(process.env.GEMINI_API_KEY);
 export const GEMINI_MODEL = trim(process.env.GEMINI_MODEL) || 'gemini-3.5-flash-lite';
 
-/**
- * Phát âm bằng Google Cloud Text-to-Speech (Neural, cmn-CN).
- * Optional: thiếu GOOGLE_TTS_KEY thì /api/tts tắt và frontend tự dùng
- * chuỗi cũ Google Translate → Youdao → speechSynthesis.
- */
-export const GOOGLE_TTS_KEY = trim(process.env.GOOGLE_TTS_KEY);
-export const GOOGLE_TTS_VOICE = trim(process.env.GOOGLE_TTS_VOICE) || 'cmn-CN-Wavenet-A';
-/**
- * Bật ép đọc đúng theo pinyin (SSML <phoneme alphabet="pinyin">) để chữa lỗi
- * đa âm tự. Mặc định tắt vì Google đã xử lý tốt từ/câu; bật bằng
- * GOOGLE_TTS_PINYIN=true nếu thấy đọc sai chữ đơn.
- */
-export const GOOGLE_TTS_PINYIN = ['1', 'true', 'yes'].includes(
-  trim(process.env.GOOGLE_TTS_PINYIN).toLowerCase()
-);
-
 // ============================================================
 // Mã xác thực 2 lớp gửi qua email
 // ============================================================
