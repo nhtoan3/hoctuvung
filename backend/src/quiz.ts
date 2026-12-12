@@ -15,6 +15,8 @@ import {
 
 /** Số câu được chọn cho một lượt quiz tổng hợp. */
 export const QUIZ_COUNTS = [20, 30, 50] as const;
+/** Số từ tối đa đưa vào prompt khi sinh đoạn văn dài từ toàn bộ kho của user. */
+export const MAX_QUIZ_READING_WORDS = 300;
 
 /** Số câu sắp xếp AI biên trong một lần gọi Gemini. */
 const ORDERING_BATCH_SIZE = 10;
@@ -104,6 +106,22 @@ export function buildQuizPool(lessons: Lesson[]): QuizPoolWord[] {
     }
   }
   return pool;
+}
+
+/**
+ * Chọn tối đa `limit` từ cho prompt sinh đoạn văn: kho không vượt limit thì
+ * lấy tất cả; lớn hơn thì chọn đều khắp kho theo bước nhảy để phủ nhiều bài
+ * thay vì chỉ lấy các từ đầu danh sách.
+ */
+export function selectReadingWords(pool: QuizPoolWord[], limit: number): QuizPoolWord[] {
+  if (limit <= 0) return [];
+  if (pool.length <= limit) return [...pool];
+  const step = pool.length / limit;
+  const result: QuizPoolWord[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    result.push(pool[Math.floor(index * step)]);
+  }
+  return result;
 }
 
 function displayValue(word: QuizPoolWord, direction: QuizDirection): string {

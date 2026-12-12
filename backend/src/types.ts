@@ -9,6 +9,14 @@ export interface VocabItem {
   status: VocabStatus;
 }
 
+/** Kết quả phân tích AI cho một từ vựng khi nhập vào bài (pinyin + bộ thủ hệ thống). */
+export interface VocabAnalysisResult {
+  hanzi: string;
+  pinyin: string;
+  /** Chuỗi bộ thủ đã format `bộ <tên> (<chữ>), ...`; rỗng khi không phân tích được. */
+  radicals: string;
+}
+
 export type LessonKind = 'vocab' | 'dialogue';
 
 export interface DialogueTurn {

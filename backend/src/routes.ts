@@ -76,6 +76,11 @@ import {
 } from './supabase.js';
 import { gradeQuestions } from './grading.js';
 import { translateLines } from './translate.js';
+import {
+  allowVocabAnalysis,
+  analyzeVocabWords,
+  normalizeVocabAnalyzeWords,
+} from './vocabAnalyze.js';
 import { allowChatMessage, chatReply, normalizeChatMessages } from './chat.js';
 import {
   allowReadingGeneration,
@@ -94,8 +99,10 @@ import {
   buildQuizPool,
   generateOrderingQuestions,
   gradeQuizQuestions,
+  MAX_QUIZ_READING_WORDS,
   parseQuizCount,
   parseQuizMode,
+  selectReadingWords,
   toPublicQuizQuestions,
 } from './quiz.js';
 
@@ -977,6 +984,58 @@ apiRouter.get(
   })
 );
 
+// Đoạn văn dài từ toàn bộ kho từ của user (200–300 chữ Hán, lưu vào reading_passages như luyện đọc cũ).
+apiRouter.post(
+  '/quiz/reading-passage',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const lessons = await fetchOwnLessons(userId);
+    const pool = buildQuizPool(lessons);
+    if (pool.length < MIN_READING_ITEMS) {
+      throw new ApiError(
+        400,
+        `Bạn cần ít nhất ${MIN_READING_ITEMS} từ vựng khác nhau trong các bài của mình để tạo đoạn văn. Hãy thêm từ vào bài học trước.`
+      );
+    }
+    if (!allowReadingGeneration(userId)) {
+      throw new ApiError(429, 'Bạn tạo đoạn văn quá nhanh, thử lại sau ít phút.');
+    }
+
+    const promptWords = selectReadingWords(pool, MAX_QUIZ_READING_WORDS);
+    const sourceRefs = lessons
+      .filter((lesson) => lesson.kind !== 'dialogue')
+      .map((lesson) => ({
+        ownerId: userId,
+        lessonId: lesson.id,
+        lessonName: lesson.name || '',
+      }));
+    const generated = await generateReadingPassage({
+      words: promptWords,
+      // Hậu kiểm phạm vi theo toàn bộ kho của user, kể cả từ không nằm trong mẫu prompt.
+      scopeWords: pool,
+      lessonName: 'Tất cả bài học của tôi',
+      model: parseReadingModel(req.body?.model) || undefined,
+      longForm: true,
+    });
+    const passage = await saveReadingPassage({
+      userId,
+      sourceRefs,
+      title: generated.title,
+      titleMeaning: generated.titleMeaning,
+      sourceWords: promptWords,
+      sentences: generated.sentences,
+      questions: generated.questions,
+    });
+    res.json({
+      passage,
+      model: generated.model,
+      poolSize: pool.length,
+      usedWordCount: promptWords.length,
+    });
+  })
+);
+
 // ============================================================
 // Bài hội thoại — dịch nhanh từng câu (nhập hàng loạt)
 // ============================================================
@@ -987,6 +1046,35 @@ apiRouter.post(
   asyncHandler(async (req: AuthedRequest, res) => {
     const meanings = await translateLines(req.body?.texts);
     res.json({ meanings });
+  })
+);
+
+// ============================================================
+// Phân tích từ vựng bằng AI khi thêm từ vào bài (pinyin + bộ thủ hệ thống)
+// ============================================================
+
+apiRouter.post(
+  '/vocab/analyze',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const words = normalizeVocabAnalyzeWords(req.body?.words);
+    if (!allowVocabAnalysis(req.authUser!.id)) {
+      throw new ApiError(429, 'Bạn phân tích từ vựng quá nhanh, thử lại sau ít phút.');
+    }
+    // Thư viện bộ thủ hệ thống là ràng buộc cứng cho đầu ra AI; không đọc được
+    // (chưa chạy SQL radicals) thì degrade xuống chỉ phân tích pinyin thay vì chặn.
+    let library: Awaited<ReturnType<typeof fetchRadicals>> = [];
+    try {
+      library = await fetchRadicals();
+    } catch {
+      library = [];
+    }
+    const { results, model } = await analyzeVocabWords({
+      words,
+      library,
+      model: parseReadingModel(req.body?.model) || undefined,
+    });
+    res.json({ results, model });
   })
 );
 

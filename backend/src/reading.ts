@@ -19,6 +19,9 @@ const GEMINI_TIMEOUT_MS = 30000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_PER_WINDOW = 8;
 const MAX_SENTENCES = 20;
+/** Chế độ đoạn dài (tạo từ Quiz tổng hợp): tối đa 300 từ nguồn trong prompt và 300 chữ Hán thân đoạn. */
+export const MAX_LONG_READING_WORDS = 300;
+export const MAX_LONG_READING_CHARS = 300;
 /** Tổng thời gian tối đa cho cả chuỗi model dự phòng trong một lần sinh. */
 const GENERATION_DEADLINE_MS = 90000;
 
@@ -365,6 +368,21 @@ export async function callGeminiText(input: {
 /** Tên cũ cho các luồng sinh/chấm đoạn văn (JSON mode) — giữ nguyên call site. */
 const callGeminiJsonText = callGeminiText;
 
+function countHanziChars(text: string): number {
+  return [...text].filter((char) => /[\u3400-\u9fff]/.test(char)).length;
+}
+
+/** Cắt bớt câu ở cuối để tổng số chữ Hán của thân đoạn không vượt giới hạn (giữ tối thiểu 8 câu). */
+function trimSentencesToMaxHanzi(sentences: ReadingSentence[], maxChars: number): ReadingSentence[] {
+  const kept = [...sentences];
+  let total = kept.reduce((sum, sentence) => sum + countHanziChars(sentence.hanzi), 0);
+  while (kept.length > 8 && total > maxChars) {
+    const removed = kept.pop() as ReadingSentence;
+    total -= countHanziChars(removed.hanzi);
+  }
+  return kept;
+}
+
 /**
  * Gọi Gemini sinh một đoạn văn tiếng Trung CHỈ dùng các từ vựng đã chọn
  * (cộng từ ngữ pháp tối thiểu để nối câu), kèm pinyin và bản dịch tiếng Việt
@@ -383,6 +401,16 @@ export async function generateReadingPassage(input: {
    * Chỉ để định hướng nội dung — phạm vi từ vựng vẫn bị giới hạn tuyệt đối như cũ.
    */
   context?: string;
+  /**
+   * Đoạn dài kiểu Quiz tổng hợp: thân đoạn khoảng 200–300 chữ Hán (tối đa 300),
+   * prompt nhận tối đa MAX_LONG_READING_WORDS từ.
+   */
+  longForm?: boolean;
+  /**
+   * Kho từ đầy đủ của user để hậu kiểm phạm vi (khi `words` chỉ là phần chọn
+   * mẫu trong prompt của đoạn dài). Bỏ trống thì phạm vi theo đúng `words`.
+   */
+  scopeWords?: ReadingSourceWord[];
 }): Promise<{
   title: string;
   titleMeaning: string;
@@ -399,18 +427,28 @@ export async function generateReadingPassage(input: {
     );
   }
 
-  const words = input.words.slice(0, MAX_READING_ITEMS);
+  const words = input.words.slice(
+    0,
+    input.longForm ? MAX_LONG_READING_WORDS : MAX_READING_ITEMS
+  );
   const lessonName = clamp(input.lessonName, 120).replace(/\s+/g, ' ') || 'Bài học';
   const context =
     clamp(input.context ?? '', MAX_READING_CONTEXT_LENGTH).replace(/\s+/g, ' ').trim();
 
-  // Tập chữ được phép: chữ của các từ đã chọn + từ ngữ pháp tối thiểu (xem buildAllowedReadingChars).
-  const allowedChars = buildAllowedReadingChars(words);
+  // Tập chữ được phép: chữ của kho từ đã chọn (+ toàn bộ kho của user khi truyền
+  // scopeWords cho đoạn dài) + từ ngữ pháp tối thiểu (xem buildAllowedReadingChars).
+  const allowedChars = buildAllowedReadingChars(
+    input.scopeWords && input.scopeWords.length > 0 ? input.scopeWords : words
+  );
 
   const buildPrompt = (outOfScopeChars: string[]) =>
     [
       'Bạn là giáo viên tiếng Trung viết bài đọc cho người Việt.',
-      'Hãy viết MỘT đoạn văn tiếng Trung liền mạch 5–8 câu, trình độ HSK2–HSK3,',
+      ...(input.longForm
+        ? [
+            'Hãy viết MỘT đoạn văn tiếng Trung liền mạch dài khoảng 200–300 chữ Hán (13–17 câu, mỗi câu 14–22 chữ Hán), trình độ HSK2–HSK3,',
+          ]
+        : ['Hãy viết MỘT đoạn văn tiếng Trung liền mạch 5–8 câu, trình độ HSK2–HSK3,']),
       ...(context
         ? [
             `Ngữ cảnh cụ thể của đoạn văn: "${context}"`,
@@ -427,7 +465,11 @@ export async function generateReadingPassage(input: {
       `- Chỉ được dùng thêm các từ ngữ pháp tối thiểu sau để nối câu (không tính là từ vựng mới): ${READING_GRAMMAR_WORDS_FOR_PROMPT}. Ngoài các từ này và danh sách từ vựng, không dùng thêm chữ Hán nào khác.`,
       '- Nếu một ý không diễn đạt được bằng các từ đã cho thì bỏ ý đó và viết câu ngắn hơn bằng từ đã cho. Cấm dùng từ mới để câu nghe hay hơn.',
       '- Ưu tiên dùng càng nhiều từ trong danh sách càng tốt nhưng vẫn phải tự nhiên; dùng lại một từ nhiều lần được phép, không cần dùng hết tất cả các từ.',
-      'Mỗi câu dài 8–25 chữ Hán, không đánh số câu trong trường hanzi.',
+      ...(input.longForm
+        ? [
+            'Mỗi câu dài 14–22 chữ Hán, không đánh số câu trong trường hanzi. Tổng độ dài toàn bộ thân đoạn văn khoảng 200–300 chữ Hán, tối đa không vượt quá 300 chữ Hán.',
+          ]
+        : ['Mỗi câu dài 8–25 chữ Hán, không đánh số câu trong trường hanzi.']),
       ...(outOfScopeChars.length > 0
         ? [
             '',
@@ -474,8 +516,8 @@ export async function generateReadingPassage(input: {
       prompt: buildPrompt(outOfScopeChars),
       model: input.model,
       temperature: attempt === 0 ? 0.8 : 0.5,
-      // Tăng ngân sách token để chứa thêm phần questions cùng đoạn văn.
-      maxOutputTokens: 6144,
+      // Tăng ngân sách token để chứa thêm phần questions cùng đoạn văn (đoạn dài cần nhiều hơn).
+      maxOutputTokens: input.longForm ? 8192 : 6144,
       failureLabel: 'Không tạo được đoạn văn lúc này',
     });
     usedModel = model;
@@ -492,7 +534,7 @@ export async function generateReadingPassage(input: {
       unknown
     >;
     const rawSentences = (Array.isArray(source.sentences) ? source.sentences : [])
-      .slice(0, MAX_SENTENCES)
+      .slice(0, input.longForm ? 18 : MAX_SENTENCES)
       .map(normalizeSentence)
       .filter((sentence): sentence is ReadingSentence => sentence !== null);
 
@@ -549,7 +591,10 @@ export async function generateReadingPassage(input: {
   return {
     title,
     titleMeaning,
-    sentences,
+    // Đoạn dài: cứng tối đa MAX_LONG_READING_CHARS chữ Hán ở thân đoạn.
+    sentences: input.longForm
+      ? trimSentencesToMaxHanzi(sentences, MAX_LONG_READING_CHARS)
+      : sentences,
     questions,
     model: usedModel,
   };

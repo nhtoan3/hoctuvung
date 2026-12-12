@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
-import { ParsedVocabRow } from '../types';
+import { ParsedVocabRow, VocabAnalysisResult } from '../types';
 import { parseExcelFile, parseManualText, parseWordFile } from '../utils/importParsers';
+import { analyzeVocabWords, VOCAB_ANALYZE_BATCH_SIZE } from '../utils/apiClient';
 import { detectRadicals, generatePinyin } from '../utils/chineseHelpers';
 import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
@@ -37,6 +38,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [quickMeaning, setQuickMeaning] = useState('');
   const [previewRows, setPreviewRows] = useState<ParsedVocabRow[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+  const [aiMsg, setAiMsg] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [saveMode, setSaveMode] = useState<'append' | 'replace'>('append');
   const {
@@ -62,6 +65,120 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     }
     setPreviewRows((prev) => [...prev, ...parsed]);
     setManualText('');
+  };
+
+  /**
+   * Phân tích lại toàn bộ preview bằng AI: pinyin đúng theo nghĩa và bộ thủ
+   * chỉ lấy từ thư viện hệ thống (server hậu kiểm). Chia batch theo giới hạn
+   * máy chủ, dedupe từ trùng; batch lỗi không làm mất các batch đã thành công
+   * và dữ liệu local hiện tại vẫn được giữ khi AI trả rỗng/thất bại.
+   */
+  const handleAiAnalyze = async () => {
+    if (aiAnalyzing || previewRows.length === 0) return;
+    setErrorMsg('');
+    setAiMsg('');
+
+    const keyOf = (row: ParsedVocabRow) => `${row.hanzi.trim()}\n${row.meaning.trim()}`;
+
+    // Còn văn bản chưa bấm Phân tích thì parse nối vào preview trước (như nút Lưu vẫn làm).
+    let baseRows = previewRows;
+    if (sourceTab === 'manual' && manualText.trim()) {
+      const extra = parseManualText(manualText);
+      if (extra.length > 0) {
+        baseRows = [...previewRows, ...extra];
+        setPreviewRows(baseRows);
+        setManualText('');
+      }
+    }
+
+    // Snapshot giá trị lúc gửi đi: khi chờ AI, dòng nào user tự sửa pinyin/bộ thủ
+    // (hoặc hanzi/nghĩa làm lệch khóa) thì khi hợp nhất sẽ không bị ghi đè.
+    const snapshotByKey = new Map<string, { pinyin: string; radicals: string }>();
+    for (const row of baseRows) {
+      const key = keyOf(row);
+      if (!snapshotByKey.has(key)) {
+        snapshotByKey.set(key, { pinyin: row.pinyin, radicals: row.radicals });
+      }
+    }
+
+    const uniqueWords: { hanzi: string; meaning: string }[] = [];
+    const seen = new Set<string>();
+    for (const row of baseRows) {
+      const hanzi = row.hanzi.trim();
+      if (!hanzi) continue;
+      const key = keyOf(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniqueWords.push({ hanzi, meaning: row.meaning.trim() });
+    }
+    if (uniqueWords.length === 0) {
+      setErrorMsg('Chưa có từ vựng nào để phân tích.');
+      return;
+    }
+
+    setAiAnalyzing(true);
+    const byKey = new Map<string, VocabAnalysisResult>();
+    let usedModel = '';
+    let doneCount = 0;
+    let failedBatches = 0;
+    let firstError: Error | null = null;
+    try {
+      for (let start = 0; start < uniqueWords.length; start += VOCAB_ANALYZE_BATCH_SIZE) {
+        const batch = uniqueWords.slice(start, start + VOCAB_ANALYZE_BATCH_SIZE);
+        try {
+          const { results, model } = await analyzeVocabWords(batch);
+          if (model) usedModel = model;
+          batch.forEach((word, idx) => {
+            const result = results[idx];
+            if (result) byKey.set(`${word.hanzi}\n${word.meaning}`, result);
+          });
+        } catch (err) {
+          failedBatches += 1;
+          if (!firstError) {
+            firstError = err instanceof Error ? err : new Error('Không xác định');
+          }
+        }
+        doneCount += batch.length;
+        setAiMsg(`Đang phân tích bằng AI… đã xong ${doneCount}/${uniqueWords.length} từ`);
+      }
+
+      if (byKey.size > 0) {
+        setPreviewRows((prev) =>
+          prev.map((row) => {
+            const result = byKey.get(keyOf(row));
+            if (!result) return row;
+            const snapshot = snapshotByKey.get(keyOf(row));
+            return {
+              ...row,
+              pinyin:
+                result.pinyin.trim() && (!snapshot || row.pinyin === snapshot.pinyin)
+                  ? result.pinyin
+                  : row.pinyin,
+              radicals:
+                result.radicals.trim() && (!snapshot || row.radicals === snapshot.radicals)
+                  ? result.radicals
+                  : row.radicals,
+            };
+          })
+        );
+      }
+
+      if (byKey.size === 0 && firstError) {
+        setErrorMsg(firstError.message);
+        setAiMsg('');
+      } else if (failedBatches > 0) {
+        setAiMsg(
+          `🤖 Đã phân tích bằng AI${usedModel ? ` (${usedModel})` : ''} cho ${byKey.size} từ. Một số từ chưa phân tích được — có thể thử lại.`
+        );
+        if (firstError) setErrorMsg(firstError.message);
+      } else {
+        setAiMsg(
+          `🤖 Đã phân tích bằng AI${usedModel ? ` (${usedModel})` : ''} cho ${uniqueWords.length} từ.`
+        );
+      }
+    } finally {
+      setAiAnalyzing(false);
+    }
   };
 
   const handleQuickAdd = (e: React.FormEvent) => {
@@ -162,7 +279,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             ➕ Thêm từ vào "{lessonName}"
           </h2>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            Pinyin và Bộ thủ sẽ được tự động tạo từ Chữ Hán (có thể chỉnh sửa trước khi lưu)
+            Pinyin và Bộ thủ được tự động tạo từ Chữ Hán; bấm 🤖 AI phân tích pinyin + bộ thủ
+            trên danh sách xem trước để AI phân tích lại theo nghĩa và thư viện bộ thủ hệ
+            thống (có thể chỉnh sửa trước khi lưu)
           </p>
         </div>
         <button className="modal-close-btn" onClick={onClose} title="Đóng">
@@ -375,10 +494,41 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               <strong style={{ fontSize: '0.9rem', color: 'var(--primary)' }}>
                 Xem trước danh sách ({previewRows.length} từ):
               </strong>
-              <AppButton className="btn btn-danger" onClick={() => setPreviewRows([])}>
-                🗑️ Xóa tạm
-              </AppButton>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <AppButton
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleAiAnalyze}
+                  disabled={aiAnalyzing || previewRows.length === 0}
+                >
+                  {aiAnalyzing ? '⏳ Đang phân tích…' : '🤖 AI phân tích pinyin + bộ thủ'}
+                </AppButton>
+                <AppButton
+                  className="btn btn-danger"
+                  onClick={() => setPreviewRows([])}
+                  disabled={aiAnalyzing}
+                >
+                  🗑️ Xóa tạm
+                </AppButton>
+              </div>
             </div>
+
+            {aiMsg && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: '8px 12px',
+                  background: 'rgba(49, 106, 112, 0.08)',
+                  color: 'var(--primary)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 8,
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                }}
+              >
+                {aiMsg}
+              </div>
+            )}
 
             <div className="preview-table-wrap">
               <Table>
@@ -505,7 +655,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             <AppButton className="btn" onClick={onClose}>
               Hủy
             </AppButton>
-            <AppButton className="btn btn-primary" onClick={handleConfirmSave}>
+            <AppButton
+              className="btn btn-primary"
+              onClick={handleConfirmSave}
+              disabled={aiAnalyzing}
+            >
               💾 Lưu ({previewRows.length > 0 ? previewRows.length : 'văn bản'})
             </AppButton>
           </div>

@@ -5,13 +5,16 @@ import {
   QuizQuestion,
   QuizSession,
   QuizSessionMode,
+  ReadingPassage,
 } from '../../types';
 import {
   createQuizSession,
   fetchQuizAttempts,
   fetchQuizSession,
+  generateQuizReadingPassage,
   submitQuizSession,
 } from '../../utils/apiClient';
+import { PassageReader } from '../reading/PassageReader';
 import { AppButton } from '../../ui/AppButton';
 import { AppSelect } from '../../ui/AppSelect';
 import {
@@ -74,6 +77,12 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   const [historyError, setHistoryError] = useState('');
 
   const [busyCreating, setBusyCreating] = useState(false);
+  const [readingPassage, setReadingPassage] = useState<ReadingPassage | null>(null);
+  const [readingMeta, setReadingMeta] = useState<{ poolSize: number; usedWordCount: number } | null>(
+    null
+  );
+  const [readingBusy, setReadingBusy] = useState(false);
+  const [readingError, setReadingError] = useState('');
   const [busySubmitting, setBusySubmitting] = useState(false);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -95,6 +104,10 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     setOrderSelections({});
     setHistory([]);
     setHistoryError('');
+    setReadingPassage(null);
+    setReadingMeta(null);
+    setReadingBusy(false);
+    setReadingError('');
     setError('');
     setNotice('');
   }, [user]);
@@ -170,6 +183,24 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       setBusyCreating(false);
     }
   }, [user, busyCreating, count, mode, model]);
+
+  // Sinh đoạn văn dài (200–300 chữ Hán) từ toàn bộ kho từ của user và đọc ngay tại màn Quiz.
+  const handleGenerateReading = useCallback(async () => {
+    if (!user || readingBusy) return;
+    setReadingBusy(true);
+    setReadingError('');
+    setReadingPassage(null);
+    setReadingMeta(null);
+    try {
+      const data = await generateQuizReadingPassage(model || undefined);
+      setReadingPassage(data.passage);
+      setReadingMeta({ poolSize: data.poolSize, usedWordCount: data.usedWordCount });
+    } catch (err) {
+      setReadingError(errorMessage(err, 'Không tạo được đoạn văn. Kiểm tra kết nối API.'));
+    } finally {
+      setReadingBusy(false);
+    }
+  }, [user, readingBusy, model]);
 
   const buildAnswers = useCallback((): unknown[] => {
     if (!session) return [];
@@ -444,7 +475,8 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>🎯 Quiz tổng hợp</h2>
         <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
           Đăng nhập để làm quiz trắc nghiệm và sắp xếp câu từ toàn bộ từ vựng trong các bài học của
-          bạn, đồng thời lưu lịch sử và điểm mỗi lượt.
+          bạn, tạo đoạn văn luyện đọc dài 200–300 chữ từ toàn bộ kho từ, đồng thời lưu lịch sử và
+          điểm mỗi lượt.
         </p>
         <AppButton className="btn btn-primary" onClick={onRequestLogin}>
           👤 Đăng nhập
@@ -546,7 +578,8 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         <h1>🎯 Quiz tổng hợp</h1>
         <p className="subtitle">
           Ôn tập từ toàn bộ bài học của bạn: chọn số câu và hình thức, làm xong nộp bài để xem điểm
-          và lưu vào lịch sử.
+          và lưu vào lịch sử — hoặc tạo ngay đoạn văn luyện đọc dài 200–300 chữ từ toàn bộ kho từ
+          ở thẻ bên dưới.
         </p>
       </div>
 
@@ -615,6 +648,58 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         </AppButton>
         {busyCreating && mode === 'ordering' && (
           <span className="quiz-hint">AI đang biên các câu sắp xếp từ các từ của bạn…</span>
+        )}
+      </div>
+
+      <div className="quiz-setup-card">
+        <h3 style={{ color: 'var(--primary)', marginBottom: 6 }}>📖 Đoạn văn từ tất cả bài của tôi</h3>
+        <p className="quiz-hint">
+          AI viết một đoạn văn dài khoảng 200–300 chữ Hán chỉ dùng từ vựng trong các bài của bạn
+          (không cần chọn từ tay), kèm pinyin, nghĩa, 5 câu hỏi kiểm tra hiểu và AI chấm câu trả
+          lời — giống tab Luyện đọc nhưng không phải chọn từng từ. Đoạn đã tạo cũng xuất hiện ở
+          mục “Đoạn văn của tôi”.
+        </p>
+        <div className="quiz-setup-row">
+          <ReadingModelSelect
+            value={model}
+            onChange={handleModelChange}
+            models={models}
+            defaultModel={defaultModel}
+            disabled={readingBusy}
+          />
+        </div>
+        {readingError && (
+          <div className="auth-message error" role="alert">
+            {readingError}
+          </div>
+        )}
+        <AppButton
+          type="button"
+          className="btn btn-primary"
+          onClick={handleGenerateReading}
+          disabled={readingBusy}
+        >
+          {readingBusy ? '⏳ Đang tạo đoạn văn (có thể mất một lúc)…' : '📖 Tạo đoạn văn 200–300 chữ'}
+        </AppButton>
+        {readingMeta && (
+          <p className="quiz-hint">
+            Kho từ của bạn: {readingMeta.poolSize} từ khác nhau
+            {readingMeta.usedWordCount < readingMeta.poolSize
+              ? ` — đoạn này lấy mẫu ${readingMeta.usedWordCount} từ đưa vào prompt, phạm vi từ cho phép vẫn là toàn bộ kho`
+              : ' — đoạn này dùng toàn bộ kho từ'}
+            .
+          </p>
+        )}
+        {readingPassage && (
+          <div style={{ marginTop: 16 }}>
+            <PassageReader
+              passage={readingPassage}
+              onPlayAudio={onPlayAudio}
+              isOwn
+              canGrade={Boolean(user)}
+              onRequestLogin={onRequestLogin}
+            />
+          </div>
         )}
       </div>
 

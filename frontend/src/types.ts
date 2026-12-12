@@ -127,6 +127,14 @@ export interface ParsedVocabRow {
   radicals: string;
 }
 
+/** Kết quả phân tích AI cho một từ vựng khi nhập vào bài (pinyin + bộ thủ hệ thống). */
+export interface VocabAnalysisResult {
+  hanzi: string;
+  pinyin: string;
+  /** Chuỗi bộ thủ đã format `bộ <tên> (<chữ>), ...`; rỗng khi không phân tích được. */
+  radicals: string;
+}
+
 export type UserRole = 'user' | 'admin';
 
 /** Tài khoản đăng nhập, lưu trong bảng public.login_users. */

@@ -21,6 +21,7 @@ import {
   ReadingPassage,
   ReadingPassageAttempt,
   ShareUser,
+  VocabAnalysisResult,
 } from '../types';
 
 /** Phiên đăng nhập do API cấp: user + token tự ký. */
@@ -376,6 +377,29 @@ export async function fetchQuizAttempts(): Promise<QuizAttemptSummary[]> {
   return data.attempts || [];
 }
 
+/**
+ * Sinh đoạn văn dài (200–300 chữ Hán) từ toàn bộ từ vựng trong các bài của user
+ * và lưu vào lịch sử đoạn văn. `model` trống = mặc định máy chủ.
+ */
+export async function generateQuizReadingPassage(
+  model?: string
+): Promise<{ passage: ReadingPassage; poolSize: number; usedWordCount: number }> {
+  const data = await request<{
+    passage: ReadingPassage;
+    model?: string;
+    poolSize: number;
+    usedWordCount: number;
+  }>('/api/quiz/reading-passage', {
+    method: 'POST',
+    body: jsonBody({ ...(model ? { model } : {}) }),
+  });
+  return {
+    poolSize: data.poolSize || 0,
+    usedWordCount: data.usedWordCount || 0,
+    passage: data.model ? { ...data.passage, generatedByModel: data.model } : data.passage,
+  };
+}
+
 /** Chi tiết một lượt quiz của chính user để xem lại. */
 export async function fetchQuizSession(sessionId: string): Promise<QuizSession> {
   const data = await request<{ session: QuizSession }>(
@@ -396,6 +420,28 @@ export async function translateDialogueLines(texts: string[]): Promise<string[]>
     body: jsonBody({ texts }),
   });
   return data.meanings || [];
+}
+
+/** Số từ tối đa mỗi lần gọi phân tích AI phía máy chủ (frontend chia batch theo số này). */
+export const VOCAB_ANALYZE_BATCH_SIZE = 100;
+
+/**
+ * Phân tích pinyin + bộ thủ bằng AI cho danh sách từ đang thêm vào bài.
+ * Server ràng buộc bộ thủ trong thư viện hệ thống; trả kết quả cùng thứ tự
+ * với `words` gửi lên kèm model thực tế đã dùng.
+ */
+export async function analyzeVocabWords(
+  words: { hanzi: string; meaning: string }[]
+): Promise<{ results: VocabAnalysisResult[]; model: string }> {
+  if (words.length === 0) return { results: [], model: '' };
+  const data = await request<{ results: VocabAnalysisResult[]; model: string }>(
+    '/api/vocab/analyze',
+    {
+      method: 'POST',
+      body: jsonBody({ words }),
+    }
+  );
+  return { results: data.results || [], model: data.model || '' };
 }
 
 // ============================================================

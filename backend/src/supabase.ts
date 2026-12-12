@@ -560,7 +560,7 @@ function normalizeReadingSourceRefs(raw: unknown): ReadingSourceRef[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .slice(0, 20)
+    .slice(0, 200)
     .map((item) => ({
       ownerId: String(item.ownerId ?? '').trim(),
       lessonId: String(item.lessonId ?? '').trim(),
@@ -573,7 +573,7 @@ function normalizeReadingSourceWords(raw: unknown): ReadingSourceWord[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .slice(0, 120)
+    .slice(0, 300)
     .map((item) => ({
       hanzi: String(item.hanzi ?? '').trim().slice(0, 200),
       pinyin: String(item.pinyin ?? '').trim().slice(0, 300),
