@@ -1,6 +1,11 @@
 import React from 'react';
 import { AuthUser, Lesson, LessonFolder, ReadingPassage } from '../types';
-import { buildLessonMap, resolveFolderLessons } from '../utils/folderHelpers';
+import {
+  buildLessonMap,
+  buildPassageMap,
+  resolveFolderLessons,
+  resolveFolderPassages,
+} from '../utils/folderHelpers';
 import { AppButton } from '../ui/AppButton';
 import { ReadingHistorySection } from './reading/ReadingHistorySection';
 
@@ -126,12 +131,17 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
 interface FolderWidgetProps {
   folder: LessonFolder;
   lessons: Lesson[];
+  passages?: ReadingPassage[];
   onOpen: (folder: LessonFolder) => void;
 }
 
-/** Widget folder: tên folder + số bài + vài tên bài mẫu. */
-const FolderWidget: React.FC<FolderWidgetProps> = ({ folder, lessons, onOpen }) => {
-  const sampleNames = lessons.slice(0, 2).map((lesson) => lesson.name);
+/** Widget folder: tên folder + số bài (kể cả đoạn văn) + vài tên mẫu. */
+const FolderWidget: React.FC<FolderWidgetProps> = ({ folder, lessons, passages = [], onOpen }) => {
+  const total = lessons.length + passages.length;
+  const sampleNames = [
+    ...lessons.slice(0, 2).map((lesson) => lesson.name),
+    ...passages.slice(0, 2).map((passage) => passage.title || 'Đoạn văn luyện đọc'),
+  ].slice(0, 2);
   return (
     <button
       type="button"
@@ -145,12 +155,12 @@ const FolderWidget: React.FC<FolderWidgetProps> = ({ folder, lessons, onOpen }) 
       <span className="folder-widget-body">
         <span className="folder-widget-title">{folder.name}</span>
         <span className="folder-widget-meta">
-          <strong>{lessons.length}</strong> bài học
+          <strong>{total}</strong> bài học
         </span>
         {sampleNames.length > 0 ? (
           <span className="folder-widget-samples">
             {sampleNames.join(' • ')}
-            {lessons.length > sampleNames.length ? ' …' : ''}
+            {total > sampleNames.length ? ' …' : ''}
           </span>
         ) : (
           <span className="folder-widget-samples muted">Folder trống</span>
@@ -202,6 +212,7 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
 
   const ownerName = user.username || 'Bạn';
   const lessonMap = buildLessonMap(availableLessons);
+  const passageMap = buildPassageMap(readingPassages);
 
   return (
     <div className="my-lessons-view">
@@ -250,6 +261,7 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
                 key={folder.id}
                 folder={folder}
                 lessons={resolveFolderLessons(folder, lessonMap)}
+                passages={resolveFolderPassages(folder, passageMap)}
                 onOpen={onOpenFolder}
               />
             ))}

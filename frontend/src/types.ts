@@ -83,6 +83,8 @@ export interface LessonFolder {
   name: string;
   createdAt: number;
   items: LessonRef[];
+  /** id các đoạn văn luyện đọc đang nằm trong folder (thứ tự thêm cũ → mới). */
+  passageIds?: string[];
 }
 
 /** Tài khoản khác dùng trong hộp thoại chia sẻ bài học. */

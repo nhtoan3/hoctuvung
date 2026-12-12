@@ -32,6 +32,8 @@ import {
 } from './types.js';
 import {
   addLessonFolderItems,
+  assertOwnLessonFolder,
+  attachReadingPassageToFolder,
   deleteLesson,
   deleteLessonFolder,
   deleteManagedUser,
@@ -61,6 +63,7 @@ import {
   loginUser,
   registerUser,
   removeLessonFolderItem,
+  removeReadingPassageFromFolder,
   saveDialogueAttempt,
   saveLessonFolder,
   saveManagedUser,
@@ -985,11 +988,14 @@ apiRouter.get(
 );
 
 // Đoạn văn dài từ toàn bộ kho từ của user (200–300 chữ Hán, lưu vào reading_passages như luyện đọc cũ).
+// Tạo qua popup "Tạo bài" kèm folderId: validate folder trước khi gọi AI rồi gắn đoạn vào folder.
 apiRouter.post(
   '/quiz/reading-passage',
   requireAuth,
   asyncHandler(async (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
+    const folderId = str(req.body?.folderId).trim();
+    if (folderId) await assertOwnLessonFolder(userId, folderId);
     const lessons = await fetchOwnLessons(userId);
     const pool = buildQuizPool(lessons);
     if (pool.length < MIN_READING_ITEMS) {
@@ -1027,6 +1033,14 @@ apiRouter.post(
       sentences: generated.sentences,
       questions: generated.questions,
     });
+    if (folderId) {
+      try {
+        await attachReadingPassageToFolder(userId, folderId, passage.id, { skipViewCheck: true });
+      } catch {
+        // Chưa chạy SQL join folder cho đoạn văn: đoạn vẫn nằm ở "Đoạn văn của tôi",
+        // không để lỗi gắn folder làm hỏng lượt sinh đoạn đã thành công.
+      }
+    }
     res.json({
       passage,
       model: generated.model,
@@ -1159,6 +1173,33 @@ apiRouter.delete(
     if (!folderId) throw new ApiError(400, 'Folder thiếu id.');
     const item = parseLessonRef(req.body);
     await removeLessonFolderItem(req.authUser!.id, folderId, item);
+    res.json({ folders: await fetchLessonFolders(req.authUser!.id) });
+  })
+);
+
+// Đoạn văn luyện đọc trong folder (gắn/bỏ đoạn đã có; tạo mới qua /quiz/reading-passage + folderId).
+apiRouter.post(
+  '/folders/:id/passage-items',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const folderId = str(req.params.id).trim();
+    if (!folderId) throw new ApiError(400, 'Folder thiếu id.');
+    const passageId = str(req.body?.passageId).trim();
+    if (!passageId) throw new ApiError(400, 'Thiếu id đoạn văn.');
+    await attachReadingPassageToFolder(req.authUser!.id, folderId, passageId);
+    res.json({ folders: await fetchLessonFolders(req.authUser!.id) });
+  })
+);
+
+apiRouter.delete(
+  '/folders/:id/passage-items',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const folderId = str(req.params.id).trim();
+    if (!folderId) throw new ApiError(400, 'Folder thiếu id.');
+    const passageId = str(req.body?.passageId).trim();
+    if (!passageId) throw new ApiError(400, 'Thiếu id đoạn văn.');
+    await removeReadingPassageFromFolder(req.authUser!.id, folderId, passageId);
     res.json({ folders: await fetchLessonFolders(req.authUser!.id) });
   })
 );

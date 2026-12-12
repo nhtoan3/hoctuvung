@@ -1,4 +1,4 @@
-import { Lesson, LessonFolder, LessonRef } from '../types';
+import { Lesson, LessonFolder, LessonRef, ReadingPassage } from '../types';
 
 /** Khóa duy nhất cho một bài học (khác chủ bài vẫn có thể trùng id). */
 export function lessonRefKey(ownerId: string | undefined, lessonId: string): string {
@@ -27,6 +27,28 @@ export function resolveFolderLessons(
   for (const item of folder.items) {
     const lesson = lessonMap.get(lessonRefKey(item.ownerId, item.lessonId));
     if (lesson) list.push(lesson);
+  }
+  return list;
+}
+
+/** Map id đoạn văn -> đoạn văn, dùng để hiển thị các đoạn được folder tham chiếu. */
+export function buildPassageMap(passages: ReadingPassage[]): Map<string, ReadingPassage> {
+  const map = new Map<string, ReadingPassage>();
+  for (const passage of passages) {
+    map.set(passage.id, passage);
+  }
+  return map;
+}
+
+/** Các đoạn văn còn xem được trong folder (đoạn đã xóa/hết quyền sẽ bị bỏ qua). */
+export function resolveFolderPassages(
+  folder: LessonFolder,
+  passageMap: Map<string, ReadingPassage>
+): ReadingPassage[] {
+  const list: ReadingPassage[] = [];
+  for (const passageId of folder.passageIds || []) {
+    const passage = passageMap.get(passageId);
+    if (passage) list.push(passage);
   }
   return list;
 }

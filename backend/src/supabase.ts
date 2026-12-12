@@ -673,6 +673,10 @@ export async function saveReadingPassage(input: {
     .filter((ref) => ref.ownerId !== '' && ref.lessonId !== '');
   if (refs.length === 0) throw new ApiError(400, 'Đoạn văn thiếu bài nguồn.');
 
+  // AI không đặt được tiêu đề thì lấy nghĩa tiêu đề, cuối cùng là tên mặc định —
+  // đoạn văn luôn có tên hiển thị giống một bài học (tạo qua popup tạo bài).
+  const title = input.title.trim() || input.titleMeaning.trim() || 'Đoạn văn luyện đọc';
+
   // owner_id/lesson_id giữ bài nguồn đầu tiên (tương thích route theo bài cũ).
   const { data, error } = await client()
     .from('reading_passages')
@@ -681,7 +685,7 @@ export async function saveReadingPassage(input: {
       owner_id: refs[0].ownerId,
       lesson_id: refs[0].lessonId,
       source_refs: refs,
-      title: input.title,
+      title,
       title_meaning: input.titleMeaning,
       source_words: input.sourceWords,
       sentences: input.sentences,
@@ -1349,11 +1353,30 @@ export async function fetchLessonFolders(userId: string): Promise<LessonFolder[]
     itemsByFolder.set(key, list);
   }
 
+  // Đoạn văn trong folder nằm ở bảng join riêng. Chưa chạy
+  // supabase-reading-passage-folders.sql thì bỏ qua thay vì làm hỏng
+  // danh sách folder bài học.
+  const passageIdsByFolder = new Map<string, string[]>();
+  const { data: passageData, error: passageError } = await client()
+    .from('reading_passage_folder_items')
+    .select('folder_id, passage_id')
+    .in('folder_id', folderIds)
+    .order('added_at', { ascending: true });
+  if (!passageError) {
+    for (const row of (passageData || []) as { folder_id: string; passage_id: string }[]) {
+      const key = String(row.folder_id);
+      const list = passageIdsByFolder.get(key) || [];
+      list.push(String(row.passage_id));
+      passageIdsByFolder.set(key, list);
+    }
+  }
+
   return rows.map((row) => ({
     id: String(row.id),
     name: String(row.name),
     createdAt: Number(row.created_at) || Date.now(),
     items: itemsByFolder.get(String(row.id)) || [],
+    passageIds: passageIdsByFolder.get(String(row.id)) || [],
   }));
 }
 
@@ -1379,7 +1402,15 @@ export async function saveLessonFolder(
 
     const folders = await fetchLessonFolders(userId);
     const updated = folders.find((folder) => folder.id === id);
-    return updated || { id, name, createdAt: Number(data.created_at) || Date.now(), items: [] };
+    return (
+      updated || {
+        id,
+        name,
+        createdAt: Number(data.created_at) || Date.now(),
+        items: [],
+        passageIds: [],
+      }
+    );
   }
 
   const createdAt = Date.now();
@@ -1391,7 +1422,7 @@ export async function saveLessonFolder(
     created_at: createdAt,
   });
   if (error) throw new ApiError(500, error.message);
-  return { id: newId, name, createdAt, items: [] };
+  return { id: newId, name, createdAt, items: [], passageIds: [] };
 }
 
 export async function deleteLessonFolder(userId: string, folderId: string): Promise<boolean> {
@@ -1468,6 +1499,67 @@ export async function removeLessonFolderItem(
     .eq('user_id', userId)
     .eq('lesson_owner_id', item.ownerId)
     .eq('lesson_id', item.lessonId);
+  if (error) throw new ApiError(500, error.message);
+}
+
+// ============================================================
+// Đoạn văn luyện đọc trong folder (bảng join riêng với bài học)
+// ============================================================
+
+/** Kiểm tra folder thuộc về user; dùng để chặn trước khi tốn lượt gọi AI. */
+export async function assertOwnLessonFolder(userId: string, folderId: string): Promise<void> {
+  const { data, error } = await client()
+    .from('lesson_folders')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('id', folderId)
+    .maybeSingle();
+  if (error) throw new ApiError(500, error.message);
+  if (!data) throw new ApiError(404, 'Không tìm thấy folder của bạn.');
+}
+
+/**
+ * Gắn một đoạn văn vào folder của user. Mỗi đoạn chỉ nằm trong một folder
+ * của mỗi user nên thao tác này đồng thời "di chuyển" đoạn khỏi folder cũ.
+ * `skipViewCheck` chỉ dùng cho đoạn vừa sinh xong bởi chính user.
+ */
+export async function attachReadingPassageToFolder(
+  userId: string,
+  folderId: string,
+  passageId: string,
+  options?: { skipViewCheck?: boolean }
+): Promise<void> {
+  await assertOwnLessonFolder(userId, folderId);
+  if (!options?.skipViewCheck) {
+    // Chỉ cho xếp các đoạn user có quyền xem (của mình / công khai / được chia sẻ).
+    await fetchReadingPassageForViewer(passageId, userId);
+  }
+
+  const { error: deleteError } = await client()
+    .from('reading_passage_folder_items')
+    .delete()
+    .eq('user_id', userId)
+    .eq('passage_id', passageId);
+  if (deleteError) throw new ApiError(500, deleteError.message);
+
+  const { error: insertError } = await client()
+    .from('reading_passage_folder_items')
+    .insert({ user_id: userId, folder_id: folderId, passage_id: passageId });
+  if (insertError) throw new ApiError(500, insertError.message);
+}
+
+/** Bỏ một đoạn văn khỏi folder (đoạn văn vẫn giữ nguyên ở lịch sử đoạn văn). */
+export async function removeReadingPassageFromFolder(
+  userId: string,
+  folderId: string,
+  passageId: string
+): Promise<void> {
+  const { error } = await client()
+    .from('reading_passage_folder_items')
+    .delete()
+    .eq('folder_id', folderId)
+    .eq('user_id', userId)
+    .eq('passage_id', passageId);
   if (error) throw new ApiError(500, error.message);
 }
 

@@ -38,6 +38,7 @@ import { FolderDetailView } from './components/FolderDetailView';
 import { PageNav, BreadcrumbItem } from './components/PageNav';
 import { LessonDropdown } from './components/LessonDropdown';
 import { TextPromptModal } from './components/TextPromptModal';
+import { CreateLessonModal, CreateLessonKind } from './components/CreateLessonModal';
 import { ConfirmModal, ConfirmResult } from './components/ConfirmModal';
 import { MixedQuizLessonSelector } from './components/MixedQuizLessonSelector';
 import { DialogueView } from './components/dialogue/DialogueView';
@@ -57,8 +58,10 @@ import {
   fetchPublicLessons,
   fetchPublicReadingPassages,
   fetchSharedLessons,
+  generateQuizReadingPassage,
   generateReadingPassageMulti,
   removeLessonFolderItem,
+  removeReadingPassageFolderItem,
   saveLessonFolder,
   syncAllLessons,
   updateLessonSharing,
@@ -80,8 +83,10 @@ import { loadLeftMenuCollapsed, saveLeftMenuCollapsed } from './utils/uiPrefs';
 import { appPaths, parseAppRoute } from './routing';
 import {
   buildLessonMap,
+  buildPassageMap,
   lessonRefKey,
   resolveFolderLessons,
+  resolveFolderPassages,
 } from './utils/folderHelpers';
 import { AppButton } from './ui/AppButton';
 
@@ -195,15 +200,10 @@ export function App() {
   const [mixedQuizOpen, setMixedQuizOpen] = useState(false);
   const [mixedQuizItems, setMixedQuizItems] = useState<VocabItem[]>([]);
   const [mixedQuizLessonNames, setMixedQuizLessonNames] = useState<string[]>([]);
-  const [lessonPrompt, setLessonPrompt] = useState<{
-    mode: 'create' | 'rename';
-    initial: string;
-  } | null>(null);
-  /** Chờ chọn loại bài (từ vựng / hội thoại) sau khi đã đặt tên bài mới. */
-  const [lessonTypePrompt, setLessonTypePrompt] = useState<{
-    name: string;
-    folderId?: string | null;
-  } | null>(null);
+  /** Đổi tên bài đang mở (tạo bài mới dùng CreateLessonModal riêng). */
+  const [lessonPrompt, setLessonPrompt] = useState<{ initial: string } | null>(null);
+  /** Popup tạo bài mới (gồm tên + loại bài học). */
+  const [createLessonOpen, setCreateLessonOpen] = useState(false);
   /** Folder sẽ nhận bài học mới tạo (null = không xếp folder). */
   const [pendingFolderId, setPendingFolderId] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string>('');
@@ -550,6 +550,15 @@ export function App() {
     }
   };
 
+  const handleRemoveFolderPassage = async (folderId: string, passageId: string) => {
+    try {
+      const next = await removeReadingPassageFolderItem(folderId, passageId);
+      setFolders(next);
+    } catch (err) {
+      reportSyncError(err);
+    }
+  };
+
   /** Mở một bài từ widget trang chủ: xem danh sách từ ở chế độ chỉ đọc. */
   const handleOpenHomeLesson = useCallback(
     (lesson: Lesson) => {
@@ -821,6 +830,28 @@ export function App() {
       case 'reading': {
         const passageTitle = routePassage?.title || 'Đoạn văn luyện đọc';
         const backToHome = passageBackTo === appPaths.home;
+        // Mở từ trong folder: breadcrumb thêm tên folder, nút quay lại về folder.
+        const folderMatch = passageBackTo.match(/^\/lessons\/folders\/([^/]+)/);
+        if (folderMatch) {
+          let backFolderId = folderMatch[1];
+          try {
+            backFolderId = decodeURIComponent(folderMatch[1]);
+          } catch {
+            // giữ nguyên id thô nếu không giải mã được
+          }
+          const backFolderName =
+            folders.find((folder) => folder.id === backFolderId)?.name || 'Folder';
+          return {
+            items: [
+              home,
+              myLessons,
+              { label: backFolderName, to: passageBackTo },
+              { label: passageTitle },
+            ],
+            backTo: passageBackTo,
+            backLabel: 'Quay lại folder',
+          };
+        }
         return {
           items: backToHome
             ? [home, { label: passageTitle }]
@@ -837,7 +868,7 @@ export function App() {
       default:
         return null;
     }
-  }, [route.name, activeFolder, activeFolderId, activeLesson, routePassage, passageBackTo]);
+  }, [route.name, activeFolder, activeFolderId, activeLesson, routePassage, passageBackTo, folders]);
 
   // Khôi phục bài đang chọn theo từng tài khoản / khách (trừ khi URL chỉ định bài).
   useEffect(() => {
@@ -1017,42 +1048,30 @@ export function App() {
   const handleCreateLesson = (folderId?: string) => {
     if (!user) return;
     setPendingFolderId(folderId ?? null);
-    setLessonPrompt({ mode: 'create', initial: '' });
+    setCreateLessonOpen(true);
   };
 
+  /** Đổi tên bài đang mở từ TextPromptModal. */
   const handleSubmitLessonName = (name: string) => {
-    const mode = lessonPrompt?.mode;
-    const targetFolderId = pendingFolderId;
     setLessonPrompt(null);
-    setPendingFolderId(null);
-    if (!user || !mode) return;
-
-    if (mode === 'create') {
-      // Hỏi loại bài trước khi tạo để chọn giao diện phù hợp.
-      setLessonTypePrompt({ name, folderId: targetFolderId });
-      return;
-    }
-
+    if (!user) return;
     if (!activeLesson || activeLesson.ownerId !== user.id) return;
     updateOwnLesson(activeLesson.id, (lesson) => ({ ...lesson, name }));
   };
 
-  /** Tạo bài mới sau khi người dùng đã chọn loại (từ vựng / hội thoại). */
-  const handleCreateLessonWithKind = (kind: LessonKind) => {
-    const prompt = lessonTypePrompt;
-    setLessonTypePrompt(null);
-    if (!user || !prompt) return;
+  /** Tạo bài từ vựng / hội thoại mới (đoạn văn đi đường sinh AI ở handleSubmitCreateLesson). */
+  const handleCreateLessonWithKind = (name: string, kind: LessonKind, targetFolderId: string | null) => {
+    if (!user) return;
 
-    const targetFolderId = prompt.folderId ?? null;
     const newLesson: Lesson = {
       id: `lesson-${Date.now()}`,
-      name: prompt.name,
+      name,
       createdAt: Date.now(),
       items: [],
       kind,
       dialogue:
         kind === 'dialogue'
-          ? { title: prompt.name, scenario: '', level: '', turns: [], questions: [] }
+          ? { title: name, scenario: '', level: '', turns: [], questions: [] }
           : null,
       ownerId: user.id,
       isPublic: false,
@@ -1088,7 +1107,7 @@ export function App() {
 
   const handleRenameLesson = () => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;
-    setLessonPrompt({ mode: 'rename', initial: activeLesson.name });
+    setLessonPrompt({ initial: activeLesson.name });
   };
 
   const handleDeleteLesson = async () => {
@@ -1278,6 +1297,38 @@ export function App() {
       return passage;
     },
     [refreshMyPassages, handleOpenPassage]
+  );
+
+  /**
+   * Submit popup "Tạo bài": Từ vựng/Hội thoại tạo bài trống như cũ; Đoạn văn sinh
+   * đoạn dài từ toàn bộ kho từ của user (gắn vào folder đích nếu có), mở màn đọc.
+   * Lỗi sinh đoạn được throw để modal hiện thông báo và giữ nguyên popup.
+   */
+  const handleSubmitCreateLesson = useCallback(
+    async ({ name, kind }: { name: string; kind: CreateLessonKind }) => {
+      if (!user) throw new Error('Bạn cần đăng nhập để tạo bài học.');
+      const targetFolderId = pendingFolderId;
+
+      if (kind === 'reading') {
+        const data = await generateQuizReadingPassage(undefined, targetFolderId ?? undefined);
+        await refreshMyPassages();
+        try {
+          setFolders(await fetchLessonFolders());
+          setFoldersError('');
+        } catch {
+          // Folder cũ vẫn dùng được; đoạn vừa tạo chắc chắn có trong "Đoạn văn của tôi".
+        }
+        setCreateLessonOpen(false);
+        setPendingFolderId(null);
+        handleOpenPassage(data.passage);
+        return;
+      }
+
+      handleCreateLessonWithKind(name, kind, targetFolderId);
+      setCreateLessonOpen(false);
+      setPendingFolderId(null);
+    },
+    [user, pendingFolderId, refreshMyPassages, handleOpenPassage]
   );
 
   const handleExportExcel = () => {
@@ -1627,14 +1678,17 @@ export function App() {
             user={user}
             folder={activeFolder}
             lessons={activeFolderLessons}
+            passages={resolveFolderPassages(activeFolder, buildPassageMap(myPassages))}
             availableLessons={folderLessonsPool}
             folders={folders}
             onOpenLesson={handleOpenMyLesson}
+            onOpenPassage={handleOpenPassage}
             onCreateLesson={() => handleCreateLesson(activeFolder.id)}
             onRename={handleRenameFolder}
             onDelete={() => handleDeleteFolder(activeFolder)}
             onAddLessons={(refs) => handleAddFolderLessons(activeFolder.id, refs)}
             onRemoveLesson={(item) => handleRemoveFolderLesson(activeFolder.id, item)}
+            onRemovePassage={(passageId) => handleRemoveFolderPassage(activeFolder.id, passageId)}
           />
         ) : (
           <MyLessonsView
@@ -2026,34 +2080,28 @@ export function App() {
         lessons={ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0)}
       />
 
-      {/* Tạo / đổi tên bài học (thay cho window.prompt) */}
+      {/* Tạo bài mới: một popup gồm tên bài học + loại bài học (đoạn văn: tên disabled, AI tự đặt tên) */}
+      <CreateLessonModal
+        isOpen={createLessonOpen}
+        folderName={folders.find((folder) => folder.id === pendingFolderId)?.name}
+        onCancel={() => {
+          setCreateLessonOpen(false);
+          setPendingFolderId(null);
+        }}
+        onSubmit={handleSubmitCreateLesson}
+      />
+
+      {/* Đổi tên bài học (thay cho window.prompt) */}
       <TextPromptModal
         isOpen={lessonPrompt !== null}
-        title={lessonPrompt?.mode === 'rename' ? '✏️ Đổi tên bài' : '➕ Tạo bài'}
-        description={
-          lessonPrompt?.mode === 'rename'
-            ? 'Tên mới sẽ được cập nhật cho bài học đang mở.'
-            : 'Bài học mới sẽ được lưu vào tài khoản của bạn, sau đó bạn có thể thêm từ vựng.'
-        }
+        title="✏️ Đổi tên bài"
+        description="Tên mới sẽ được cập nhật cho bài học đang mở."
         label="Tên bài học"
         initialValue={lessonPrompt?.initial || ''}
         placeholder="vd: Bài 5 - Mua sắm"
-        confirmLabel={lessonPrompt?.mode === 'rename' ? 'Đổi tên' : 'Tạo bài'}
+        confirmLabel="Đổi tên"
         onCancel={() => setLessonPrompt(null)}
         onSubmit={handleSubmitLessonName}
-      />
-
-      {/* Chọn loại bài mới: từ vựng hay hội thoại */}
-      <ConfirmModal
-        isOpen={lessonTypePrompt !== null}
-        title="Chọn loại bài"
-        message={`Bài "${lessonTypePrompt?.name || ''}" sẽ được tạo.\n\n📖 Từ vựng: danh sách từ kèm bảng tra cứu, flashcard, trắc nghiệm.\n💬 Hội thoại: bài khoá nhiều lượt nói, luyện nghe và soạn câu hỏi (các phase sau).`}
-        confirmLabel="📖 Từ vựng"
-        thirdLabel="💬 Hội thoại"
-        cancelLabel="Hủy"
-        onConfirm={() => handleCreateLessonWithKind('vocab')}
-        onThird={() => handleCreateLessonWithKind('dialogue')}
-        onCancel={() => setLessonTypePrompt(null)}
       />
 
       {/* Tạo / đổi tên folder lưu trữ bài học */}

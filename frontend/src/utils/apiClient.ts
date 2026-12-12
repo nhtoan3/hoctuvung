@@ -379,10 +379,12 @@ export async function fetchQuizAttempts(): Promise<QuizAttemptSummary[]> {
 
 /**
  * Sinh đoạn văn dài (200–300 chữ Hán) từ toàn bộ từ vựng trong các bài của user
- * và lưu vào lịch sử đoạn văn. `model` trống = mặc định máy chủ.
+ * và lưu vào lịch sử đoạn văn. `model` trống = mặc định máy chủ. Kèm `folderId`
+ * (tạo qua popup "Tạo bài" trong folder) thì đoạn được gắn vào folder đó luôn.
  */
 export async function generateQuizReadingPassage(
-  model?: string
+  model?: string,
+  folderId?: string
 ): Promise<{ passage: ReadingPassage; poolSize: number; usedWordCount: number }> {
   const data = await request<{
     passage: ReadingPassage;
@@ -391,7 +393,7 @@ export async function generateQuizReadingPassage(
     usedWordCount: number;
   }>('/api/quiz/reading-passage', {
     method: 'POST',
-    body: jsonBody({ ...(model ? { model } : {}) }),
+    body: jsonBody({ ...(model ? { model } : {}), ...(folderId ? { folderId } : {}) }),
   });
   return {
     poolSize: data.poolSize || 0,
@@ -647,6 +649,30 @@ export async function removeLessonFolderItem(
   const data = await request<{ folders: LessonFolder[] }>(
     `/api/folders/${encodeURIComponent(folderId)}/items`,
     { method: 'DELETE', body: jsonBody(item) }
+  );
+  return data.folders || [];
+}
+
+/** Gắn một đoạn văn đã có vào folder (di chuyển khỏi folder cũ); trả về folder mới nhất. */
+export async function addReadingPassageFolderItem(
+  folderId: string,
+  passageId: string
+): Promise<LessonFolder[]> {
+  const data = await request<{ folders: LessonFolder[] }>(
+    `/api/folders/${encodeURIComponent(folderId)}/passage-items`,
+    { method: 'POST', body: jsonBody({ passageId }) }
+  );
+  return data.folders || [];
+}
+
+/** Bỏ một đoạn văn khỏi folder; trả về danh sách folder mới nhất. */
+export async function removeReadingPassageFolderItem(
+  folderId: string,
+  passageId: string
+): Promise<LessonFolder[]> {
+  const data = await request<{ folders: LessonFolder[] }>(
+    `/api/folders/${encodeURIComponent(folderId)}/passage-items`,
+    { method: 'DELETE', body: jsonBody({ passageId }) }
   );
   return data.folders || [];
 }

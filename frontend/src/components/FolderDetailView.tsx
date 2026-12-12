@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AuthUser, Lesson, LessonFolder, LessonRef } from '../types';
+import { AuthUser, Lesson, LessonFolder, LessonRef, ReadingPassage } from '../types';
 import {
   folderNameByRef,
   lessonRefKey,
@@ -13,16 +13,85 @@ interface FolderDetailViewProps {
   folder: LessonFolder;
   /** Các bài đang nằm trong folder (đã bỏ qua bài bị xóa / hết chia sẻ). */
   lessons: Lesson[];
+  /** Các đoạn văn đang nằm trong folder (đã bỏ qua đoạn đã xóa / hết quyền xem). */
+  passages?: ReadingPassage[];
   /** Toàn bộ bài có thể thêm: bài của mình + bài được chia sẻ. */
   availableLessons: Lesson[];
   folders: LessonFolder[];
   onOpenLesson: (lesson: Lesson) => void;
+  onOpenPassage?: (passage: ReadingPassage) => void;
   onCreateLesson: () => void;
   onRename: () => void;
   onDelete: () => void;
   onAddLessons: (refs: LessonRef[]) => void;
   onRemoveLesson: (ref: LessonRef) => void;
+  onRemovePassage?: (passageId: string) => void;
 }
+
+function formatPassageDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** Widget một đoạn văn luyện đọc trong folder: tiêu đề AI, số câu, vài câu mẫu. */
+const PassageWidget: React.FC<{
+  passage: ReadingPassage;
+  ownerName: string;
+  onOpen: (passage: ReadingPassage) => void;
+}> = ({ passage, ownerName, onOpen }) => {
+  const samples = passage.sentences.slice(0, 2);
+  return (
+    <button
+      type="button"
+      className="my-lesson-widget"
+      onClick={() => onOpen(passage)}
+      title={`Mở đoạn văn "${passage.title || 'Đoạn văn luyện đọc'}"`}
+    >
+      <span className="my-lesson-widget-head">
+        <span className="lesson-widget-icon" aria-hidden="true">
+          📖
+        </span>
+        <span className="my-lesson-widget-heading">
+          <span className="lesson-widget-title">
+            {passage.title || passage.titleMeaning || 'Đoạn văn luyện đọc'}
+          </span>
+          <span className="lesson-widget-meta">
+            <strong>{passage.sentences.length}</strong> câu • Đoạn văn luyện đọc
+            {passage.isPublic ? ' • Công khai' : ''}
+          </span>
+        </span>
+        <span className="lesson-widget-arrow" aria-hidden="true">
+          ›
+        </span>
+      </span>
+
+      <span className="my-lesson-widget-author">
+        <span aria-hidden="true">👤</span> Người tạo: {ownerName}
+        {passage.createdAt ? ` • ${formatPassageDate(passage.createdAt)}` : ''}
+      </span>
+
+      {samples.length > 0 ? (
+        <span className="my-lesson-samples">
+          {samples.map((sentence, index) => (
+            <span className="my-lesson-sample" key={index}>
+              <strong>{sentence.hanzi}</strong>
+              {sentence.pinyin && <em>{sentence.pinyin}</em>}
+              {sentence.meaning && <span>{sentence.meaning}</span>}
+            </span>
+          ))}
+          {passage.sentences.length > samples.length && (
+            <span className="my-lesson-sample-more">
+              +{passage.sentences.length - samples.length}
+            </span>
+          )}
+        </span>
+      ) : (
+        <span className="my-lesson-empty">Đoạn văn chưa có câu nào</span>
+      )}
+    </button>
+  );
+};
 
 interface LessonPickerProps {
   isOpen: boolean;
@@ -156,16 +225,20 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
   user,
   folder,
   lessons,
+  passages = [],
   availableLessons,
   folders,
   onOpenLesson,
+  onOpenPassage,
   onCreateLesson,
   onRename,
   onDelete,
   onAddLessons,
   onRemoveLesson,
+  onRemovePassage,
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const totalItems = lessons.length + passages.length;
 
   const handleAdd = (refs: LessonRef[]) => {
     onAddLessons(refs);
@@ -181,8 +254,8 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
               <span aria-hidden="true">📁</span> {folder.name}
             </h1>
             <p className="subtitle">
-              {lessons.length > 0
-                ? `${lessons.length} bài học trong folder`
+              {totalItems > 0
+                ? `${totalItems} bài học trong folder`
                 : 'Folder chưa có bài học nào'}
             </p>
           </div>
@@ -203,7 +276,7 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
         </div>
       </div>
 
-      {lessons.length > 0 ? (
+      {totalItems > 0 ? (
         <div className="my-lesson-widget-grid">
           {lessons.map((lesson) => {
             const isOwn = Boolean(user && lesson.ownerId === user.id);
@@ -224,6 +297,31 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
                 >
                   ✕
                 </button>
+              </div>
+            );
+          })}
+          {passages.map((passage) => {
+            const isOwn = Boolean(user && passage.userId === user.id);
+            const ownerName = isOwn
+              ? user?.username || 'Bạn'
+              : passage.authorName || 'Người dùng khác';
+            return (
+              <div className="folder-lesson-item" key={`passage:${passage.id}`}>
+                <PassageWidget
+                  passage={passage}
+                  ownerName={ownerName}
+                  onOpen={(item) => onOpenPassage?.(item)}
+                />
+                {onRemovePassage && (
+                  <button
+                    type="button"
+                    className="folder-lesson-remove"
+                    title="Bỏ đoạn văn khỏi folder"
+                    onClick={() => onRemovePassage(passage.id)}
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             );
           })}
