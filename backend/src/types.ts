@@ -188,13 +188,34 @@ export interface ReadingSourceWord {
   meaning: string;
 }
 
+/** Một bài nguồn của đoạn văn luyện đọc (đoạn có thể gộp nhiều bài). */
+export interface ReadingSourceRef {
+  ownerId: string;
+  lessonId: string;
+  /** Tên bài tại thời điểm sinh; có thể rỗng nếu không tra được. */
+  lessonName?: string;
+}
+
 /** Đoạn văn luyện đọc đã lưu trong reading_passages. */
 export interface ReadingPassage {
   id: string;
-  lessonId: string;
+  /** Người tạo đoạn văn. */
+  userId: string;
+  /** Các bài nguồn của đoạn (≥ 1 phần tử). */
+  sourceRefs: ReadingSourceRef[];
   title: string;
   titleMeaning: string;
   sourceWords: ReadingSourceWord[];
   sentences: ReadingSentence[];
+  /** Công khai cho mọi người kể cả khách (hiện ở Trang chủ). */
+  isPublic: boolean;
+  /**
+   * id các tài khoản được chia sẻ riêng. Chỉ trả cho chủ sở hữu —
+   * API strip với mọi trường hợp còn lại.
+   */
+  sharedWith?: string[];
+  /** Tên tác giả (giải quyết từ login_users); chỉ có khi xem của người khác. */
+  authorName?: string;
   createdAt: string;
+  updatedAt: string;
 }

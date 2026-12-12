@@ -1,7 +1,9 @@
 import React from 'react';
-import { AuthUser, Lesson, LessonFolder } from '../types';
+import { AuthUser, Lesson, LessonFolder, ReadingPassage } from '../types';
 import { buildLessonMap, resolveFolderLessons } from '../utils/folderHelpers';
 import { AppButton } from '../ui/AppButton';
+import { PassageReader } from './reading/PassageReader';
+import { ReadingHistorySection } from './reading/ReadingHistorySection';
 
 interface MyLessonsViewProps {
   user: AuthUser | null;
@@ -15,6 +17,16 @@ interface MyLessonsViewProps {
   onOpenLesson: (lesson: Lesson) => void;
   onCreateFolder: () => void;
   onSignIn: () => void;
+  /** Đoạn văn luyện đọc của tôi + được chia sẻ với tôi. */
+  readingPassages?: ReadingPassage[];
+  readingPassagesError?: string;
+  openPassage?: ReadingPassage | null;
+  onOpenPassage?: (passage: ReadingPassage) => void;
+  onClosePassage?: () => void;
+  onSharePassage?: (passage: ReadingPassage) => void;
+  onDeletePassage?: (passage: ReadingPassage) => void;
+  onCreatePassage?: () => void;
+  onPlayAudio?: (text: string) => void;
 }
 
 interface MyLessonWidgetProps {
@@ -168,6 +180,15 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   onOpenLesson,
   onCreateFolder,
   onSignIn,
+  readingPassages = [],
+  readingPassagesError,
+  openPassage = null,
+  onOpenPassage,
+  onClosePassage,
+  onSharePassage,
+  onDeletePassage,
+  onCreatePassage,
+  onPlayAudio,
 }) => {
   if (!user) {
     return (
@@ -249,6 +270,37 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
             📁 Tạo folder
           </AppButton>
         </div>
+      )}
+
+      {readingPassagesError && (
+        <div className="info-banner warn">
+          <span>
+            ⚠️ Không tải được đoạn văn luyện đọc: {readingPassagesError}. Nếu đây là lần đầu
+            dùng tính năng này, hãy chạy các file <code>supabase-reading-passages.sql</code> và{' '}
+            <code>supabase-reading-passages-extend.sql</code> trong Supabase SQL Editor.
+          </span>
+        </div>
+      )}
+
+      <ReadingHistorySection
+        passages={readingPassages}
+        currentUserId={user.id}
+        onCreate={onCreatePassage}
+        onOpen={(passage) => onOpenPassage?.(passage)}
+        onShare={onSharePassage}
+        onDelete={onDeletePassage}
+      />
+
+      {openPassage && onPlayAudio && (
+        <PassageReader
+          key={openPassage.id}
+          passage={openPassage}
+          onPlayAudio={onPlayAudio}
+          onClose={onClosePassage}
+          isOwn={openPassage.userId === user.id}
+          onShare={onSharePassage}
+          onDelete={onDeletePassage}
+        />
       )}
 
       {uncategorizedLessons.length > 0 && (

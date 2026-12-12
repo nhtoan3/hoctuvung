@@ -5558,3 +5558,167 @@ button.fc-expand-btn.btn {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ============================================================
+   Luyện đọc mở rộng — đa bài, ẩn/hiện, chia sẻ, hiển thị
+   ============================================================ */
+
+.passage-reader-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.passage-reader-titlewrap {
+  min-width: 0;
+}
+
+.passage-reader-chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.passage-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.passage-chip.is-public {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.passage-sources {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.passage-reader-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.passage-reveal-hint {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.reading-pinyin.masked,
+.reading-meaning.masked {
+  filter: blur(5px);
+  cursor: pointer;
+  user-select: none;
+}
+
+.passage-item-chips {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.reading-history-create {
+  margin-bottom: 10px;
+}
+
+.reading-count.is-over {
+  color: var(--danger, #c62828);
+}
+
+/* Dialog chọn từ nhiều bài */
+.passage-multi-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.passage-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.passage-multi-lesson {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.passage-multi-lesson-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+}
+
+.passage-multi-lesson-check {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.passage-multi-lesson-check input {
+  accent-color: var(--primary);
+  flex: none;
+}
+
+.passage-multi-lesson-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.passage-multi-lesson-meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.passage-multi-expand {
+  flex: none;
+  min-width: 0;
+  padding: 4px 10px;
+}
+
+.passage-multi-words {
+  max-height: 260px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+@media (max-width: 576px) {
+  .passage-reader-toolbar .toolbar-group {
+    flex-wrap: wrap;
+  }
+
+  .passage-multi-lesson-meta {
+    order: 3;
+  }
+}

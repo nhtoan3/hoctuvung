@@ -221,13 +221,36 @@ export interface ReadingSourceWord {
   meaning: string;
 }
 
+/** Một bài nguồn của đoạn văn luyện đọc (đoạn có thể gộp nhiều bài). */
+export interface ReadingSourceRef {
+  ownerId: string;
+  lessonId: string;
+  lessonName?: string;
+}
+
+/** Nguồn chọn từ để sinh đoạn văn đa bài. */
+export interface ReadingGenerateSource {
+  ownerId: string;
+  lessonId: string;
+  itemIds: number[];
+}
+
 /** Đoạn văn luyện đọc đã lưu trong reading_passages. */
 export interface ReadingPassage {
   id: string;
-  lessonId: string;
+  /** Người tạo đoạn văn. */
+  userId: string;
+  /** Các bài nguồn của đoạn (≥ 1 phần tử). */
+  sourceRefs: ReadingSourceRef[];
   title: string;
   titleMeaning: string;
   sourceWords: ReadingSourceWord[];
   sentences: ReadingSentence[];
+  /** Công khai cho mọi người kể cả khách (hiện ở Trang chủ). */
+  isPublic: boolean;
+  /** Chỉ có khi xem đoạn của chính mình. */
+  sharedWith?: string[];
+  authorName?: string;
   createdAt: string;
+  updatedAt: string;
 }

@@ -1,6 +1,8 @@
 import React from 'react';
-import { AuthUser, Lesson } from '../types';
+import { AuthUser, Lesson, ReadingPassage } from '../types';
 import { AppButton } from '../ui/AppButton';
+import { PassageReader } from './reading/PassageReader';
+import { ReadingHistorySection } from './reading/ReadingHistorySection';
 
 interface HomeViewProps {
   user: AuthUser | null;
@@ -9,6 +11,12 @@ interface HomeViewProps {
   onOpenLesson: (lesson: Lesson) => void;
   onGoMyLessons: () => void;
   onSignIn: () => void;
+  /** Đoạn văn luyện đọc công khai. */
+  publicPassages?: ReadingPassage[];
+  openPassage?: ReadingPassage | null;
+  onOpenPassage?: (passage: ReadingPassage) => void;
+  onClosePassage?: () => void;
+  onPlayAudio?: (text: string) => void;
 }
 
 interface LessonWidgetProps {
@@ -73,8 +81,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenLesson,
   onGoMyLessons,
   onSignIn,
+  publicPassages = [],
+  openPassage = null,
+  onOpenPassage,
+  onClosePassage,
+  onPlayAudio,
 }) => {
-  const empty = publicLessons.length === 0 && sharedLessons.length === 0;
+  const empty =
+    publicLessons.length === 0 && sharedLessons.length === 0 && publicPassages.length === 0;
 
   return (
     <div className="home-view">
@@ -145,6 +159,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
             ))}
           </div>
         </section>
+      )}
+
+      {publicPassages.length > 0 && (
+        <ReadingHistorySection
+          passages={publicPassages}
+          currentUserId={user?.id}
+          title={
+            <>
+              <span aria-hidden="true">📖</span> Đoạn văn công khai
+            </>
+          }
+          emptyText="Chưa có đoạn văn công khai nào."
+          onOpen={(passage) => onOpenPassage?.(passage)}
+        />
+      )}
+
+      {openPassage && onPlayAudio && (
+        <PassageReader
+          key={openPassage.id}
+          passage={openPassage}
+          onPlayAudio={onPlayAudio}
+          onClose={onClosePassage}
+          isOwn={Boolean(user) && openPassage.userId === user!.id}
+        />
       )}
 
       {empty && (

@@ -3,22 +3,37 @@ import { Alert } from '@mui/material';
 import { AppButton } from '../../ui/AppButton';
 import { AppSelect } from '../../ui/AppSelect';
 import { ProgressRing } from '../ProgressRing';
-import { ReadingPassage, VocabItem } from '../../types';
-import { generatePinyin } from '../../utils/chineseHelpers';
+import { PassageReader } from './PassageReader';
+import { PassageMultiLessonDialog } from './PassageMultiLessonDialog';
+import { ReadingHistorySection } from './ReadingHistorySection';
+import {
+  Lesson,
+  ReadingGenerateSource,
+  ReadingPassage,
+  VocabItem,
+} from '../../types';
 import {
   deleteReadingPassage,
-  fetchReadingPassages,
+  fetchMyReadingPassages,
   generateReadingPassage,
+  generateReadingPassageMulti,
 } from '../../utils/apiClient';
 
 interface ReadingViewProps {
   items: VocabItem[];
   ownerId: string;
   lessonId: string;
+  /** Mọi bài user được xem (để chọn từ nhiều bài). */
+  availableLessons?: Lesson[];
   /** Chỉ người đã đăng nhập mới được gọi AI. */
   canGenerate: boolean;
+  currentUserId?: string;
   onPlayAudio: (text: string) => void;
   onRequestLogin: () => void;
+  /** Mở hộp thoại chia sẻ của App cho đoạn văn. */
+  onSharePassage?: (passage: ReadingPassage) => void;
+  /** Báo App tải lại danh sách đoạn văn sau khi tạo/xoá. */
+  onPassagesChanged?: () => void;
 }
 
 /** Ngưỡng chọn từ, khớp với backend/src/reading.ts. */
@@ -32,45 +47,17 @@ const STATUS_OPTIONS = [
   { value: '2', label: 'Đã thuộc' },
 ];
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** Tô đậm các từ vựng nguồn xuất hiện trong câu (ưu tiên từ dài). */
-function highlightWords(text: string, words: string[]): React.ReactNode {
-  const terms = [...new Set(words.filter(Boolean))].sort((a, b) => b.length - a.length);
-  if (terms.length === 0) return text;
-  const regex = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'g');
-  return text.split(regex).map((part, index) =>
-    terms.includes(part) ? (
-      <mark className="reading-hl" key={index}>
-        {part}
-      </mark>
-    ) : (
-      <React.Fragment key={index}>{part}</React.Fragment>
-    )
-  );
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export const ReadingView: React.FC<ReadingViewProps> = ({
   items,
   ownerId,
   lessonId,
+  availableLessons = [],
   canGenerate,
+  currentUserId,
   onPlayAudio,
   onRequestLogin,
+  onSharePassage,
+  onPassagesChanged,
 }) => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -80,6 +67,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [passages, setPassages] = useState<ReadingPassage[]>([]);
   const [current, setCurrent] = useState<ReadingPassage | null>(null);
+  const [multiDialogOpen, setMultiDialogOpen] = useState(false);
 
   const visibleItems = useMemo(
     () =>
@@ -89,22 +77,16 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     [items, statusFilter]
   );
 
-  // Đổi bài: xoá lựa chọn và tải lịch sử của bài mới.
+  // Lịch sử toàn bộ đoạn của user; lọc theo bài đang mở khi hiển thị.
   useEffect(() => {
-    setSelectedIds(new Set());
-    setCurrent(null);
-    setError('');
-  }, [lessonId]);
-
-  useEffect(() => {
-    if (!canGenerate || !ownerId || !lessonId) {
+    if (!canGenerate) {
       setPassages([]);
       return;
     }
     let cancelled = false;
     setLoadingHistory(true);
     setHistoryError('');
-    fetchReadingPassages(ownerId, lessonId)
+    fetchMyReadingPassages()
       .then((list) => {
         if (!cancelled) setPassages(list);
       })
@@ -114,7 +96,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         setHistoryError(
           `${
             err instanceof Error ? err.message : 'Không tải được lịch sử đoạn văn.'
-          } Nếu vừa cập nhật, hãy chạy file supabase-reading-passages.sql trong Supabase.`
+          } Nếu vừa cập nhật, hãy chạy các file supabase-reading-passages.sql và supabase-reading-passages-extend.sql trong Supabase.`
         );
       })
       .finally(() => {
@@ -123,7 +105,17 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [canGenerate, ownerId, lessonId]);
+  }, [canGenerate]);
+
+  const lessonPassages = useMemo(
+    () =>
+      passages.filter((passage) =>
+        (passage.sourceRefs || []).some(
+          (ref) => ref.ownerId === ownerId && ref.lessonId === lessonId
+        )
+      ),
+    [passages, ownerId, lessonId]
+  );
 
   const toggleItem = (id: number) => {
     setSelectedIds((prev) => {
@@ -152,6 +144,15 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
 
   const clearSelection = () => setSelectedIds(new Set());
 
+  const adoptPassage = useCallback(
+    (passage: ReadingPassage) => {
+      setCurrent(passage);
+      setPassages((prev) => [passage, ...prev.filter((item) => item.id !== passage.id)]);
+      onPassagesChanged?.();
+    },
+    [onPassagesChanged]
+  );
+
   const handleGenerate = useCallback(async () => {
     if (!canGenerate || busy) return;
     if (selectedIds.size < MIN_WORDS) {
@@ -171,14 +172,22 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         lessonId,
         [...selectedIds].sort((a, b) => a - b)
       );
-      setCurrent(passage);
-      setPassages((prev) => [passage, ...prev.filter((item) => item.id !== passage.id)]);
+      adoptPassage(passage);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tạo được đoạn văn. Thử lại sau.');
     } finally {
       setBusy(false);
     }
-  }, [busy, canGenerate, lessonId, ownerId, selectedIds]);
+  }, [adoptPassage, busy, canGenerate, lessonId, ownerId, selectedIds]);
+
+  const handleGenerateMulti = useCallback(
+    async (sources: ReadingGenerateSource[]) => {
+      const passage = await generateReadingPassageMulti(sources);
+      adoptPassage(passage);
+      return passage;
+    },
+    [adoptPassage]
+  );
 
   const handleDelete = async (passage: ReadingPassage) => {
     if (!window.confirm('Xoá đoạn văn này? Thao tác không hoàn tác được.')) return;
@@ -186,12 +195,13 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
       await deleteReadingPassage(passage.id);
       setPassages((prev) => prev.filter((item) => item.id !== passage.id));
       if (current?.id === passage.id) setCurrent(null);
+      onPassagesChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không xoá được đoạn văn.');
     }
   };
 
-  const terms = current ? current.sourceWords.map((word) => word.hanzi) : [];
+  const isOwnCurrent = Boolean(currentUserId) && current?.userId === currentUserId;
 
   return (
     <section className="reading-view">
@@ -199,8 +209,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         <div className="reading-toolbar-head">
           <h3>📖 Luyện đọc đoạn văn</h3>
           <p className="reading-hint">
-            Chọn từ vựng trong bài, AI sẽ viết một đoạn văn ngắn có nghĩa dùng các từ đó, kèm
-            pinyin và bản dịch tiếng Việt.
+            Chọn từ vựng trong bài này hoặc gộp nhiều bài — AI sẽ viết một đoạn văn ngắn có
+            nghĩa dùng các từ đó, kèm pinyin và bản dịch tiếng Việt.
           </p>
         </div>
 
@@ -260,6 +270,14 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                   '📖 Tạo đoạn văn'
                 )}
               </AppButton>
+              <AppButton
+                className="btn"
+                onClick={canGenerate ? () => setMultiDialogOpen(true) : onRequestLogin}
+                disabled={busy || availableLessons.length === 0}
+                title="Chọn từ từ nhiều bài học"
+              >
+                📚 Tạo từ nhiều bài
+              </AppButton>
               {!canGenerate ? (
                 <span className="reading-hint">Đăng nhập để tạo đoạn văn bằng AI.</span>
               ) : selectedIds.size < MIN_WORDS ? (
@@ -281,77 +299,45 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
       )}
 
       {current && (
-        <article className="reading-result">
-          <header className="reading-result-head">
-            <h4>{current.title || 'Đoạn văn luyện đọc'}</h4>
-            {current.titleMeaning && <p className="reading-title-meaning">{current.titleMeaning}</p>}
-            <p className="reading-result-meta">
-              {current.sentences.length} câu • {current.sourceWords.length} từ vựng
-            </p>
-          </header>
-
-          <ol className="reading-sentences">
-            {current.sentences.map((sentence, index) => {
-              const pinyin = sentence.pinyin || generatePinyin(sentence.hanzi);
-              return (
-                <li className="reading-sentence" key={`${current.id}-${index}`}>
-                  <div className="reading-sentence-main">
-                    <p className="reading-hanzi">{highlightWords(sentence.hanzi, terms)}</p>
-                    {pinyin && <p className="reading-pinyin">{pinyin}</p>}
-                    {sentence.meaning && <p className="reading-meaning">{sentence.meaning}</p>}
-                  </div>
-                  <AppButton
-                    className="btn reading-play"
-                    title="Nghe câu này"
-                    aria-label="Nghe câu này"
-                    onClick={() => onPlayAudio(sentence.hanzi)}
-                  >
-                    🔊
-                  </AppButton>
-                </li>
-              );
-            })}
-          </ol>
-        </article>
+        <PassageReader
+          key={current.id}
+          passage={current}
+          onPlayAudio={onPlayAudio}
+          onClose={() => setCurrent(null)}
+          isOwn={isOwnCurrent}
+          onShare={onSharePassage}
+          onDelete={handleDelete}
+        />
       )}
 
-      <section className="reading-history">
-        <h3>📚 Đoạn văn đã tạo</h3>
-        {!canGenerate ? (
-          <p className="reading-empty">Đăng nhập để lưu và xem lại các đoạn văn đã tạo.</p>
-        ) : loadingHistory ? (
-          <p className="reading-empty">Đang tải lịch sử…</p>
-        ) : historyError ? (
-          <Alert severity="warning">{historyError}</Alert>
-        ) : passages.length === 0 ? (
-          <p className="reading-empty">Chưa có đoạn văn nào. Chọn từ và bấm “Tạo đoạn văn”.</p>
-        ) : (
-          <ul className="reading-history-list">
-            {passages.map((passage) => (
-              <li className="reading-history-item" key={passage.id}>
-                <div className="reading-history-info">
-                  <strong>{passage.title || 'Đoạn văn luyện đọc'}</strong>
-                  <span>
-                    {passage.sentences.length} câu • {formatDate(passage.createdAt)}
-                  </span>
-                </div>
-                <div className="reading-history-actions">
-                  <AppButton className="btn" onClick={() => setCurrent(passage)}>
-                    Mở
-                  </AppButton>
-                  <AppButton
-                    className="btn btn-danger"
-                    onClick={() => handleDelete(passage)}
-                    title="Xoá đoạn văn"
-                  >
-                    🗑️
-                  </AppButton>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {!canGenerate ? (
+        <p className="reading-empty">Đăng nhập để lưu và xem lại các đoạn văn đã tạo.</p>
+      ) : historyError ? (
+        <Alert severity="warning">{historyError}</Alert>
+      ) : loadingHistory ? (
+        <p className="reading-empty">Đang tải lịch sử…</p>
+      ) : (
+        <ReadingHistorySection
+          passages={lessonPassages}
+          currentUserId={currentUserId}
+          title={
+            <>
+              <span aria-hidden="true">📚</span> Đoạn văn liên quan bài này
+            </>
+          }
+          emptyText="Chưa có đoạn văn nào dùng từ của bài này. Chọn từ và bấm “Tạo đoạn văn”."
+          onOpen={setCurrent}
+          onShare={onSharePassage}
+          onDelete={handleDelete}
+        />
+      )}
+
+      <PassageMultiLessonDialog
+        isOpen={multiDialogOpen}
+        lessons={availableLessons}
+        onClose={() => setMultiDialogOpen(false)}
+        onGenerate={handleGenerateMulti}
+      />
     </section>
   );
 };

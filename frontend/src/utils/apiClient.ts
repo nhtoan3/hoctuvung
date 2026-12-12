@@ -368,6 +368,49 @@ export async function deleteReadingPassage(passageId: string): Promise<void> {
   });
 }
 
+/** Sinh đoạn văn từ nhiều bài nguồn (tối đa 5 bài, 80 từ sau dedupe). */
+export async function generateReadingPassageMulti(
+  sources: { ownerId: string; lessonId: string; itemIds: number[] }[]
+): Promise<ReadingPassage> {
+  const data = await request<{ passage: ReadingPassage }>('/api/reading-passages/generate', {
+    method: 'POST',
+    body: jsonBody({ sources }),
+  });
+  return data.passage;
+}
+
+/** Mọi đoạn văn của tôi + đoạn người khác chia sẻ riêng cho tôi. */
+export async function fetchMyReadingPassages(): Promise<ReadingPassage[]> {
+  const data = await request<{ passages: ReadingPassage[] }>('/api/reading-passages/mine');
+  return data.passages || [];
+}
+
+/** Đoạn văn công khai cho Trang chủ (khách cũng xem được). */
+export async function fetchPublicReadingPassages(): Promise<ReadingPassage[]> {
+  const data = await request<{ passages: ReadingPassage[] }>('/api/reading-passages/public');
+  return data.passages || [];
+}
+
+/** Chi tiết một đoạn văn (chủ / công khai / được chia sẻ). */
+export async function fetchReadingPassage(passageId: string): Promise<ReadingPassage> {
+  const data = await request<{ passage: ReadingPassage }>(
+    `/api/reading-passages/${encodeURIComponent(passageId)}`
+  );
+  return data.passage;
+}
+
+/** Đặt chế độ chia sẻ đoạn văn: công khai hoặc danh sách tài khoản. */
+export async function updateReadingPassageSharing(
+  passageId: string,
+  isPublic: boolean,
+  sharedWith: string[]
+): Promise<void> {
+  await request<void>(`/api/reading-passages/${encodeURIComponent(passageId)}/share`, {
+    method: 'PUT',
+    body: jsonBody({ isPublic, sharedWith }),
+  });
+}
+
 // ============================================================
 // Folder lưu trữ bài học
 // ============================================================

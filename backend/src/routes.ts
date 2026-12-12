@@ -25,6 +25,7 @@ import {
   Lesson,
   LessonKind,
   LessonRef,
+  ReadingSourceRef,
   VocabItem,
 } from './types.js';
 import {
@@ -42,9 +43,12 @@ import {
   fetchLessonFolders,
   fetchLessonForViewer,
   fetchManagedUsers,
+  fetchMyReadingPassages,
   fetchOwnLessons,
   fetchPublicLessons,
+  fetchPublicReadingPassages,
   fetchRadicals,
+  fetchReadingPassageForViewer,
   fetchReadingPassages,
   fetchSharedLessons,
   importRadicals,
@@ -59,6 +63,7 @@ import {
   saveReadingPassage,
   syncAllLessons,
   updateLessonSharing,
+  updateReadingPassageSharing,
   upsertLesson,
 } from './supabase.js';
 import { gradeQuestions } from './grading.js';
@@ -556,6 +561,79 @@ apiRouter.get(
 // Luyện đọc — sinh đoạn văn từ từ vựng của bài
 // ============================================================
 
+const MAX_READING_SOURCES = 5;
+
+interface ReadingSourceInput {
+  ownerId: string;
+  lessonId: string;
+  itemIds: number[];
+}
+
+function parseReadingItemIds(raw: unknown): number[] {
+  const list: unknown[] = Array.isArray(raw) ? raw : [];
+  return [
+    ...new Set(
+      list
+        .map((value) => Number(value))
+        .filter((value) => Number.isInteger(value) && value > 0)
+    ),
+  ];
+}
+
+/** Sinh + lưu đoạn văn từ nhiều bài nguồn (từ thật lấy từ lesson.items, dedupe theo hanzi). */
+async function generatePassageFromSources(userId: string, sources: ReadingSourceInput[]) {
+  if (sources.length === 0) throw new ApiError(400, 'Thiếu danh sách bài nguồn.');
+  if (sources.length > MAX_READING_SOURCES) {
+    throw new ApiError(400, `Mỗi đoạn văn chỉ gộp từ tối đa ${MAX_READING_SOURCES} bài học.`);
+  }
+
+  const words: { hanzi: string; pinyin: string; meaning: string }[] = [];
+  const seenHanzi = new Set<string>();
+  const sourceRefs: ReadingSourceRef[] = [];
+
+  for (const source of sources) {
+    const lesson = await fetchLessonForViewer(source.ownerId, source.lessonId, userId);
+    if (lesson.kind === 'dialogue') {
+      throw new ApiError(400, 'Chỉ tạo đoạn văn được từ bài học từ vựng.');
+    }
+    sourceRefs.push({
+      ownerId: source.ownerId,
+      lessonId: source.lessonId,
+      lessonName: lesson.name || '',
+    });
+    const idSet = new Set(source.itemIds);
+    for (const item of lesson.items) {
+      if (!idSet.has(item.id)) continue;
+      const hanzi = item.hanzi.trim();
+      if (!hanzi || seenHanzi.has(hanzi)) continue;
+      seenHanzi.add(hanzi);
+      words.push({ hanzi, pinyin: item.pinyin, meaning: item.meaning });
+    }
+  }
+
+  if (words.length < MIN_READING_ITEMS) {
+    throw new ApiError(400, `Chọn ít nhất ${MIN_READING_ITEMS} từ vựng để tạo đoạn văn.`);
+  }
+  if (words.length > MAX_READING_ITEMS) {
+    throw new ApiError(400, `Mỗi lần chỉ tạo được đoạn văn từ tối đa ${MAX_READING_ITEMS} từ.`);
+  }
+
+  if (!allowReadingGeneration(userId)) {
+    throw new ApiError(429, 'Bạn tạo đoạn văn quá nhanh, thử lại sau ít phút.');
+  }
+
+  const lessonName = sourceRefs.map((ref) => ref.lessonName).filter(Boolean).join(', ') || 'Bài học';
+  const generated = await generateReadingPassage({ words, lessonName });
+  return saveReadingPassage({
+    userId,
+    sourceRefs,
+    title: generated.title,
+    titleMeaning: generated.titleMeaning,
+    sourceWords: words,
+    sentences: generated.sentences,
+  });
+}
+
 apiRouter.post(
   '/lessons/:id/reading-passages',
   requireAuth,
@@ -565,51 +643,76 @@ apiRouter.post(
     if (!lessonId) throw new ApiError(400, 'Bài học thiếu id.');
     if (!ownerId) throw new ApiError(400, 'Thiếu ownerId của bài học.');
 
-    const rawIds: unknown[] = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
-    const itemIds = [
-      ...new Set(
-        rawIds
-          .map((value) => Number(value))
-          .filter((value) => Number.isInteger(value) && value > 0)
-      ),
-    ];
-    if (itemIds.length < MIN_READING_ITEMS) {
-      throw new ApiError(400, `Chọn ít nhất ${MIN_READING_ITEMS} từ vựng để tạo đoạn văn.`);
-    }
-    if (itemIds.length > MAX_READING_ITEMS) {
-      throw new ApiError(400, `Mỗi lần chỉ tạo được đoạn văn từ tối đa ${MAX_READING_ITEMS} từ.`);
-    }
-
-    const lesson = await fetchLessonForViewer(ownerId, lessonId, req.authUser!.id);
-    const idSet = new Set(itemIds);
-    const words = lesson.items
-      .filter((item) => idSet.has(item.id))
-      .map((item) => ({
-        hanzi: item.hanzi,
-        pinyin: item.pinyin,
-        meaning: item.meaning,
-      }))
-      .filter((word) => word.hanzi.trim() !== '');
-    if (words.length < MIN_READING_ITEMS) {
-      throw new ApiError(400, 'Không tìm thấy đủ từ vựng đã chọn trong bài học.');
-    }
-
-    if (!allowReadingGeneration(req.authUser!.id)) {
-      throw new ApiError(429, 'Bạn tạo đoạn văn quá nhanh, thử lại sau ít phút.');
-    }
-
-    const generated = await generateReadingPassage({ words, lessonName: lesson.name });
-    const passage = await saveReadingPassage({
-      userId: req.authUser!.id,
-      ownerId,
-      lessonId,
-      title: generated.title,
-      titleMeaning: generated.titleMeaning,
-      sourceWords: words,
-      sentences: generated.sentences,
-    });
-
+    const itemIds = parseReadingItemIds(req.body?.itemIds);
+    const passage = await generatePassageFromSources(req.authUser!.id, [
+      { ownerId, lessonId, itemIds },
+    ]);
     res.json({ passage });
+  })
+);
+
+apiRouter.post(
+  '/reading-passages/generate',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const rawSources: unknown[] = Array.isArray(req.body?.sources) ? req.body.sources : [];
+    const sources: ReadingSourceInput[] = rawSources.map((raw) => {
+      const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+      return {
+        ownerId: str(item.ownerId).trim(),
+        lessonId: str(item.lessonId).trim(),
+        itemIds: parseReadingItemIds(item.itemIds),
+      };
+    });
+    if (sources.some((source) => !source.ownerId || !source.lessonId)) {
+      throw new ApiError(400, 'Thiếu ownerId/lessonId của một bài nguồn.');
+    }
+    const passage = await generatePassageFromSources(req.authUser!.id, sources);
+    res.json({ passage });
+  })
+);
+
+apiRouter.get(
+  '/reading-passages/mine',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const passages = await fetchMyReadingPassages(req.authUser!.id);
+    res.json({ passages });
+  })
+);
+
+apiRouter.get(
+  '/reading-passages/public',
+  optionalAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const passages = await fetchPublicReadingPassages(req.authUser?.id);
+    res.json({ passages });
+  })
+);
+
+apiRouter.get(
+  '/reading-passages/:id',
+  optionalAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Đoạn văn thiếu id.');
+    const passage = await fetchReadingPassageForViewer(id, req.authUser?.id);
+    res.json({ passage });
+  })
+);
+
+apiRouter.put(
+  '/reading-passages/:id/share',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Đoạn văn thiếu id.');
+    const isPublic = req.body?.isPublic === true;
+    const rawShared: unknown[] = Array.isArray(req.body?.sharedWith) ? req.body.sharedWith : [];
+    if (rawShared.length > 100) throw new ApiError(400, 'Danh sách chia sẻ quá dài.');
+    const sharedWith = rawShared.map((value) => str(value).trim()).filter(Boolean);
+    await updateReadingPassageSharing(id, req.authUser!.id, isPublic, sharedWith);
+    res.json({ ok: true });
   })
 );
 
