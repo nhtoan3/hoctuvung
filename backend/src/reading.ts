@@ -10,6 +10,82 @@ const GEMINI_TIMEOUT_MS = 30000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_PER_WINDOW = 8;
 const MAX_SENTENCES = 20;
+/** Tổng thời gian tối đa cho cả chuỗi model dự phòng trong một lần sinh. */
+const GENERATION_DEADLINE_MS = 90000;
+
+/** Một model Gemini có free tier mà người dùng có thể chọn để sinh đoạn văn. */
+export interface FreeGeminiModel {
+  id: string;
+  label: string;
+  description: string;
+}
+
+/**
+ * Các model có hạng mục free trên Gemini API (kiểm chứng 12/2026).
+ * Thứ tự mặc định: flash-lite nhanh + quota lớn trước, các Flash mạnh hơn sau,
+ * cuối cùng là bản cũ (chỉ còn với project đã dùng trước đây — chuỗi dự phòng
+ * sẽ tự bỏ qua nếu project không có quyền dùng).
+ */
+export const FREE_GEMINI_MODELS: FreeGeminiModel[] = [
+  {
+    id: 'gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash-Lite',
+    description: 'Nhanh, quota free lớn — hợp sinh đoạn văn ngắn',
+  },
+  {
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
+    description: 'Flash mới nhất cho project mới, viết tự nhiên hơn',
+  },
+  {
+    id: 'gemini-3.6-flash',
+    label: 'Gemini 3.6 Flash',
+    description: 'Thế hệ Flash trước, quota riêng',
+  },
+  {
+    id: 'gemini-3.1-flash-lite',
+    label: 'Gemini 3.1 Flash-Lite',
+    description: 'Nhẹ và nhanh, quota riêng',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    description: 'Model free mạnh nhất hiện tại',
+  },
+  {
+    id: 'gemini-2.5-flash-lite',
+    label: 'Gemini 2.5 Flash-Lite',
+    description: 'Bản cũ — chỉ còn với project đã dùng trước đây',
+  },
+];
+
+/** Danh sách model gửi cho frontend: luôn gồm model mặc định của máy chủ. */
+export function listReadingModels(): { models: FreeGeminiModel[]; defaultModel: string } {
+  const models = [...FREE_GEMINI_MODELS];
+  if (GEMINI_MODEL && !models.some((model) => model.id === GEMINI_MODEL)) {
+    models.unshift({
+      id: GEMINI_MODEL,
+      label: GEMINI_MODEL,
+      description: 'Model mặc định cấu hình trên máy chủ (GEMINI_MODEL)',
+    });
+  }
+  return { models, defaultModel: GEMINI_MODEL };
+}
+
+/** Model người dùng gửi lên chỉ hợp lệ khi nằm trong danh sách free hoặc là mặc định máy chủ. */
+export function isAllowedReadingModel(model: string): boolean {
+  const id = model.trim();
+  return Boolean(id) && (id === GEMINI_MODEL || FREE_GEMINI_MODELS.some((m) => m.id === id));
+}
+
+/**
+ * Chuỗi thử model cho một lần sinh: model người dùng chọn trước,
+ * rồi model mặc định của máy chủ, rồi lần lượt các model free còn lại.
+ */
+export function resolveReadingModelChain(preferredModel?: string): string[] {
+  const chain = [preferredModel?.trim() || '', GEMINI_MODEL, ...FREE_GEMINI_MODELS.map((m) => m.id)];
+  return [...new Set(chain.filter(Boolean))];
+}
 
 /** userId -> các mốc thời gian sinh đoạn văn gần đây (chống lạm dụng chi phí AI). */
 const generationLog = new Map<string, number[]>();
@@ -61,7 +137,15 @@ function normalizeSentence(raw: unknown): ReadingSentence | null {
 export async function generateReadingPassage(input: {
   words: ReadingSourceWord[];
   lessonName: string;
-}): Promise<{ title: string; titleMeaning: string; sentences: ReadingSentence[] }> {
+  /** Model người dùng chọn (phải qua isAllowedReadingModel); bỏ trống = mặc định máy chủ. */
+  model?: string;
+}): Promise<{
+  title: string;
+  titleMeaning: string;
+  sentences: ReadingSentence[];
+  /** Model thực tế đã sinh thành công (có thể là dự phòng nếu model chính lỗi). */
+  model: string;
+}> {
   if (!GEMINI_API_KEY) {
     throw new ApiError(
       503,
@@ -95,63 +179,92 @@ export async function generateReadingPassage(input: {
     '- meaning: dịch sát nghĩa nhưng tự nhiên, không thêm giải thích.',
   ].join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    GEMINI_MODEL
-  )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-
+  // Thử lần lượt theo chuỗi model: model đã chọn → mặc định máy chủ → các
+  // model free còn lại. Gemini thỉnh thoảng trả 503 (quá tải) / 429 (hết quota
+  // theo từng model) / 404 (project không có quyền model đó) — các lỗi này
+  // chuyển ngay sang model kế tiếp. Model đầu chuỗi được thử lại 1 lần khi
+  // lỗi tạm thời. Lỗi cấu hình 400/401/403 không thử lại vì đổi model không cứu được.
+  const chain = resolveReadingModelChain(input.model);
+  const RETRYABLE_STATUS = [408, 429, 500, 502, 503, 504];
+  const startedAt = Date.now();
   let raw = '';
-  // Gemini thỉnh thoảng trả 503 (model quá tải) hoặc 429 — thử lại vài lần
-  // với thời gian giãn cách tăng dần. Lỗi cấu hình (400/401/403/404) không thử lại.
-  const RETRY_DELAYS_MS = [1000, 2500];
+  let usedModel = '';
   let lastError = '';
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.8,
-            maxOutputTokens: 4096,
-            responseMimeType: 'application/json',
-          },
-        }),
-      });
 
-      if (!response.ok) {
-        lastError = `Gemini trả về HTTP ${response.status}`;
-        const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
-        if (!retryable || attempt === RETRY_DELAYS_MS.length) break;
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
-        continue;
-      }
+  outer: for (let modelIndex = 0; modelIndex < chain.length; modelIndex += 1) {
+    const modelName = chain[modelIndex];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelName
+    )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const maxAttempts = modelIndex === 0 ? 2 : 1;
 
-      const data = (await response.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      raw =
-        data.candidates?.[0]?.content?.parts
-          ?.map((part) => part.text || '')
-          .join('')
-          .trim() || '';
-      if (!raw) throw new Error('Gemini không trả nội dung.');
-      lastError = '';
-      break;
-    } catch (error) {
-      // Lỗi mạng/timeout: thử lại nếu còn lượt.
-      lastError = error instanceof Error ? error.message : 'lỗi không xác định';
-      if (attempt < RETRY_DELAYS_MS.length) {
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
-        continue;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      if (modelIndex > 0 && Date.now() - startedAt > GENERATION_DEADLINE_MS) break outer;
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.8,
+              maxOutputTokens: 4096,
+              responseMimeType: 'application/json',
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          lastError = `Gemini (${modelName}) trả về HTTP ${response.status}`;
+          const retryable = RETRYABLE_STATUS.includes(response.status);
+          // 404/429/5xx: model này không dùng được lúc này → sang model kế.
+          // Lỗi tạm thời ở model đầu chuỗi thì thử lại cùng model một lần.
+          if (retryable && attempt < maxAttempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            continue;
+          }
+          if (!retryable && response.status !== 404) {
+            // 400/401/403: sai key / sai payload — đổi model cũng không cứu được.
+            throw new ApiError(
+              502,
+              `Không tạo được đoạn văn lúc này (${lastError}). Kiểm tra lại GEMINI_API_KEY trên máy chủ.`
+            );
+          }
+          break; // sang model kế tiếp
+        }
+
+        const data = (await response.json()) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        raw =
+          data.candidates?.[0]?.content?.parts
+            ?.map((part) => part.text || '')
+            .join('')
+            .trim() || '';
+        if (!raw) throw new Error('Gemini không trả nội dung.');
+        usedModel = modelName;
+        lastError = '';
+        break outer;
+      } catch (error) {
+        if (error instanceof ApiError) throw error;
+        // Lỗi mạng/timeout: thử lại cùng model (nếu còn lượt) rồi sang model kế.
+        lastError = error instanceof Error ? error.message : 'lỗi không xác định';
+        if (attempt < maxAttempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          continue;
+        }
       }
+    }
+    // Giãn cách ngắn giữa các model để tránh dồn dập quota.
+    if (modelIndex < chain.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
     }
   }
   if (!raw) {
     throw new ApiError(
       502,
-      `Không tạo được đoạn văn lúc này (${lastError || 'lỗi không xác định'}). Máy chủ AI có thể đang quá tải — thử lại sau ít phút.`
+      `Không tạo được đoạn văn lúc này (${lastError || 'lỗi không xác định'}). Đã thử các model dự phòng nhưng đều lỗi — thử lại sau ít phút hoặc chọn model khác.`
     );
   }
 
@@ -179,5 +292,6 @@ export async function generateReadingPassage(input: {
     title: clamp(source.title, 80),
     titleMeaning: clamp(source.titleMeaning, 200),
     sentences,
+    model: usedModel,
   };
 }

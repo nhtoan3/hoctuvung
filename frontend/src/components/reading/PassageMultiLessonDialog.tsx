@@ -4,6 +4,13 @@ import { AppButton } from '../../ui/AppButton';
 import { AppDialog } from '../../ui/AppDialog';
 import { AppSelect } from '../../ui/AppSelect';
 import { ProgressRing } from '../ProgressRing';
+import {
+  loadStoredReadingModel,
+  ReadingModelSelect,
+  resolveValidReadingModel,
+  saveStoredReadingModel,
+  useReadingModels,
+} from './ReadingModelSelect';
 import { Lesson, ReadingGenerateSource, ReadingPassage } from '../../types';
 
 interface PassageMultiLessonDialogProps {
@@ -12,7 +19,10 @@ interface PassageMultiLessonDialogProps {
   lessons: Lesson[];
   onClose: () => void;
   /** Sinh đoạn văn; resolve → đóng dialog và mở đoạn vừa tạo. */
-  onGenerate: (sources: ReadingGenerateSource[]) => Promise<ReadingPassage>;
+  onGenerate: (sources: ReadingGenerateSource[], model?: string) => Promise<ReadingPassage>;
+  /** Model AI đã chọn từ ngoài ('' = tự động). Không truyền thì dialog tự quản lý + lưu lựa chọn. */
+  model?: string;
+  onModelChange?: (model: string) => void;
 }
 
 /** Ngưỡng chọn từ, khớp backend/src/reading.ts. */
@@ -44,19 +54,25 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
   lessons,
   onClose,
   onGenerate,
+  model: modelProp,
+  onModelChange,
 }) => {
   const [selectedWords, setSelectedWords] = useState<Set<string>>(new Set());
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Model AI: ưu tiên giá trị cha truyền vào; không có thì tự quản lý và lưu ở localStorage.
+  const [internalModel, setInternalModel] = useState(loadStoredReadingModel);
+  const { models: readingModels, defaultModel } = useReadingModels(isOpen);
+  const selectedModel = resolveValidReadingModel(modelProp ?? internalModel, readingModels);
 
   const vocabLessons = useMemo(
     () => lessons.filter((lesson) => lesson.kind !== 'dialogue' && (lesson.items?.length || 0) > 0),
     [lessons]
   );
 
-  // Reset mỗi lần mở.
+  // Reset mỗi lần mở (kèm đồng bộ model đã lưu ở nơi khác, ví dụ tab Luyện đọc).
   useEffect(() => {
     if (isOpen) {
       setSelectedWords(new Set());
@@ -64,6 +80,7 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
       setStatusFilter('all');
       setBusy(false);
       setError('');
+      setInternalModel(loadStoredReadingModel());
     }
   }, [isOpen]);
 
@@ -121,12 +138,21 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
     });
   };
 
+  const handleModelChange = (model: string) => {
+    if (onModelChange) {
+      onModelChange(model);
+    } else {
+      setInternalModel(model);
+      saveStoredReadingModel(model);
+    }
+  };
+
   const handleGenerate = async () => {
     if (!canGenerate) return;
     setBusy(true);
     setError('');
     try {
-      const passage = await onGenerate(sources);
+      const passage = await onGenerate(sources, selectedModel || undefined);
       void passage;
       onClose();
     } catch (err) {
@@ -153,6 +179,16 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
           {MAX_WORDS} từ). AI sẽ viết một đoạn văn có nghĩa dùng các từ đó, kèm pinyin và bản
           dịch tiếng Việt.
         </p>
+
+        <div className="reading-model-row">
+          <ReadingModelSelect
+            value={selectedModel}
+            onChange={handleModelChange}
+            models={readingModels}
+            defaultModel={defaultModel}
+            disabled={busy}
+          />
+        </div>
 
         <div className="passage-multi-controls">
           <AppSelect

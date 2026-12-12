@@ -1141,8 +1141,8 @@ export function App() {
   };
 
   const handleGeneratePassageMulti = useCallback(
-    async (sources: ReadingGenerateSource[]): Promise<ReadingPassage> => {
-      const passage = await generateReadingPassageMulti(sources);
+    async (sources: ReadingGenerateSource[], model?: string): Promise<ReadingPassage> => {
+      const passage = await generateReadingPassageMulti(sources, model);
       await refreshMyPassages();
       setOpenPassage(passage);
       return passage;

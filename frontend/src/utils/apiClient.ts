@@ -11,6 +11,7 @@ import {
   ManagedUser,
   ParsedRadicalRow,
   Radical,
+  ReadingModelOption,
   ReadingPassage,
   ShareUser,
 } from '../types';
@@ -334,20 +335,32 @@ export async function translateDialogueLines(texts: string[]): Promise<string[]>
 // Luyện đọc — sinh đoạn văn từ từ vựng của bài
 // ============================================================
 
-/** Sinh đoạn văn mới và lưu vào lịch sử của user. */
+/** Sinh đoạn văn mới và lưu vào lịch sử của user. `model` trống = mặc định máy chủ. */
 export async function generateReadingPassage(
   ownerId: string,
   lessonId: string,
-  itemIds: number[]
+  itemIds: number[],
+  model?: string
 ): Promise<ReadingPassage> {
   const data = await request<{ passage: ReadingPassage }>(
     `/api/lessons/${encodeURIComponent(lessonId)}/reading-passages`,
     {
       method: 'POST',
-      body: jsonBody({ ownerId, itemIds }),
+      body: jsonBody({ ownerId, itemIds, ...(model ? { model } : {}) }),
     }
   );
   return data.passage;
+}
+
+/** Danh sách model Gemini free chọn được để sinh đoạn văn + model mặc định máy chủ. */
+export async function fetchReadingModels(): Promise<{
+  models: ReadingModelOption[];
+  defaultModel: string;
+}> {
+  const data = await request<{ models: ReadingModelOption[]; defaultModel: string }>(
+    '/api/reading-passages/models'
+  );
+  return { models: data.models || [], defaultModel: data.defaultModel || '' };
 }
 
 /** Danh sách đoạn văn đã tạo cho một bài học (mới nhất trước). */
@@ -368,13 +381,14 @@ export async function deleteReadingPassage(passageId: string): Promise<void> {
   });
 }
 
-/** Sinh đoạn văn từ nhiều bài nguồn (tối đa 5 bài, 80 từ sau dedupe). */
+/** Sinh đoạn văn từ nhiều bài nguồn (tối đa 5 bài, 80 từ sau dedupe). `model` trống = mặc định. */
 export async function generateReadingPassageMulti(
-  sources: { ownerId: string; lessonId: string; itemIds: number[] }[]
+  sources: { ownerId: string; lessonId: string; itemIds: number[] }[],
+  model?: string
 ): Promise<ReadingPassage> {
   const data = await request<{ passage: ReadingPassage }>('/api/reading-passages/generate', {
     method: 'POST',
-    body: jsonBody({ sources }),
+    body: jsonBody({ sources, ...(model ? { model } : {}) }),
   });
   return data.passage;
 }

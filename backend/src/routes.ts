@@ -71,6 +71,8 @@ import { translateLines } from './translate.js';
 import {
   allowReadingGeneration,
   generateReadingPassage,
+  isAllowedReadingModel,
+  listReadingModels,
   MAX_READING_ITEMS,
   MIN_READING_ITEMS,
 } from './reading.js';
@@ -580,8 +582,21 @@ function parseReadingItemIds(raw: unknown): number[] {
   ];
 }
 
+/** Model AI người dùng chọn (bỏ trống = mặc định máy chủ); chỉ chấp nhận model free trong danh sách. */
+function parseReadingModel(raw: unknown): string {
+  const model = str(raw).trim();
+  if (model && !isAllowedReadingModel(model)) {
+    throw new ApiError(400, 'Model AI không hợp lệ. Hãy chọn một model trong danh sách.');
+  }
+  return model;
+}
+
 /** Sinh + lưu đoạn văn từ nhiều bài nguồn (từ thật lấy từ lesson.items, dedupe theo hanzi). */
-async function generatePassageFromSources(userId: string, sources: ReadingSourceInput[]) {
+async function generatePassageFromSources(
+  userId: string,
+  sources: ReadingSourceInput[],
+  model?: string
+) {
   if (sources.length === 0) throw new ApiError(400, 'Thiếu danh sách bài nguồn.');
   if (sources.length > MAX_READING_SOURCES) {
     throw new ApiError(400, `Mỗi đoạn văn chỉ gộp từ tối đa ${MAX_READING_SOURCES} bài học.`);
@@ -623,8 +638,8 @@ async function generatePassageFromSources(userId: string, sources: ReadingSource
   }
 
   const lessonName = sourceRefs.map((ref) => ref.lessonName).filter(Boolean).join(', ') || 'Bài học';
-  const generated = await generateReadingPassage({ words, lessonName });
-  return saveReadingPassage({
+  const generated = await generateReadingPassage({ words, lessonName, model });
+  const passage = await saveReadingPassage({
     userId,
     sourceRefs,
     title: generated.title,
@@ -632,6 +647,7 @@ async function generatePassageFromSources(userId: string, sources: ReadingSource
     sourceWords: words,
     sentences: generated.sentences,
   });
+  return { passage, model: generated.model };
 }
 
 apiRouter.post(
@@ -644,10 +660,13 @@ apiRouter.post(
     if (!ownerId) throw new ApiError(400, 'Thiếu ownerId của bài học.');
 
     const itemIds = parseReadingItemIds(req.body?.itemIds);
-    const passage = await generatePassageFromSources(req.authUser!.id, [
-      { ownerId, lessonId, itemIds },
-    ]);
-    res.json({ passage });
+    const model = parseReadingModel(req.body?.model);
+    const { passage, model: usedModel } = await generatePassageFromSources(
+      req.authUser!.id,
+      [{ ownerId, lessonId, itemIds }],
+      model
+    );
+    res.json({ passage, model: usedModel });
   })
 );
 
@@ -667,8 +686,20 @@ apiRouter.post(
     if (sources.some((source) => !source.ownerId || !source.lessonId)) {
       throw new ApiError(400, 'Thiếu ownerId/lessonId của một bài nguồn.');
     }
-    const passage = await generatePassageFromSources(req.authUser!.id, sources);
-    res.json({ passage });
+    const { passage, model: usedModel } = await generatePassageFromSources(
+      req.authUser!.id,
+      sources,
+      parseReadingModel(req.body?.model)
+    );
+    res.json({ passage, model: usedModel });
+  })
+);
+
+apiRouter.get(
+  '/reading-passages/models',
+  requireAuth,
+  asyncHandler(async (_req: AuthedRequest, res) => {
+    res.json(listReadingModels());
   })
 );
 

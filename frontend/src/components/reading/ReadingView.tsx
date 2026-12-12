@@ -5,6 +5,13 @@ import { AppSelect } from '../../ui/AppSelect';
 import { ProgressRing } from '../ProgressRing';
 import { PassageReader } from './PassageReader';
 import { PassageMultiLessonDialog } from './PassageMultiLessonDialog';
+import {
+  loadStoredReadingModel,
+  ReadingModelSelect,
+  resolveValidReadingModel,
+  saveStoredReadingModel,
+  useReadingModels,
+} from './ReadingModelSelect';
 import { ReadingHistorySection } from './ReadingHistorySection';
 import {
   Lesson,
@@ -68,6 +75,14 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   const [passages, setPassages] = useState<ReadingPassage[]>([]);
   const [current, setCurrent] = useState<ReadingPassage | null>(null);
   const [multiDialogOpen, setMultiDialogOpen] = useState(false);
+  // Model AI sinh đoạn văn: '' = tự động (mặc định máy chủ + dự phòng free).
+  const [storedModel, setStoredModel] = useState(loadStoredReadingModel);
+  const { models: readingModels, defaultModel } = useReadingModels(canGenerate);
+  const readingModel = resolveValidReadingModel(storedModel, readingModels);
+  const handleReadingModelChange = useCallback((model: string) => {
+    setStoredModel(model);
+    saveStoredReadingModel(model);
+  }, []);
 
   const visibleItems = useMemo(
     () =>
@@ -170,7 +185,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
       const passage = await generateReadingPassage(
         ownerId,
         lessonId,
-        [...selectedIds].sort((a, b) => a - b)
+        [...selectedIds].sort((a, b) => a - b),
+        readingModel || undefined
       );
       adoptPassage(passage);
     } catch (err) {
@@ -178,15 +194,18 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [adoptPassage, busy, canGenerate, lessonId, ownerId, selectedIds]);
+  }, [adoptPassage, busy, canGenerate, lessonId, ownerId, readingModel, selectedIds]);
 
   const handleGenerateMulti = useCallback(
-    async (sources: ReadingGenerateSource[]) => {
-      const passage = await generateReadingPassageMulti(sources);
+    async (sources: ReadingGenerateSource[], model?: string) => {
+      const passage = await generateReadingPassageMulti(
+        sources,
+        model ?? (readingModel || undefined)
+      );
       adoptPassage(passage);
       return passage;
     },
-    [adoptPassage]
+    [adoptPassage, readingModel]
   );
 
   const handleDelete = async (passage: ReadingPassage) => {
@@ -278,13 +297,21 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               >
                 📚 Tạo từ nhiều bài
               </AppButton>
+              <ReadingModelSelect
+                value={readingModel}
+                onChange={handleReadingModelChange}
+                models={readingModels}
+                defaultModel={defaultModel}
+                disabled={!canGenerate || busy}
+              />
               {!canGenerate ? (
                 <span className="reading-hint">Đăng nhập để tạo đoạn văn bằng AI.</span>
               ) : selectedIds.size < MIN_WORDS ? (
                 <span className="reading-hint">Chọn thêm {MIN_WORDS - selectedIds.size} từ nữa.</span>
               ) : (
                 <span className="reading-hint">
-                  AI thường mất 5–20 giây để viết xong đoạn văn.
+                  AI thường mất 5–20 giây để viết xong đoạn văn. Nếu model đang bận, máy chủ
+                  tự chuyển sang model free khác.
                 </span>
               )}
             </div>
@@ -337,6 +364,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         lessons={availableLessons}
         onClose={() => setMultiDialogOpen(false)}
         onGenerate={handleGenerateMulti}
+        model={readingModel}
+        onModelChange={handleReadingModelChange}
       />
     </section>
   );

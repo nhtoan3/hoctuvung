@@ -5722,3 +5722,40 @@ button.fc-expand-btn.btn {
     order: 3;
   }
 }
+
+/* Chọn model AI sinh đoạn văn */
+.reading-model-select {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reading-model-label {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reading-model-control {
+  min-width: 200px;
+  max-width: 100%;
+}
+
+.reading-model-hint {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.reading-model-row {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 576px) {
+  .reading-model-control {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}

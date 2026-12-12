@@ -235,6 +235,13 @@ export interface ReadingGenerateSource {
   itemIds: number[];
 }
 
+/** Một model Gemini free chọn được để sinh đoạn văn (từ API /reading-passages/models). */
+export interface ReadingModelOption {
+  id: string;
+  label: string;
+  description?: string;
+}
+
 /** Đoạn văn luyện đọc đã lưu trong reading_passages. */
 export interface ReadingPassage {
   id: string;
