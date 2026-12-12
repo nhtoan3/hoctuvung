@@ -11,6 +11,7 @@ import {
   saveStoredReadingModel,
   useReadingModels,
 } from './ReadingModelSelect';
+import { ReadingContextSelect } from './ReadingContextSelect';
 import { Lesson, ReadingGenerateSource, ReadingPassage } from '../../types';
 
 interface PassageMultiLessonDialogProps {
@@ -18,8 +19,12 @@ interface PassageMultiLessonDialogProps {
   /** Mọi bài user được xem (của mình + được chia sẻ); chỉ bài từ vựng được dùng. */
   lessons: Lesson[];
   onClose: () => void;
-  /** Sinh đoạn văn; resolve → đóng dialog và mở đoạn vừa tạo. */
-  onGenerate: (sources: ReadingGenerateSource[], model?: string) => Promise<ReadingPassage>;
+  /** Sinh đoạn văn; resolve → đóng dialog và mở đoạn vừa tạo. `context` trống = AI tự chọn ngữ cảnh. */
+  onGenerate: (
+    sources: ReadingGenerateSource[],
+    model?: string,
+    context?: string
+  ) => Promise<ReadingPassage>;
   /** Model AI đã chọn từ ngoài ('' = tự động). Không truyền thì dialog tự quản lý + lưu lựa chọn. */
   model?: string;
   onModelChange?: (model: string) => void;
@@ -58,6 +63,8 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
   onModelChange,
 }) => {
   const [selectedWords, setSelectedWords] = useState<Set<string>>(new Set());
+  // Ngữ cảnh sinh đoạn văn: chỉ giữ trong lần mở dialog này, không lưu trữ.
+  const [readingContext, setReadingContext] = useState('');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [busy, setBusy] = useState(false);
@@ -76,6 +83,7 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
   useEffect(() => {
     if (isOpen) {
       setSelectedWords(new Set());
+      setReadingContext('');
       setExpandedKey(null);
       setStatusFilter('all');
       setBusy(false);
@@ -152,7 +160,11 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
     setBusy(true);
     setError('');
     try {
-      const passage = await onGenerate(sources, selectedModel || undefined);
+      const passage = await onGenerate(
+        sources,
+        selectedModel || undefined,
+        readingContext || undefined
+      );
       void passage;
       onClose();
     } catch (err) {
@@ -176,9 +188,10 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
       <div className="modal-body">
         <p className="modal-hint">
           Chọn bài rồi tick các từ vựng muốn dùng (tối đa {MAX_SOURCES} bài, {MIN_WORDS}–
-          {MAX_WORDS} từ). AI sẽ viết một đoạn văn có nghĩa CHỈ dùng các từ đã chọn (kèm các
-          từ ngữ pháp tối thiểu để nối câu), không thêm từ mới ngoài bài, kèm pinyin và bản
-          dịch tiếng Việt.
+          {MAX_WORDS} từ), chọn thêm ngữ cảnh muốn luyện (hoặc để Tự động). AI sẽ viết một
+          đoạn văn mạch lạc trong ngữ cảnh đó, CHỈ dùng các từ đã chọn (kèm các từ ngữ pháp
+          tối thiểu để nối câu), không thêm từ mới ngoài bài, kèm pinyin và bản dịch tiếng
+          Việt.
         </p>
 
         <div className="reading-model-row">
@@ -189,6 +202,10 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
             defaultModel={defaultModel}
             disabled={busy}
           />
+        </div>
+
+        <div className="reading-model-row">
+          <ReadingContextSelect onChange={setReadingContext} disabled={busy} />
         </div>
 
         <div className="passage-multi-controls">

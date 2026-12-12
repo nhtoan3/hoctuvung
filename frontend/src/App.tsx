@@ -1253,8 +1253,12 @@ export function App() {
   };
 
   const handleGeneratePassageMulti = useCallback(
-    async (sources: ReadingGenerateSource[], model?: string): Promise<ReadingPassage> => {
-      const passage = await generateReadingPassageMulti(sources, model);
+    async (
+      sources: ReadingGenerateSource[],
+      model?: string,
+      context?: string
+    ): Promise<ReadingPassage> => {
+      const passage = await generateReadingPassageMulti(sources, model, context);
       await refreshMyPassages();
       handleOpenPassage(passage);
       return passage;

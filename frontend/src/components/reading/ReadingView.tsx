@@ -11,6 +11,7 @@ import {
   saveStoredReadingModel,
   useReadingModels,
 } from './ReadingModelSelect';
+import { ReadingContextSelect } from './ReadingContextSelect';
 import { ReadingHistorySection } from './ReadingHistorySection';
 import {
   Lesson,
@@ -84,6 +85,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     setStoredModel(model);
     saveStoredReadingModel(model);
   }, []);
+  // Ngữ cảnh sinh đoạn văn: chỉ giữ trong phiên (không lưu localStorage như model).
+  const [readingContext, setReadingContext] = useState('');
 
   const visibleItems = useMemo(
     () =>
@@ -188,7 +191,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         ownerId,
         lessonId,
         [...selectedIds].sort((a, b) => a - b),
-        readingModel || undefined
+        readingModel || undefined,
+        readingContext || undefined
       );
       adoptPassage(passage);
     } catch (err) {
@@ -196,13 +200,23 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [adoptPassage, busy, canGenerate, lessonId, ownerId, readingModel, selectedIds]);
+  }, [
+    adoptPassage,
+    busy,
+    canGenerate,
+    lessonId,
+    ownerId,
+    readingContext,
+    readingModel,
+    selectedIds,
+  ]);
 
   const handleGenerateMulti = useCallback(
-    async (sources: ReadingGenerateSource[], model?: string) => {
+    async (sources: ReadingGenerateSource[], model?: string, context?: string) => {
       const passage = await generateReadingPassageMulti(
         sources,
-        model ?? (readingModel || undefined)
+        model ?? (readingModel || undefined),
+        context
       );
       adoptPassage(passage);
       return passage;
@@ -227,9 +241,10 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         <div className="reading-toolbar-head">
           <h3>📖 Luyện đọc đoạn văn</h3>
           <p className="reading-hint">
-            Chọn từ vựng trong bài này hoặc gộp nhiều bài — AI sẽ viết một đoạn văn ngắn có
-            nghĩa CHỈ dùng các từ đã chọn (kèm các từ ngữ pháp tối thiểu để nối câu), không
-            thêm từ mới ngoài bài, kèm pinyin và bản dịch tiếng Việt.
+            Chọn từ vựng trong bài này hoặc gộp nhiều bài, chọn thêm ngữ cảnh muốn luyện
+            (hoặc để Tự động) — AI sẽ viết một đoạn văn mạch lạc trong ngữ cảnh đó, CHỈ dùng
+            các từ đã chọn (kèm các từ ngữ pháp tối thiểu để nối câu), không thêm từ mới
+            ngoài bài, kèm pinyin và bản dịch tiếng Việt.
           </p>
         </div>
 
@@ -302,6 +317,10 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                 onChange={handleReadingModelChange}
                 models={readingModels}
                 defaultModel={defaultModel}
+                disabled={!canGenerate || busy}
+              />
+              <ReadingContextSelect
+                onChange={setReadingContext}
                 disabled={!canGenerate || busy}
               />
               {!canGenerate ? (

@@ -12,6 +12,8 @@ export const MIN_READING_ITEMS = 3;
 export const MAX_READING_ITEMS = 120;
 /** Số câu hỏi kiểm tra hiểu sinh kèm mỗi đoạn văn. */
 export const READING_QUESTION_COUNT = 5;
+/** Độ dài tối đa của mô tả ngữ cảnh người dùng gửi kèm khi sinh đoạn văn. */
+export const MAX_READING_CONTEXT_LENGTH = 200;
 
 const GEMINI_TIMEOUT_MS = 30000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -366,14 +368,21 @@ const callGeminiJsonText = callGeminiText;
 /**
  * Gọi Gemini sinh một đoạn văn tiếng Trung CHỈ dùng các từ vựng đã chọn
  * (cộng từ ngữ pháp tối thiểu để nối câu), kèm pinyin và bản dịch tiếng Việt
- * từng câu. Đầu ra được hậu kiểm theo tập chữ được phép: model thêm từ chưa
- * học thì sinh lại một lần, vẫn vi phạm thì loại câu đó khỏi đoạn văn.
+ * từng câu. `context` (tùy chọn) là ngữ cảnh cụ thể người dùng chọn/nhập để
+ * mọi câu diễn ra mạch lạc trong đó; bỏ trống thì AI tự chọn một ngữ cảnh cụ
+ * thể phù hợp với từ đã chọn. Đầu ra được hậu kiểm theo tập chữ được phép:
+ * model thêm từ chưa học thì sinh lại một lần, vẫn vi phạm thì loại câu đó.
  */
 export async function generateReadingPassage(input: {
   words: ReadingSourceWord[];
   lessonName: string;
   /** Model người dùng chọn (phải qua isAllowedReadingModel); bỏ trống = mặc định máy chủ. */
   model?: string;
+  /**
+   * Ngữ cảnh cụ thể cho đoạn văn (tiếng Việt, tối đa MAX_READING_CONTEXT_LENGTH ký tự).
+   * Chỉ để định hướng nội dung — phạm vi từ vựng vẫn bị giới hạn tuyệt đối như cũ.
+   */
+  context?: string;
 }): Promise<{
   title: string;
   titleMeaning: string;
@@ -392,6 +401,8 @@ export async function generateReadingPassage(input: {
 
   const words = input.words.slice(0, MAX_READING_ITEMS);
   const lessonName = clamp(input.lessonName, 120).replace(/\s+/g, ' ') || 'Bài học';
+  const context =
+    clamp(input.context ?? '', MAX_READING_CONTEXT_LENGTH).replace(/\s+/g, ' ').trim();
 
   // Tập chữ được phép: chữ của các từ đã chọn + từ ngữ pháp tối thiểu (xem buildAllowedReadingChars).
   const allowedChars = buildAllowedReadingChars(words);
@@ -400,7 +411,15 @@ export async function generateReadingPassage(input: {
     [
       'Bạn là giáo viên tiếng Trung viết bài đọc cho người Việt.',
       'Hãy viết MỘT đoạn văn tiếng Trung liền mạch 5–8 câu, trình độ HSK2–HSK3,',
-      'chủ đề tự chọn sao cho tự nhiên, có mở đầu và kết thúc rõ ràng.',
+      ...(context
+        ? [
+            `Ngữ cảnh cụ thể của đoạn văn: "${context}"`,
+            '- Mọi câu phải diễn ra trong ngữ cảnh trên: thống nhất nhân vật, không gian và thời gian; câu sau tiếp nối câu trước một cách mạch lạc, có mở đầu và kết thúc rõ ràng trong ngữ cảnh đó. Không nhảy chủ đề giữa các câu.',
+            '- Ngữ cảnh chỉ để định hướng nội dung. Quy tắc phạm vi từ vựng bên dưới vẫn tuyệt đối: nếu ngữ cảnh cần từ chưa có trong danh sách thì diễn đạt bằng các từ đã cho gần nhất hoặc thu hẹp tình huống cho vừa các từ đã cho, không được thêm từ mới.',
+          ]
+        : [
+            'Ngữ cảnh: hãy tự chọn MỘT ngữ cảnh cụ thể, mạch lạc (ví dụ một tình huống đời thường) phù hợp với các từ vựng dưới đây, rồi viết mọi câu trong ngữ cảnh đó: thống nhất nhân vật, không gian và thời gian; câu sau tiếp nối câu trước, có mở đầu và kết thúc rõ ràng. Không nhảy chủ đề giữa các câu.',
+          ]),
       '',
       'QUY TẮC CỨNG VỀ PHẠM VI TỪ VỰNG — bắt buộc tuân thủ tuyệt đối:',
       '- Đoạn văn, tiêu đề, câu hỏi và đáp án CHỈ được dùng các từ vựng trong danh sách dưới đây làm từ nội dung. Giữ nguyên chữ Hán của từng từ, không thay bằng từ khác nghĩa gần giống.',

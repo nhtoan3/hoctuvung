@@ -79,6 +79,7 @@ import {
   gradeReadingAnswers,
   isAllowedReadingModel,
   listReadingModels,
+  MAX_READING_CONTEXT_LENGTH,
   MAX_READING_ITEMS,
   MIN_READING_ITEMS,
 } from './reading.js';
@@ -598,11 +599,20 @@ function parseReadingModel(raw: unknown): string {
   return model;
 }
 
+/** Ngữ cảnh sinh đoạn văn người dùng chọn/nhập (tùy chọn); gộp khoảng trắng + cắt theo giới hạn server. */
+function parseReadingContext(raw: unknown): string {
+  return str(raw)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_READING_CONTEXT_LENGTH);
+}
+
 /** Sinh + lưu đoạn văn từ nhiều bài nguồn (từ thật lấy từ lesson.items, dedupe theo hanzi). */
 async function generatePassageFromSources(
   userId: string,
   sources: ReadingSourceInput[],
-  model?: string
+  model?: string,
+  context?: string
 ) {
   if (sources.length === 0) throw new ApiError(400, 'Thiếu danh sách bài nguồn.');
   if (sources.length > MAX_READING_SOURCES) {
@@ -645,7 +655,7 @@ async function generatePassageFromSources(
   }
 
   const lessonName = sourceRefs.map((ref) => ref.lessonName).filter(Boolean).join(', ') || 'Bài học';
-  const generated = await generateReadingPassage({ words, lessonName, model });
+  const generated = await generateReadingPassage({ words, lessonName, model, context });
   const passage = await saveReadingPassage({
     userId,
     sourceRefs,
@@ -672,7 +682,8 @@ apiRouter.post(
     const { passage, model: usedModel } = await generatePassageFromSources(
       req.authUser!.id,
       [{ ownerId, lessonId, itemIds }],
-      model
+      model,
+      parseReadingContext(req.body?.context) || undefined
     );
     res.json({ passage, model: usedModel });
   })
@@ -697,7 +708,8 @@ apiRouter.post(
     const { passage, model: usedModel } = await generatePassageFromSources(
       req.authUser!.id,
       sources,
-      parseReadingModel(req.body?.model)
+      parseReadingModel(req.body?.model),
+      parseReadingContext(req.body?.context) || undefined
     );
     res.json({ passage, model: usedModel });
   })

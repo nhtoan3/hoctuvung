@@ -354,18 +354,28 @@ export async function sendChatMessage(
 // Luyện đọc — sinh đoạn văn từ từ vựng của bài
 // ============================================================
 
-/** Sinh đoạn văn mới và lưu vào lịch sử của user. `model` trống = mặc định máy chủ. */
+/**
+ * Sinh đoạn văn mới và lưu vào lịch sử của user. `model` trống = mặc định máy chủ.
+ * `context` trống = AI tự chọn ngữ cảnh mạch lạc.
+ */
 export async function generateReadingPassage(
   ownerId: string,
   lessonId: string,
   itemIds: number[],
-  model?: string
+  model?: string,
+  context?: string
 ): Promise<ReadingPassage> {
+  const trimmedContext = context?.trim();
   const data = await request<{ passage: ReadingPassage; model?: string }>(
     `/api/lessons/${encodeURIComponent(lessonId)}/reading-passages`,
     {
       method: 'POST',
-      body: jsonBody({ ownerId, itemIds, ...(model ? { model } : {}) }),
+      body: jsonBody({
+        ownerId,
+        itemIds,
+        ...(model ? { model } : {}),
+        ...(trimmedContext ? { context: trimmedContext } : {}),
+      }),
     }
   );
   return data.model ? { ...data.passage, generatedByModel: data.model } : data.passage;
@@ -400,16 +410,25 @@ export async function deleteReadingPassage(passageId: string): Promise<void> {
   });
 }
 
-/** Sinh đoạn văn từ nhiều bài nguồn (tối đa 6 bài, 120 từ sau dedupe). `model` trống = mặc định. */
+/**
+ * Sinh đoạn văn từ nhiều bài nguồn (tối đa 6 bài, 120 từ sau dedupe).
+ * `model` trống = mặc định; `context` trống = AI tự chọn ngữ cảnh mạch lạc.
+ */
 export async function generateReadingPassageMulti(
   sources: { ownerId: string; lessonId: string; itemIds: number[] }[],
-  model?: string
+  model?: string,
+  context?: string
 ): Promise<ReadingPassage> {
+  const trimmedContext = context?.trim();
   const data = await request<{ passage: ReadingPassage; model?: string }>(
     '/api/reading-passages/generate',
     {
       method: 'POST',
-      body: jsonBody({ sources, ...(model ? { model } : {}) }),
+      body: jsonBody({
+        sources,
+        ...(model ? { model } : {}),
+        ...(trimmedContext ? { context: trimmedContext } : {}),
+      }),
     }
   );
   return data.model ? { ...data.passage, generatedByModel: data.model } : data.passage;
