@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { ApiError } from './errors.js';
 import { AuthedRequest, optionalAuth, requireAdmin, requireAuth, signToken } from './auth.js';
 import {
+  GEMINI_API_KEY,
   SUPABASE_CONFIGURED,
   TWO_FACTOR_ENABLED,
 } from './config.js';
@@ -70,6 +71,7 @@ import {
 } from './supabase.js';
 import { gradeQuestions } from './grading.js';
 import { translateLines } from './translate.js';
+import { allowChatMessage, chatReply, normalizeChatMessages } from './chat.js';
 import {
   allowReadingGeneration,
   allowReadingGrading,
@@ -286,6 +288,7 @@ apiRouter.get('/health', (_req, res) => {
     ok: true,
     configured: SUPABASE_CONFIGURED,
     twoFactor: TWO_FACTOR_ENABLED,
+    ai: Boolean(GEMINI_API_KEY),
     tts: false,
     time: new Date().toISOString(),
   });
@@ -567,7 +570,7 @@ apiRouter.get(
 // Luyện đọc — sinh đoạn văn từ từ vựng của bài
 // ============================================================
 
-const MAX_READING_SOURCES = 5;
+const MAX_READING_SOURCES = 6;
 
 interface ReadingSourceInput {
   ownerId: string;
@@ -839,6 +842,23 @@ apiRouter.post(
   asyncHandler(async (req: AuthedRequest, res) => {
     const meanings = await translateLines(req.body?.texts);
     res.json({ meanings });
+  })
+);
+
+// ============================================================
+// Chat AI toàn cục (đợt 1: hội thoại chỉ trong phiên, không lưu DB)
+// ============================================================
+
+apiRouter.post(
+  '/chat',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const messages = normalizeChatMessages(req.body?.messages);
+    if (!allowChatMessage(req.authUser!.id)) {
+      throw new ApiError(429, 'Bạn gửi tin quá nhanh, thử lại sau ít phút.');
+    }
+    const { reply, model } = await chatReply({ messages });
+    res.json({ reply, model });
   })
 );
 

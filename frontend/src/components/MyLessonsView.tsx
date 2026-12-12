@@ -2,7 +2,6 @@ import React from 'react';
 import { AuthUser, Lesson, LessonFolder, ReadingPassage } from '../types';
 import { buildLessonMap, resolveFolderLessons } from '../utils/folderHelpers';
 import { AppButton } from '../ui/AppButton';
-import { PassageReader } from './reading/PassageReader';
 import { ReadingHistorySection } from './reading/ReadingHistorySection';
 
 interface MyLessonsViewProps {
@@ -20,13 +19,11 @@ interface MyLessonsViewProps {
   /** Đoạn văn luyện đọc của tôi + được chia sẻ với tôi. */
   readingPassages?: ReadingPassage[];
   readingPassagesError?: string;
-  openPassage?: ReadingPassage | null;
+  /** Mở đoạn văn ở màn hình riêng (route /reading/:passageId). */
   onOpenPassage?: (passage: ReadingPassage) => void;
-  onClosePassage?: () => void;
   onSharePassage?: (passage: ReadingPassage) => void;
   onDeletePassage?: (passage: ReadingPassage) => void;
   onCreatePassage?: () => void;
-  onPlayAudio?: (text: string) => void;
 }
 
 interface MyLessonWidgetProps {
@@ -182,13 +179,10 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   onSignIn,
   readingPassages = [],
   readingPassagesError,
-  openPassage = null,
   onOpenPassage,
-  onClosePassage,
   onSharePassage,
   onDeletePassage,
   onCreatePassage,
-  onPlayAudio,
 }) => {
   if (!user) {
     return (
@@ -291,20 +285,6 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         onShare={onSharePassage}
         onDelete={onDeletePassage}
       />
-
-      {openPassage && onPlayAudio && (
-        <PassageReader
-          key={openPassage.id}
-          passage={openPassage}
-          onPlayAudio={onPlayAudio}
-          onClose={onClosePassage}
-          isOwn={openPassage.userId === user.id}
-          onShare={onSharePassage}
-          onDelete={onDeletePassage}
-          canGrade={Boolean(user)}
-          onRequestLogin={onSignIn}
-        />
-      )}
 
       {uncategorizedLessons.length > 0 && (
         <section className="home-section">

@@ -27,8 +27,8 @@ interface PassageMultiLessonDialogProps {
 
 /** Ngưỡng chọn từ, khớp backend/src/reading.ts. */
 const MIN_WORDS = 3;
-const MAX_WORDS = 80;
-const MAX_SOURCES = 5;
+const MAX_WORDS = 120;
+const MAX_SOURCES = 6;
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Tất cả trạng thái' },

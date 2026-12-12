@@ -3,7 +3,6 @@ import { Alert } from '@mui/material';
 import { AppButton } from '../../ui/AppButton';
 import { AppSelect } from '../../ui/AppSelect';
 import { ProgressRing } from '../ProgressRing';
-import { PassageReader } from './PassageReader';
 import { PassageMultiLessonDialog } from './PassageMultiLessonDialog';
 import {
   loadStoredReadingModel,
@@ -39,13 +38,15 @@ interface ReadingViewProps {
   onRequestLogin: () => void;
   /** Mở hộp thoại chia sẻ của App cho đoạn văn. */
   onSharePassage?: (passage: ReadingPassage) => void;
+  /** Mở đoạn văn ở màn hình riêng (route /reading/:passageId). */
+  onOpenPassage?: (passage: ReadingPassage) => void;
   /** Báo App tải lại danh sách đoạn văn sau khi tạo/xoá. */
   onPassagesChanged?: () => void;
 }
 
 /** Ngưỡng chọn từ, khớp với backend/src/reading.ts. */
 const MIN_WORDS = 3;
-const MAX_WORDS = 80;
+const MAX_WORDS = 120;
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Tất cả trạng thái' },
@@ -64,6 +65,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   onPlayAudio,
   onRequestLogin,
   onSharePassage,
+  onOpenPassage,
   onPassagesChanged,
 }) => {
   const [statusFilter, setStatusFilter] = useState('all');
@@ -73,7 +75,6 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   const [historyError, setHistoryError] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [passages, setPassages] = useState<ReadingPassage[]>([]);
-  const [current, setCurrent] = useState<ReadingPassage | null>(null);
   const [multiDialogOpen, setMultiDialogOpen] = useState(false);
   // Model AI sinh đoạn văn: '' = tự động (mặc định máy chủ + dự phòng free).
   const [storedModel, setStoredModel] = useState(loadStoredReadingModel);
@@ -161,11 +162,12 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
 
   const adoptPassage = useCallback(
     (passage: ReadingPassage) => {
-      setCurrent(passage);
       setPassages((prev) => [passage, ...prev.filter((item) => item.id !== passage.id)]);
       onPassagesChanged?.();
+      // Vừa tạo xong: chuyển thẳng sang màn hình đọc riêng của đoạn văn.
+      onOpenPassage?.(passage);
     },
-    [onPassagesChanged]
+    [onPassagesChanged, onOpenPassage]
   );
 
   const handleGenerate = useCallback(async () => {
@@ -213,14 +215,11 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     try {
       await deleteReadingPassage(passage.id);
       setPassages((prev) => prev.filter((item) => item.id !== passage.id));
-      if (current?.id === passage.id) setCurrent(null);
       onPassagesChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không xoá được đoạn văn.');
     }
   };
-
-  const isOwnCurrent = Boolean(currentUserId) && current?.userId === currentUserId;
 
   return (
     <section className="reading-view">
@@ -325,20 +324,6 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
         </Alert>
       )}
 
-      {current && (
-        <PassageReader
-          key={current.id}
-          passage={current}
-          onPlayAudio={onPlayAudio}
-          onClose={() => setCurrent(null)}
-          isOwn={isOwnCurrent}
-          onShare={onSharePassage}
-          onDelete={handleDelete}
-          canGrade={canGenerate}
-          onRequestLogin={onRequestLogin}
-        />
-      )}
-
       {!canGenerate ? (
         <p className="reading-empty">Đăng nhập để lưu và xem lại các đoạn văn đã tạo.</p>
       ) : historyError ? (
@@ -355,7 +340,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
             </>
           }
           emptyText="Chưa có đoạn văn nào dùng từ của bài này. Chọn từ và bấm “Tạo đoạn văn”."
-          onOpen={setCurrent}
+          onOpen={(passage) => onOpenPassage?.(passage)}
           onShare={onSharePassage}
           onDelete={handleDelete}
         />

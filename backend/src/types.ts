@@ -190,9 +190,9 @@ export interface ReadingSourceWord {
 
 /** Một câu hỏi kiểm tra hiểu đoạn văn (sinh kèm đoạn văn, lưu snapshot cùng đoạn). */
 export interface ReadingQuestion {
-  /** Câu hỏi tiếng Việt về nội dung đoạn văn. */
+  /** Câu hỏi bằng tiếng Trung về nội dung đoạn văn (đoạn cũ có thể là tiếng Việt). */
   question: string;
-  /** Đáp án chuẩn ngắn gọn để AI đối chiếu khi chấm. */
+  /** Đáp án chuẩn ngắn gọn bằng tiếng Trung để AI đối chiếu khi chấm (đoạn cũ có thể là tiếng Việt). */
   answer: string;
 }
 
@@ -257,4 +257,10 @@ export interface ReadingPassage {
   authorName?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Một lượt hội thoại Chat AI (chỉ giữ trong phiên app đợt 1, không lưu DB). */
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
 }

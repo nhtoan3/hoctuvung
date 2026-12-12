@@ -242,10 +242,17 @@ export interface ReadingModelOption {
   description?: string;
 }
 
+/** Một lượt hội thoại Chat AI (đợt 1 chỉ giữ trong phiên app, không lưu DB). */
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 /** Một câu hỏi kiểm tra hiểu đoạn văn sinh kèm (lưu snapshot cùng đoạn văn). */
 export interface ReadingQuestion {
+  /** Câu hỏi bằng tiếng Trung (đoạn cũ có thể là tiếng Việt). */
   question: string;
-  /** Đáp án chuẩn — chỉ dùng ở backend để chấm, UI không hiện trước khi chấm. */
+  /** Đáp án chuẩn bằng tiếng Trung — chỉ dùng ở backend để chấm, UI không hiện trước khi chấm. */
   answer: string;
 }
 

@@ -9,6 +9,7 @@ export type AppRoute =
   | { name: 'folder'; folderId: string }
   | { name: 'lesson'; ownerId: string; lessonId: string; folderId?: string }
   | { name: 'library'; ownerId: string; lessonId: string }
+  | { name: 'reading'; passageId: string }
   | { name: 'admin' }
   | { name: 'unknown' };
 
@@ -25,6 +26,8 @@ export const appPaths = {
       : `/lessons/${encode(ownerId)}/${encode(lessonId)}`,
   library: (ownerId: string, lessonId: string) =>
     `/library/${encode(ownerId)}/${encode(lessonId)}`,
+  /** Màn hình đọc một đoạn văn luyện đọc riêng biệt. */
+  readingPassage: (passageId: string) => `/reading/${encode(passageId)}`,
 };
 
 /** Đọc `location.pathname` thành màn hình tương ứng. */
@@ -45,6 +48,10 @@ export function parseAppRoute(pathname: string): AppRoute {
 
   if (segments[0] === 'library' && segments.length >= 3) {
     return { name: 'library', ownerId: segments[1], lessonId: segments[2] };
+  }
+
+  if (segments[0] === 'reading' && segments.length >= 2) {
+    return { name: 'reading', passageId: segments[1] };
   }
 
   if (segments[0] === 'lessons') {

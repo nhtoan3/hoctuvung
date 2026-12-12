@@ -9,7 +9,7 @@ import {
 
 /** Số từ tối thiểu / tối đa mỗi lần sinh đoạn văn. */
 export const MIN_READING_ITEMS = 3;
-export const MAX_READING_ITEMS = 80;
+export const MAX_READING_ITEMS = 120;
 /** Số câu hỏi kiểm tra hiểu sinh kèm mỗi đoạn văn. */
 export const READING_QUESTION_COUNT = 5;
 
@@ -162,26 +162,44 @@ function normalizeSentence(raw: unknown): ReadingSentence | null {
   };
 }
 
+/** Câu hỏi + đáp án kiểm tra hiểu đều bằng tiếng Trung (phải chứa chữ Hán). */
+function hasChineseChar(value: string): boolean {
+  return /[\u3400-\u9fff]/.test(value);
+}
+
 function normalizeQuestion(raw: unknown): ReadingQuestion | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const source = raw as Record<string, unknown>;
   const question = clamp(source.question, 300);
   const answer = clamp(source.answer, 300);
-  if (!question || !answer) return null;
+  // Chỉ giữ câu hỏi/đáp án tiếng Trung; model lỡ trả tiếng Việt thì bỏ câu đó
+  // thay vì lưu snapshot tiếng Việt vào đoạn văn.
+  if (!question || !answer || !hasChineseChar(question) || !hasChineseChar(answer)) return null;
   return { question, answer };
 }
 
 /**
- * Gọi Gemini (JSON mode) theo chuỗi model dự phòng và trả văn bản thô + model đã dùng.
+ * Gọi Gemini theo chuỗi model dự phòng và trả văn bản thô + model đã dùng.
  * Thử lần lượt: model đã chọn → mặc định máy chủ → các model free còn lại.
  * Model lỗi 404/429/5xx bị bỏ qua (model đầu chuỗi được thử lại 1 lần khi lỗi tạm thời);
  * lỗi cấu hình 400/401/403 dừng ngay vì đổi model không cứu được.
+ * Mặc định JSON mode (`responseMimeType: 'application/json'`) như các luồng
+ * sinh/chấm đoạn văn; chat truyền `responseMimeType: 'text/plain'` + `contents`
+ * nhiều lượt hội thoại + `systemInstruction` riêng ở server.
  */
-async function callGeminiJsonText(input: {
-  prompt: string;
+export async function callGeminiText(input: {
+  /** Prompt một lượt (dùng khi không truyền `contents`). */
+  prompt?: string;
+  /** Hội thoại nhiều lượt dạng Gemini: role `user`/`model`, mỗi lượt một `parts`. */
+  contents?: { role: string; parts: { text: string }[] }[];
+  systemInstruction?: string;
   model?: string;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Mặc định `application/json`; truyền `text/plain` để nhận văn bản thuần. */
+  responseMimeType?: string;
+  /** Hạn tổng cho cả chuỗi model (mặc định 90 giây). */
+  deadlineMs?: number;
   failureLabel: string;
 }): Promise<{ raw: string; model: string }> {
   if (!GEMINI_API_KEY) {
@@ -190,6 +208,7 @@ async function callGeminiJsonText(input: {
 
   const chain = resolveReadingModelChain(input.model);
   const RETRYABLE_STATUS = [408, 429, 500, 502, 503, 504];
+  const deadlineMs = input.deadlineMs ?? GENERATION_DEADLINE_MS;
   const startedAt = Date.now();
   let raw = '';
   let usedModel = '';
@@ -203,18 +222,24 @@ async function callGeminiJsonText(input: {
     const maxAttempts = modelIndex === 0 ? 2 : 1;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      if (modelIndex > 0 && Date.now() - startedAt > GENERATION_DEADLINE_MS) break outer;
+      if (modelIndex > 0 && Date.now() - startedAt > deadlineMs) break outer;
       try {
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
           body: JSON.stringify({
-            contents: [{ parts: [{ text: input.prompt }] }],
+            ...(input.systemInstruction
+              ? { systemInstruction: { parts: [{ text: input.systemInstruction }] } }
+              : {}),
+            contents:
+              input.contents && input.contents.length > 0
+                ? input.contents
+                : [{ parts: [{ text: input.prompt || '' }] }],
             generationConfig: {
               temperature: input.temperature ?? 0.8,
               maxOutputTokens: input.maxOutputTokens ?? 4096,
-              responseMimeType: 'application/json',
+              responseMimeType: input.responseMimeType ?? 'application/json',
             },
           }),
         });
@@ -274,6 +299,9 @@ async function callGeminiJsonText(input: {
   return { raw, model: usedModel };
 }
 
+/** Tên cũ cho các luồng sinh/chấm đoạn văn (JSON mode) — giữ nguyên call site. */
+const callGeminiJsonText = callGeminiText;
+
 /**
  * Gọi Gemini sinh một đoạn văn tiếng Trung dùng các từ vựng đã chọn,
  * kèm pinyin và bản dịch tiếng Việt từng câu.
@@ -320,14 +348,15 @@ export async function generateReadingPassage(input: {
     'Trả về DUY NHẤT JSON đúng dạng sau, không thêm chữ nào ngoài JSON:',
     '{"title":"tiêu đề tiếng Trung ngắn","titleMeaning":"nghĩa tiếng Việt của tiêu đề",',
     '"sentences":[{"hanzi":"câu tiếng Trung","pinyin":"pinyin cả câu có dấu thanh","meaning":"bản dịch tiếng Việt tự nhiên"}],',
-    '"questions":[{"question":"câu hỏi tiếng Việt kiểm tra việc hiểu đoạn văn","answer":"đáp án đúng ngắn gọn bằng tiếng Việt"}]}',
+    '"questions":[{"question":"câu hỏi tiếng Trung kiểm tra việc hiểu đoạn văn","answer":"đáp án chuẩn ngắn gọn bằng tiếng Trung"}]}',
     '- title: tối đa 12 chữ Hán.',
     '- pinyin: pinyin của cả câu, các âm tiết cách nhau bằng khoảng trắng.',
     '- meaning: dịch sát nghĩa nhưng tự nhiên, không thêm giải thích.',
-    `- questions: đúng ${READING_QUESTION_COUNT} câu hỏi kiểm tra hiểu nội dung đoạn văn vừa viết, bằng tiếng Việt,`,
+    `- questions: đúng ${READING_QUESTION_COUNT} câu hỏi kiểm tra hiểu nội dung đoạn văn vừa viết, BẰNG TIẾNG TRUNG (chữ Hán giản thể, trình độ HSK2–HSK3),`,
     '  bám sát chi tiết trong đoạn (nhân vật, hành động, nơi chốn, thời gian, nguyên nhân...),',
-    '  chỉ hỏi những gì trả lời được từ đoạn văn, dùng từ ngữ đơn giản.',
-    '- answer: đáp án chuẩn ngắn gọn đúng một ý, viết bằng tiếng Việt, không thêm giải thích.',
+    '  chỉ hỏi những gì trả lời được từ đoạn văn, dùng từ ngữ đơn giản; câu hỏi không chứa tiếng Việt.',
+    '- answer: đáp án chuẩn ngắn gọn đúng một ý, viết bằng tiếng Trung (chữ Hán), không thêm giải thích,',
+    '  không chứa tiếng Việt — đây là câu trả lời học viên phải viết lại được bằng tiếng Trung.',
   ].join('\n');
 
   const { raw, model: usedModel } = await callGeminiJsonText({
@@ -395,11 +424,12 @@ export async function gradeReadingAnswers(input: {
 
   const prompt = [
     'Bạn là giáo viên tiếng Trung chấm bài đọc cho người Việt.',
-    'Học viên trả lời các câu hỏi kiểm tra hiểu nội dung đoạn văn bằng tiếng Việt.',
-    'Chấm từng câu: đúng ý chính là đúng (chấp nhận cách diễn đạt khác nhưng cùng nghĩa);',
-    'sai ý, trả lời lạc đề hoặc để trống là sai.',
+    'Học viên trả lời các câu hỏi kiểm tra hiểu nội dung đoạn văn bằng tiếng Trung (chữ Hán).',
+    'Chấm từng câu: đúng ý chính là đúng (chấp nhận cách diễn đạt tiếng Trung khác nhưng cùng nghĩa,',
+    'chấp nhận thiếu chủ ngữ nếu ý vẫn rõ); sai ý, trả lời lạc đề hoặc để trống là sai.',
+    'Đáp án chuẩn có thể bằng tiếng Trung (đoạn mới) hoặc tiếng Việt (đoạn cũ) — cứ chấm theo nghĩa tương đương.',
     'Feedback phải ngắn gọn bằng tiếng Việt, nói rõ vì sao đúng/chưa đúng;',
-    'nếu sai thì nêu lại ý đúng cần có.',
+    'nếu sai thì nêu lại ý đúng cần có (trích nguyên đáp án chuẩn tiếng Trung nếu đáp án chuẩn là tiếng Trung).',
     '',
     `Đoạn văn "${clamp(input.title, 120) || 'Đoạn văn luyện đọc'}":`,
     ...input.sentences.map(

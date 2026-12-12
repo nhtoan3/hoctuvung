@@ -4,6 +4,7 @@ import {
   AdminStatsPoint,
   AttemptResult,
   AuthUser,
+  ChatMessage,
   DialogueAttempt,
   Lesson,
   LessonFolder,
@@ -50,6 +51,8 @@ export interface HealthStatus {
   configured: boolean;
   /** Backend đã cấu hình email để gửi mã xác thực chưa. */
   twoFactor?: boolean;
+  /** Backend đã cấu hình GEMINI_API_KEY cho tính năng AI chưa. */
+  ai?: boolean;
 }
 
 function normalizeApiBase(raw?: string): string {
@@ -334,6 +337,20 @@ export async function translateDialogueLines(texts: string[]): Promise<string[]>
 }
 
 // ============================================================
+// Chat AI toàn cục (đợt 1: hỏi đáp chung, chỉ giữ hội thoại trong phiên)
+// ============================================================
+
+/** Gửi hội thoại tới Chat AI; server tự ghép system prompt và giới hạn ngữ cảnh. */
+export async function sendChatMessage(
+  messages: ChatMessage[]
+): Promise<{ reply: string; model: string }> {
+  return request<{ reply: string; model: string }>('/api/chat', {
+    method: 'POST',
+    body: jsonBody({ messages }),
+  });
+}
+
+// ============================================================
 // Luyện đọc — sinh đoạn văn từ từ vựng của bài
 // ============================================================
 
@@ -383,7 +400,7 @@ export async function deleteReadingPassage(passageId: string): Promise<void> {
   });
 }
 
-/** Sinh đoạn văn từ nhiều bài nguồn (tối đa 5 bài, 80 từ sau dedupe). `model` trống = mặc định. */
+/** Sinh đoạn văn từ nhiều bài nguồn (tối đa 6 bài, 120 từ sau dedupe). `model` trống = mặc định. */
 export async function generateReadingPassageMulti(
   sources: { ownerId: string; lessonId: string; itemIds: number[] }[],
   model?: string

@@ -339,8 +339,8 @@ export const PassageReader: React.FC<PassageReaderProps> = ({
         <section className="passage-questions" aria-label="Câu hỏi kiểm tra hiểu đoạn văn">
           <h5>❓ Kiểm tra hiểu đoạn văn ({questions.length} câu)</h5>
           <p className="passage-questions-hint">
-            Đọc đoạn văn rồi trả lời ngắn gọn bằng tiếng Việt. Bấm “Chấm bài” để AI kiểm tra
-            đúng/chưa đúng từng câu
+            Đọc đoạn văn rồi trả lời ngắn gọn bằng tiếng Trung (chữ Hán). Bấm “Chấm bài” để AI
+            kiểm tra đúng/chưa đúng từng câu
             {attempts.length > 0
               ? ` • Đã làm ${attempts.length} lượt`
               : ''}
@@ -373,13 +373,13 @@ export const PassageReader: React.FC<PassageReaderProps> = ({
               const item = gradeResult?.results.find((r) => r.index === index);
               return (
                 <li className="passage-question-item" key={index}>
-                  <p className="passage-question-text">
+                  <p className="passage-question-text hanzi-font">
                     Câu {index + 1}: {question.question}
                   </p>
                   <AppTextField
                     value={answers[index] || ''}
                     onChange={(event) => setAnswer(index, event.target.value)}
-                    placeholder="Nhập câu trả lời của bạn…"
+                    placeholder="Nhập câu trả lời bằng tiếng Trung…"
                     disabled={grading || !canGrade}
                     slotProps={{ input: { 'aria-label': `Câu trả lời câu ${index + 1}` } }}
                     fullWidth

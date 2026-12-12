@@ -1,7 +1,6 @@
 import React from 'react';
 import { AuthUser, Lesson, ReadingPassage } from '../types';
 import { AppButton } from '../ui/AppButton';
-import { PassageReader } from './reading/PassageReader';
 import { ReadingHistorySection } from './reading/ReadingHistorySection';
 
 interface HomeViewProps {
@@ -13,10 +12,8 @@ interface HomeViewProps {
   onSignIn: () => void;
   /** Đoạn văn luyện đọc công khai. */
   publicPassages?: ReadingPassage[];
-  openPassage?: ReadingPassage | null;
+  /** Mở đoạn văn ở màn hình riêng (route /reading/:passageId). */
   onOpenPassage?: (passage: ReadingPassage) => void;
-  onClosePassage?: () => void;
-  onPlayAudio?: (text: string) => void;
 }
 
 interface LessonWidgetProps {
@@ -82,10 +79,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onGoMyLessons,
   onSignIn,
   publicPassages = [],
-  openPassage = null,
   onOpenPassage,
-  onClosePassage,
-  onPlayAudio,
 }) => {
   const empty =
     publicLessons.length === 0 && sharedLessons.length === 0 && publicPassages.length === 0;
@@ -172,18 +166,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
           }
           emptyText="Chưa có đoạn văn công khai nào."
           onOpen={(passage) => onOpenPassage?.(passage)}
-        />
-      )}
-
-      {openPassage && onPlayAudio && (
-        <PassageReader
-          key={openPassage.id}
-          passage={openPassage}
-          onPlayAudio={onPlayAudio}
-          onClose={onClosePassage}
-          isOwn={Boolean(user) && openPassage.userId === user!.id}
-          canGrade={Boolean(user)}
-          onRequestLogin={onSignIn}
         />
       )}
 

@@ -21,12 +21,14 @@ import { TableView } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
+import { PassageReader } from './components/reading/PassageReader';
 import { PassageMultiLessonDialog } from './components/reading/PassageMultiLessonDialog';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
 import { AdminManager } from './components/AdminManager';
 import { AuthModal } from './components/AuthModal';
+import { AiChatPanel } from './components/chat/AiChatPanel';
 import { ShareModal } from './components/ShareModal';
 import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
 import { HomeView } from './components/HomeView';
@@ -49,6 +51,7 @@ import {
   deleteReadingPassage,
   fetchLessonFolders,
   fetchMyReadingPassages,
+  fetchReadingPassage,
   fetchOwnLessons,
   fetchPublicLessons,
   fetchPublicReadingPassages,
@@ -113,11 +116,13 @@ export function App() {
   const view: AppView =
     route.name === 'admin'
       ? 'admin'
-      : route.name === 'library'
-        ? 'detail'
-        : route.name === 'home' || route.name === 'unknown'
-          ? 'home'
-          : 'lessons';
+      : route.name === 'reading'
+        ? 'reading'
+        : route.name === 'library'
+          ? 'detail'
+          : route.name === 'home' || route.name === 'unknown'
+            ? 'home'
+            : 'lessons';
   const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
   const activeFolderId =
     route.name === 'folder'
@@ -129,6 +134,23 @@ export function App() {
     route.name === 'lesson' || route.name === 'library'
       ? `${route.ownerId}:${route.lessonId}`
       : null;
+  /** Đoạn văn đang mở ở màn hình riêng (/reading/:passageId), nếu có. */
+  const routePassageId = route.name === 'reading' ? route.passageId : null;
+  /** Đoạn văn + trang trước được truyền tạm qua router state khi vừa mở/tạo xong. */
+  const routePassageState = useMemo(() => {
+    const state = location.state as { passage?: ReadingPassage; from?: string } | null;
+    const passage =
+      state?.passage && routePassageId && state.passage.id === routePassageId
+        ? state.passage
+        : null;
+    const from =
+      typeof state?.from === 'string' &&
+      state.from.startsWith('/') &&
+      !state.from.startsWith('/reading/')
+        ? state.from
+        : null;
+    return { passage, from };
+  }, [location.state, routePassageId]);
 
   const [ownLessons, setOwnLessons] = useState<Lesson[]>([]);
   const [sharedLessons, setSharedLessons] = useState<Lesson[]>([]);
@@ -154,11 +176,13 @@ export function App() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  /** Đoạn văn luyện đọc: danh sách của tôi, công khai, đoạn đang mở/đang chia sẻ. */
+  /** Đoạn văn luyện đọc: danh sách của tôi, công khai, đoạn đang mở ở route riêng/đang chia sẻ. */
   const [myPassages, setMyPassages] = useState<ReadingPassage[]>([]);
   const [myPassagesError, setMyPassagesError] = useState('');
   const [publicPassages, setPublicPassages] = useState<ReadingPassage[]>([]);
-  const [openPassage, setOpenPassage] = useState<ReadingPassage | null>(null);
+  const [routePassage, setRoutePassage] = useState<ReadingPassage | null>(null);
+  const [routePassageLoading, setRoutePassageLoading] = useState(false);
+  const [routePassageError, setRoutePassageError] = useState('');
   const [passageShareTarget, setPassageShareTarget] = useState<ReadingPassage | null>(null);
   const [passageCreateOpen, setPassageCreateOpen] = useState(false);
   const [leftMenuOpen, setLeftMenuOpen] = useState(false);
@@ -711,6 +735,18 @@ export function App() {
     setCurrentTab(activeLesson.kind === 'dialogue' ? 'dialogue' : 'table');
   }, [activeLesson]);
 
+  /** Trang quay lại từ màn hình đoạn văn: ưu tiên trang vừa mở, không thì theo chủ đoạn. */
+  const passageBackTo =
+    routePassageState.from ||
+    (routePassage && user && routePassage.userId === user.id
+      ? appPaths.lessons
+      : appPaths.home);
+
+  // Mở màn hình đoạn văn riêng thì cuộn lên đầu trang.
+  useEffect(() => {
+    if (routePassageId) window.scrollTo({ top: 0 });
+  }, [routePassageId]);
+
   // Breadcrumb + nút quay lại dùng chung, đặt ở đầu vùng nội dung.
   const pageNav = useMemo<{
     items: BreadcrumbItem[];
@@ -768,10 +804,26 @@ export function App() {
           backTo: appPaths.home,
           backLabel: 'Trang chủ',
         };
+      case 'reading': {
+        const passageTitle = routePassage?.title || 'Đoạn văn luyện đọc';
+        const backToHome = passageBackTo === appPaths.home;
+        return {
+          items: backToHome
+            ? [home, { label: passageTitle }]
+            : [home, myLessons, { label: passageTitle }],
+          backTo: passageBackTo,
+          backLabel:
+            passageBackTo === appPaths.home
+              ? 'Trang chủ'
+              : passageBackTo === appPaths.lessons
+                ? 'Bài học của tôi'
+                : 'Quay lại',
+        };
+      }
       default:
         return null;
     }
-  }, [route.name, activeFolder, activeFolderId, activeLesson]);
+  }, [route.name, activeFolder, activeFolderId, activeLesson, routePassage, passageBackTo]);
 
   // Khôi phục bài đang chọn theo từng tài khoản / khách (trừ khi URL chỉ định bài).
   useEffect(() => {
@@ -1102,9 +1154,66 @@ export function App() {
     void refreshPublicPassages();
   }, [refreshPublicPassages, user?.id]);
 
-  const handleOpenPassage = useCallback((passage: ReadingPassage) => {
-    setOpenPassage(passage);
-  }, []);
+  // Tải đoạn văn ở route riêng khi vào thẳng link / tải lại trang.
+  // Vừa mở/tạo xong thì dùng object truyền qua router state (giữ generatedByModel);
+  // có sẵn trong danh sách thì hiện tạm rồi tải bản mới nhất theo quyền xem hiện tại.
+  useEffect(() => {
+    if (!routePassageId) {
+      setRoutePassage(null);
+      setRoutePassageError('');
+      setRoutePassageLoading(false);
+      return;
+    }
+    if (routePassageState.passage) {
+      setRoutePassage(routePassageState.passage);
+      setRoutePassageError('');
+      setRoutePassageLoading(false);
+      return;
+    }
+    if (!configured || authLoading) {
+      setRoutePassageLoading(true);
+      return;
+    }
+    let cancelled = false;
+    const cached =
+      myPassages.find((passage) => passage.id === routePassageId) ||
+      publicPassages.find((passage) => passage.id === routePassageId) ||
+      null;
+    setRoutePassage(cached);
+    setRoutePassageLoading(!cached);
+    setRoutePassageError('');
+    fetchReadingPassage(routePassageId)
+      .then((passage) => {
+        if (cancelled) return;
+        setRoutePassage(passage);
+        setRoutePassageError('');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRoutePassageError(
+          err instanceof Error ? err.message : 'Không tải được đoạn văn luyện đọc.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setRoutePassageLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Chỉ tải lại khi đổi đoạn/đăng nhập; danh sách cache chỉ dùng làm ảnh hiển thị tạm.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routePassageId, routePassageState.passage, configured, authLoading, user?.id]);
+
+  // Mở đoạn văn ở màn hình riêng; giữ trang trước để nút quay lại về đúng chỗ.
+  const handleOpenPassage = useCallback(
+    (passage: ReadingPassage) => {
+      navigate(appPaths.readingPassage(passage.id), {
+        state: { passage, from: location.pathname },
+      });
+      setLeftMenuOpen(false);
+    },
+    [navigate, location.pathname]
+  );
 
   const handleSharePassage = useCallback((passage: ReadingPassage) => {
     setPassageShareTarget(passage);
@@ -1116,7 +1225,7 @@ export function App() {
     await updateReadingPassageSharing(targetId, isPublic, sharedWith);
     setPassageShareTarget(null);
     await Promise.all([refreshMyPassages(), refreshPublicPassages()]);
-    setOpenPassage((prev) =>
+    setRoutePassage((prev) =>
       prev && prev.id === targetId
         ? { ...prev, isPublic, sharedWith: isPublic ? [] : sharedWith }
         : prev
@@ -1133,7 +1242,10 @@ export function App() {
     if (choice !== 'confirm') return;
     try {
       await deleteReadingPassage(passage.id);
-      setOpenPassage((prev) => (prev?.id === passage.id ? null : prev));
+      if (routePassageId === passage.id) {
+        setRoutePassage(null);
+        navigate(passageBackTo);
+      }
       await Promise.all([refreshMyPassages(), refreshPublicPassages()]);
     } catch (err) {
       reportSyncError(err);
@@ -1144,10 +1256,10 @@ export function App() {
     async (sources: ReadingGenerateSource[], model?: string): Promise<ReadingPassage> => {
       const passage = await generateReadingPassageMulti(sources, model);
       await refreshMyPassages();
-      setOpenPassage(passage);
+      handleOpenPassage(passage);
       return passage;
     },
-    [refreshMyPassages]
+    [refreshMyPassages, handleOpenPassage]
   );
 
   const handleExportExcel = () => {
@@ -1176,7 +1288,8 @@ export function App() {
       setMyPassages([]);
       setMyPassagesError('');
       setPublicPassages([]);
-      setOpenPassage(null);
+      setRoutePassage(null);
+      setRoutePassageError('');
       setPassageShareTarget(null);
       setFolders([]);
       setFoldersError('');
@@ -1205,7 +1318,13 @@ export function App() {
   return (
     <div className="app-shell">
       <LeftLessonMenu
-        view={view}
+        view={
+          view === 'reading'
+            ? routePassage && user && routePassage.userId === user.id
+              ? 'lessons'
+              : 'home'
+            : view
+        }
         isOpen={leftMenuOpen}
         isCollapsed={leftMenuCollapsed}
         user={user}
@@ -1390,7 +1509,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && view !== 'lessons' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -1406,6 +1525,7 @@ export function App() {
         !canEdit &&
         view !== 'home' &&
         view !== 'admin' &&
+        view !== 'reading' &&
         !(view === 'lessons' && myLessonsGrid) && (
         <div className="info-banner">
           {activeLesson.isPublic
@@ -1423,7 +1543,44 @@ export function App() {
         </div>
       )}
 
-      {view === 'admin' && user && isAdmin ? (
+      {route.name === 'reading' ? (
+        routePassage ? (
+          <PassageReader
+            key={routePassage.id}
+            passage={routePassage}
+            onPlayAudio={(text) => handlePlayAudio(text)}
+            isOwn={Boolean(user) && routePassage.userId === user!.id}
+            onShare={handleSharePassage}
+            onDelete={handleDeletePassage}
+            canGrade={Boolean(user)}
+            onRequestLogin={() => setAuthModalOpen(true)}
+          />
+        ) : (
+          <div className="empty-state-card">
+            <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
+              {routePassageLoading ? 'Đang tải đoạn văn…' : 'Không mở được đoạn văn'}
+            </h2>
+            <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+              {routePassageLoading
+                ? 'Đang tải đoạn văn luyện đọc…'
+                : routePassageError ||
+                  'Đoạn văn không tồn tại hoặc bạn không có quyền xem đoạn văn này.'}
+            </p>
+            {!routePassageLoading && (
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <AppButton className="btn btn-primary" onClick={() => navigate(appPaths.home)}>
+                  🏠 Trang chủ
+                </AppButton>
+                {user && (
+                  <AppButton className="btn" onClick={() => navigate(appPaths.lessons)}>
+                    📚 Bài học của tôi
+                  </AppButton>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      ) : view === 'admin' && user && isAdmin ? (
         <AdminManager user={user} onClose={handleGoHome} />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
@@ -1436,10 +1593,7 @@ export function App() {
           onGoMyLessons={handleGoMyLessons}
           onSignIn={() => setAuthModalOpen(true)}
           publicPassages={publicPassages}
-          openPassage={openPassage}
           onOpenPassage={handleOpenPassage}
-          onClosePassage={() => setOpenPassage(null)}
-          onPlayAudio={(text) => handlePlayAudio(text)}
         />
       ) : view === 'lessons' && myLessonsGrid ? (
         activeFolder ? (
@@ -1469,13 +1623,10 @@ export function App() {
             onSignIn={() => setAuthModalOpen(true)}
             readingPassages={myPassages}
             readingPassagesError={myPassagesError}
-            openPassage={openPassage}
             onOpenPassage={handleOpenPassage}
-            onClosePassage={() => setOpenPassage(null)}
             onSharePassage={handleSharePassage}
             onDeletePassage={handleDeletePassage}
             onCreatePassage={() => setPassageCreateOpen(true)}
-            onPlayAudio={(text) => handlePlayAudio(text)}
           />
         )
       ) : !activeLesson ? (
@@ -1727,6 +1878,7 @@ export function App() {
               onPlayAudio={(text) => handlePlayAudio(text)}
               onRequestLogin={() => setAuthModalOpen(true)}
               onSharePassage={handleSharePassage}
+              onOpenPassage={handleOpenPassage}
               onPassagesChanged={() => {
                 void refreshMyPassages();
                 void refreshPublicPassages();
@@ -1807,6 +1959,9 @@ export function App() {
 
       {/* Auth Modal */}
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+
+      {/* Chat AI toàn cục: hội thoại chỉ trong phiên app */}
+      <AiChatPanel user={user} onRequestLogin={() => setAuthModalOpen(true)} />
 
       {/* Chia sẻ bài học: mọi người hoặc theo tài khoản */}
       <ShareModal

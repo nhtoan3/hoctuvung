@@ -10,6 +10,9 @@ export const READING_MODEL_STORAGE_KEY = 'tuvung_reading_model_v1';
  * Danh sách dự phòng khi chưa tải được API (backend cũ/chưa deploy):
  * giữ đúng các model free trong backend/src/reading.ts.
  */
+/** Model mặc định của dropdown khi chưa có lựa chọn đã lưu: Gemini 3.5 Flash-Lite. */
+export const DEFAULT_READING_MODEL_ID = 'gemini-3.5-flash-lite';
+
 export const FALLBACK_READING_MODELS: ReadingModelOption[] = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', description: 'Nhanh, quota free lớn — hợp sinh đoạn văn ngắn' },
   { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', description: 'Flash mới nhất cho project mới, viết tự nhiên hơn' },
@@ -19,11 +22,20 @@ export const FALLBACK_READING_MODELS: ReadingModelOption[] = [
   { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', description: 'Bản cũ — chỉ còn với project đã dùng trước đây' },
 ];
 
+/**
+ * Model đã lưu; chưa có (hoặc giá trị cũ không còn trong danh sách dự phòng)
+ * thì mặc định Gemini 3.5 Flash-Lite. Lưu ý: chọn “Tự động” ('') trong phiên
+ * vẫn giữ nguyên qua state — chỉ khi tải lại trang mới quay về mặc định này
+ * vì lựa chọn Tự động không ghi xuống localStorage.
+ */
 export function loadStoredReadingModel(): string {
   try {
-    return localStorage.getItem(READING_MODEL_STORAGE_KEY) || '';
+    const stored = localStorage.getItem(READING_MODEL_STORAGE_KEY) || '';
+    return stored && FALLBACK_READING_MODELS.some((option) => option.id === stored)
+      ? stored
+      : DEFAULT_READING_MODEL_ID;
   } catch {
-    return '';
+    return DEFAULT_READING_MODEL_ID;
   }
 }
 
@@ -36,12 +48,20 @@ export function saveStoredReadingModel(model: string): void {
   }
 }
 
-/** Model đã lưu chỉ giữ lại khi còn nằm trong danh sách hiện tại; ngược lại về “Tự động”. */
+/**
+ * Model đã lưu chỉ giữ lại khi còn nằm trong danh sách hiện tại.
+ * Giá trị khác rỗng nhưng không còn hợp lệ → về mặc định Gemini 3.5 Flash-Lite;
+ * '' là “Tự động” do người dùng chủ động chọn trong phiên nên giữ nguyên ''.
+ */
 export function resolveValidReadingModel(
   model: string,
   models: ReadingModelOption[]
 ): string {
-  return model && models.some((option) => option.id === model) ? model : '';
+  if (model && models.some((option) => option.id === model)) return model;
+  if (!model) return '';
+  return models.some((option) => option.id === DEFAULT_READING_MODEL_ID)
+    ? DEFAULT_READING_MODEL_ID
+    : '';
 }
 
 /** Tải danh sách model free từ backend; lỗi thì dùng danh sách dự phòng ở trên. */
@@ -50,7 +70,7 @@ export function useReadingModels(enabled = true): {
   defaultModel: string;
 } {
   const [models, setModels] = useState<ReadingModelOption[]>(FALLBACK_READING_MODELS);
-  const [defaultModel, setDefaultModel] = useState('');
+  const [defaultModel, setDefaultModel] = useState(DEFAULT_READING_MODEL_ID);
 
   useEffect(() => {
     if (!enabled) return;
