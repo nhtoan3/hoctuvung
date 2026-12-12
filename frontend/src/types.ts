@@ -310,3 +310,84 @@ export interface ReadingPassage {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Hình thức của một lượt quiz tổng hợp: trắc nghiệm hoặc sắp xếp câu Hán tự. */
+export type QuizSessionMode = 'mcq' | 'ordering';
+
+/** Hướng hỏi của câu trắc nghiệm: hiện Hán tự chọn nghĩa, hoặc hiện nghĩa chọn Hán tự. */
+export type QuizDirection = 'hanzi-to-meaning' | 'meaning-to-hanzi';
+
+/** Từ đích của một câu sắp xếp (hiện nghĩa gợi ý khi làm, dùng để xem lại). */
+export interface QuizTargetWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/**
+ * Một câu trong lượt quiz tổng hợp. Lượt chưa nộp không kèm đáp án chuẩn
+ * (`correctIndex`, `tokens`, `sentence` bị server ẩn).
+ */
+export interface QuizQuestion {
+  id: number;
+  type: QuizSessionMode;
+  direction?: QuizDirection;
+  prompt?: string;
+  promptPinyin?: string;
+  options?: string[];
+  correctIndex?: number;
+  answerHanzi?: string;
+  answerPinyin?: string;
+  answerMeaning?: string;
+  sentence?: string;
+  pinyin?: string;
+  meaning?: string;
+  tokens?: string[];
+  pieces?: string[];
+  targetWord?: QuizTargetWord;
+}
+
+/** Kết quả chấm một câu quiz tổng hợp. */
+export interface QuizGradeResultItem {
+  index: number;
+  correct: boolean;
+  correctAnswer: number | string[] | null;
+}
+
+/** Kết quả chấm toàn bộ lượt quiz tổng hợp. */
+export interface QuizGradeResult {
+  score: number;
+  total: number;
+  percent: number;
+  results: QuizGradeResultItem[];
+  poolSize: number;
+  model: string;
+}
+
+/** Một lượt quiz tổng hợp (đang làm hoặc đã nộp, xem lại từ lịch sử). */
+export interface QuizSession {
+  id: string;
+  userId: string;
+  mode: QuizSessionMode;
+  requestedCount: number;
+  questionCount: number;
+  questions: QuizQuestion[];
+  answers: unknown[] | null;
+  score: number | null;
+  detail: QuizGradeResult | null;
+  model: string;
+  createdAt: string;
+  submittedAt: string | null;
+}
+
+/** Metadata một lượt đã nộp cho danh sách lịch sử. */
+export interface QuizAttemptSummary {
+  id: string;
+  mode: QuizSessionMode;
+  requestedCount: number;
+  questionCount: number;
+  score: number | null;
+  model: string;
+  createdAt: string;
+  submittedAt: string | null;
+}

@@ -2,7 +2,7 @@ import React from 'react';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
 
-export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading';
+export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading' | 'quiz';
 
 interface LeftLessonMenuProps {
   /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */
@@ -16,6 +16,7 @@ interface LeftLessonMenuProps {
   publicCount: number;
   onGoHome: () => void;
   onGoMyLessons: () => void;
+  onGoQuiz: () => void;
   onGoAdmin: () => void;
   onSignIn: () => void;
   onClose: () => void;
@@ -40,6 +41,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   publicCount,
   onGoHome,
   onGoMyLessons,
+  onGoQuiz,
   onGoAdmin,
   onSignIn,
   onClose,
@@ -111,6 +113,19 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           </span>
           <span className="side-nav-label">Bài học của tôi</span>
           <span className="side-nav-count">{ownCount}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`side-nav-item ${view === 'quiz' ? 'active' : ''}`}
+          onClick={onGoQuiz}
+          aria-label="Quiz tổng hợp"
+          title="Quiz tổng hợp"
+        >
+          <span className="side-nav-icon" aria-hidden="true">
+            🎯
+          </span>
+          <span className="side-nav-label">Quiz tổng hợp</span>
         </button>
 
         {user?.role === 'admin' && (

@@ -264,3 +264,106 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+
+/** Hình thức của một lượt quiz tổng hợp: trắc nghiệm hoặc sắp xếp câu Hán tự. */
+export type QuizSessionMode = 'mcq' | 'ordering';
+
+/** Hướng hỏi của câu trắc nghiệm: hiện Hán tự chọn nghĩa, hoặc hiện nghĩa chọn Hán tự. */
+export type QuizDirection = 'hanzi-to-meaning' | 'meaning-to-hanzi';
+
+/** Từ đích của một câu sắp xếp (để hiện nghĩa gợi ý và xem lại). */
+export interface QuizTargetWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/**
+ * Một câu trong snapshot của lượt quiz tổng hợp (lưu trong quiz_attempts.questions).
+ * Với lượt chưa nộp, API trả bản đã ẩn đáp án: bỏ `correctIndex` và `tokens`.
+ */
+export interface QuizQuestion {
+  id: number;
+  type: QuizSessionMode;
+  /** MCQ: chiều hỏi (trộn hai hướng trong cùng lượt). */
+  direction?: QuizDirection;
+  /** MCQ: nội dung hiển thị để chọn (Hán tự hoặc nghĩa tiếng Việt). */
+  prompt?: string;
+  /** MCQ hướng Hán→Nghĩa: pinyin của từ cần chọn nghĩa. */
+  promptPinyin?: string;
+  /** MCQ: 4 lựa chọn hiển thị (nghĩa nếu hỏi Hán→Nghĩa, Hán tự nếu hỏi Nghĩa→Hán). */
+  options?: string[];
+  /** MCQ: index đáp án đúng trong `options` (chỉ server giữ khi chưa nộp). */
+  correctIndex?: number;
+  /** MCQ: Hán tự của đáp án (phục vụ xem lại). */
+  answerHanzi?: string;
+  /** MCQ: pinyin của đáp án (phục vụ xem lại). */
+  answerPinyin?: string;
+  /** MCQ: nghĩa tiếng Việt của đáp án (phục vụ xem lại). */
+  answerMeaning?: string;
+  /** Ordering: câu Hán tự đúng (AI biên quanh từ đích). */
+  sentence?: string;
+  /** Ordering: pinyin của cả câu. */
+  pinyin?: string;
+  /** Ordering: nghĩa tiếng Việt của cả câu. */
+  meaning?: string;
+  /** Ordering: các miếng ghép theo thứ tự đúng (chỉ server giữ khi chưa nộp). */
+  tokens?: string[];
+  /** Ordering: các miếng ghép đã xáo trộn gửi cho user để xếp lại. */
+  pieces?: string[];
+  /** Ordering: từ đích và nghĩa của từ đích (gợi ý khi làm bài). */
+  targetWord?: QuizTargetWord;
+}
+
+/** Kết quả chấm một câu quiz tổng hợp. */
+export interface QuizGradeResultItem {
+  index: number;
+  correct: boolean;
+  /** MCQ: index đáp án đúng; ordering: các miếng ghép đúng theo thứ tự. */
+  correctAnswer: number | string[] | null;
+}
+
+/** Kết quả chấm toàn bộ lượt quiz tổng hợp. */
+export interface QuizGradeResult {
+  score: number;
+  total: number;
+  /** Điểm phần trăm 0..100. */
+  percent: number;
+  results: QuizGradeResultItem[];
+  /** Số từ khác nhau trong kho từ của user tại thời điểm tạo lượt. */
+  poolSize: number;
+  /** Model Gemini thực tế khi lượt có phần sắp xếp ('' nếu trắc nghiệm thuần). */
+  model: string;
+}
+
+/** Một lượt quiz tổng hợp đã lưu trong quiz_attempts. */
+export interface QuizSession {
+  id: string;
+  userId: string;
+  mode: QuizSessionMode;
+  requestedCount: number;
+  /** Số câu thực tế của lượt (có thể nhỏ hơn requestedCount khi kho từ ít). */
+  questionCount: number;
+  questions: QuizQuestion[];
+  /** Câu trả lời theo thứ tự câu; null khi chưa nộp. */
+  answers: unknown[] | null;
+  /** Điểm phần trăm; null khi chưa nộp. */
+  score: number | null;
+  detail: QuizGradeResult | null;
+  /** Model Gemini thực tế khi có phần sắp xếp ('' nếu trắc nghiệm thuần). */
+  model: string;
+  createdAt: string;
+  submittedAt: string | null;
+}
+
+/** Metadata một lượt đã nộp cho danh sách lịch sử (không kèm câu hỏi chi tiết). */
+export interface QuizAttemptSummary {
+  id: string;
+  mode: QuizSessionMode;
+  requestedCount: number;
+  questionCount: number;
+  score: number | null;
+  model: string;
+  createdAt: string;
+  submittedAt: string | null;
+}

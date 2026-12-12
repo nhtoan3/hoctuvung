@@ -11,6 +11,10 @@ import {
   LessonRef,
   ManagedUser,
   ParsedRadicalRow,
+  QuizAttemptSummary,
+  QuizGradeResult,
+  QuizSession,
+  QuizSessionMode,
   Radical,
   ReadingGradeResult,
   ReadingModelOption,
@@ -320,6 +324,64 @@ export async function fetchDialogueAttempts(
     `/api/lessons/${encodeURIComponent(lessonId)}/attempts?${query.toString()}`
   );
   return data.attempts || [];
+}
+
+// ============================================================
+// Quiz tổng hợp từ tất cả bài của user
+// ============================================================
+
+export interface CreateQuizSessionInput {
+  count: number;
+  mode: QuizSessionMode;
+  /** Chỉ dùng khi mode = 'ordering'; trống = model mặc định máy chủ. */
+  model?: string;
+}
+
+export interface CreateQuizSessionResult {
+  session: QuizSession;
+  model: string;
+  poolSize: number;
+  questionCount: number;
+  requestedCount: number;
+}
+
+/** Tạo một lượt quiz mới từ toàn bộ bài của user; server trả bản đã ẩn đáp án. */
+export async function createQuizSession(
+  input: CreateQuizSessionInput
+): Promise<CreateQuizSessionResult> {
+  return request<CreateQuizSessionResult>('/api/quiz/sessions', {
+    method: 'POST',
+    body: jsonBody({
+      count: input.count,
+      mode: input.mode,
+      ...(input.model ? { model: input.model } : {}),
+    }),
+  });
+}
+
+/** Nộp bài để server chấm từ snapshot đã lưu và lưu điểm vào lịch sử. */
+export async function submitQuizSession(
+  sessionId: string,
+  answers: unknown[]
+): Promise<{ session: QuizSession; result: QuizGradeResult }> {
+  return request<{ session: QuizSession; result: QuizGradeResult }>(
+    `/api/quiz/sessions/${encodeURIComponent(sessionId)}/submit`,
+    { method: 'POST', body: jsonBody({ answers }) }
+  );
+}
+
+/** Lịch sử các lượt quiz đã nộp của user (mới nhất trước). */
+export async function fetchQuizAttempts(): Promise<QuizAttemptSummary[]> {
+  const data = await request<{ attempts: QuizAttemptSummary[] }>('/api/quiz/sessions');
+  return data.attempts || [];
+}
+
+/** Chi tiết một lượt quiz của chính user để xem lại. */
+export async function fetchQuizSession(sessionId: string): Promise<QuizSession> {
+  const data = await request<{ session: QuizSession }>(
+    `/api/quiz/sessions/${encodeURIComponent(sessionId)}`
+  );
+  return data.session;
 }
 
 // ============================================================

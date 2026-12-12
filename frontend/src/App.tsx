@@ -23,6 +23,7 @@ import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
 import { PassageReader } from './components/reading/PassageReader';
 import { PassageMultiLessonDialog } from './components/reading/PassageMultiLessonDialog';
+import { QuizSessionView } from './components/quiz/QuizSessionView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
@@ -118,7 +119,9 @@ export function App() {
       ? 'admin'
       : route.name === 'reading'
         ? 'reading'
-        : route.name === 'library'
+        : route.name === 'quiz'
+          ? 'quiz'
+          : route.name === 'library'
           ? 'detail'
           : route.name === 'home' || route.name === 'unknown'
             ? 'home'
@@ -594,6 +597,11 @@ export function App() {
     navigate(appPaths.admin);
   }, [navigate]);
 
+  const handleGoQuiz = useCallback(() => {
+    setLeftMenuOpen(false);
+    navigate(appPaths.quiz);
+  }, [navigate]);
+
   const handleOpenMixedQuiz = useCallback(() => {
     if (!user) return;
     const own = ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0);
@@ -797,6 +805,12 @@ export function App() {
           items: [home, { label: lessonName }],
           backTo: appPaths.home,
           backLabel: 'Trang chủ',
+        };
+      case 'quiz':
+        return {
+          items: [home, myLessons, { label: 'Quiz tổng hợp' }],
+          backTo: appPaths.lessons,
+          backLabel: 'Bài học của tôi',
         };
       case 'admin':
         return {
@@ -1337,6 +1351,7 @@ export function App() {
         publicCount={homePublicLessons.length}
         onGoHome={handleGoHome}
         onGoMyLessons={handleGoMyLessons}
+        onGoQuiz={handleGoQuiz}
         onGoAdmin={handleGoAdmin}
         onSignIn={() => {
           setLeftMenuOpen(false);
@@ -1513,7 +1528,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -1530,6 +1545,7 @@ export function App() {
         view !== 'home' &&
         view !== 'admin' &&
         view !== 'reading' &&
+        view !== 'quiz' &&
         !(view === 'lessons' && myLessonsGrid) && (
         <div className="info-banner">
           {activeLesson.isPublic
@@ -1586,6 +1602,12 @@ export function App() {
         )
       ) : view === 'admin' && user && isAdmin ? (
         <AdminManager user={user} onClose={handleGoHome} />
+      ) : view === 'quiz' ? (
+        <QuizSessionView
+          user={user}
+          onRequestLogin={() => setAuthModalOpen(true)}
+          onPlayAudio={(text) => handlePlayAudio(text)}
+        />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
       ) : view === 'home' ? (
@@ -1624,6 +1646,7 @@ export function App() {
             onOpenFolder={handleOpenFolder}
             onOpenLesson={handleOpenMyLesson}
             onCreateFolder={handleCreateFolder}
+            onGoQuiz={handleGoQuiz}
             onSignIn={() => setAuthModalOpen(true)}
             readingPassages={myPassages}
             readingPassagesError={myPassagesError}

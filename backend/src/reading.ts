@@ -198,7 +198,7 @@ const READING_GRAMMAR_WORDS_FOR_PROMPT =
  * mọi chữ cấu thành các từ đã chọn + từ ngữ pháp tối thiểu ở trên. Chữ nào ngoài
  * tập này đều bị coi là "từ vựng chưa học" do model tự thêm vào.
  */
-function buildAllowedReadingChars(words: ReadingSourceWord[]): Set<string> {
+export function buildAllowedReadingChars(words: ReadingSourceWord[]): Set<string> {
   const allowed = new Set<string>([...READING_GRAMMAR_CHARS]);
   for (const word of words) {
     for (const char of word.hanzi || '') allowed.add(char);
@@ -210,7 +210,7 @@ function buildAllowedReadingChars(words: ReadingSourceWord[]): Set<string> {
  * Các chữ ngoài phạm vi trong một đoạn chữ Hán (duy nhất, theo thứ tự xuất hiện).
  * Chỉ xét chữ Hán và chữ Latin/số dạng chữ; dấu câu, khoảng trắng và chữ số Ả Rập bỏ qua.
  */
-function findOutOfScopeChars(text: string, allowedChars: Set<string>): string[] {
+export function findOutOfScopeChars(text: string, allowedChars: Set<string>): string[] {
   const offenders: string[] = [];
   for (const char of text) {
     if (!/[\u3400-\u9fffA-Za-z]/.test(char)) continue;

@@ -15,6 +15,7 @@ interface MyLessonsViewProps {
   onOpenFolder: (folder: LessonFolder) => void;
   onOpenLesson: (lesson: Lesson) => void;
   onCreateFolder: () => void;
+  onGoQuiz?: () => void;
   onSignIn: () => void;
   /** Đoạn văn luyện đọc của tôi + được chia sẻ với tôi. */
   readingPassages?: ReadingPassage[];
@@ -176,6 +177,7 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   onOpenFolder,
   onOpenLesson,
   onCreateFolder,
+  onGoQuiz,
   onSignIn,
   readingPassages = [],
   readingPassagesError,
@@ -213,6 +215,11 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
           </p>
         </div>
         <div className="my-lessons-actions">
+          {onGoQuiz && (
+            <AppButton type="button" className="btn" onClick={onGoQuiz}>
+              🎯 Quiz tổng hợp
+            </AppButton>
+          )}
           <AppButton type="button" className="btn btn-primary" onClick={onCreateFolder}>
             📁 Tạo folder
           </AppButton>

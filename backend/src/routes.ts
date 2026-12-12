@@ -26,6 +26,7 @@ import {
   Lesson,
   LessonKind,
   LessonRef,
+  QuizSession,
   ReadingSourceRef,
   VocabItem,
 } from './types.js';
@@ -48,6 +49,8 @@ import {
   fetchOwnLessons,
   fetchPublicLessons,
   fetchPublicReadingPassages,
+  fetchQuizAttempts,
+  fetchQuizSessionForUser,
   fetchRadicals,
   fetchReadingPassageAttempts,
   fetchReadingPassageForViewer,
@@ -63,7 +66,9 @@ import {
   saveManagedUser,
   saveRadical,
   saveReadingPassage,
+  saveQuizSession,
   saveReadingPassageAttempt,
+  submitQuizSession,
   syncAllLessons,
   updateLessonSharing,
   updateReadingPassageSharing,
@@ -83,6 +88,16 @@ import {
   MAX_READING_ITEMS,
   MIN_READING_ITEMS,
 } from './reading.js';
+import {
+  allowQuizAiGeneration,
+  buildMcqQuestions,
+  buildQuizPool,
+  generateOrderingQuestions,
+  gradeQuizQuestions,
+  parseQuizCount,
+  parseQuizMode,
+  toPublicQuizQuestions,
+} from './quiz.js';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
 
@@ -841,6 +856,124 @@ apiRouter.get(
     await fetchReadingPassageForViewer(id, req.authUser!.id);
     const attempts = await fetchReadingPassageAttempts(req.authUser!.id, id);
     res.json({ attempts });
+  })
+);
+
+// ============================================================
+// Quiz tổng hợp từ tất cả bài của user (quiz_attempts)
+// ============================================================
+
+/** Lượt chưa nộp: chỉ gửi bản câu hỏi đã ẩn đáp án chuẩn cho client. */
+function toClientQuizSession(session: QuizSession): QuizSession {
+  return { ...session, questions: toPublicQuizQuestions(session.questions) };
+}
+
+apiRouter.post(
+  '/quiz/sessions',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const count = parseQuizCount(req.body?.count);
+    const mode = parseQuizMode(req.body?.mode);
+    const model = parseReadingModel(req.body?.model) || undefined;
+
+    const pool = buildQuizPool(await fetchOwnLessons(userId));
+    if (pool.length < 4) {
+      throw new ApiError(
+        400,
+        'Bạn cần ít nhất 4 từ vựng khác nhau trong các bài của mình để tạo quiz. Hãy thêm từ vào bài học trước.'
+      );
+    }
+
+    let questions;
+    let usedModel = '';
+    if (mode === 'mcq') {
+      questions = buildMcqQuestions(pool, count);
+    } else {
+      if (!allowQuizAiGeneration(userId)) {
+        throw new ApiError(429, 'Bạn tạo quiz sắp xếp quá nhanh, thử lại sau ít phút.');
+      }
+      const generated = await generateOrderingQuestions({
+        pool,
+        requestedCount: count,
+        model,
+      });
+      questions = generated.questions;
+      usedModel = generated.model;
+    }
+    if (questions.length === 0) {
+      throw new ApiError(400, 'Không tạo được câu hỏi từ các từ hiện có trong bài của bạn.');
+    }
+
+    const session = await saveQuizSession({
+      userId,
+      mode,
+      requestedCount: count,
+      questions,
+      model: usedModel,
+    });
+    res.json({
+      session: toClientQuizSession(session),
+      model: usedModel,
+      poolSize: pool.length,
+      questionCount: questions.length,
+      requestedCount: count,
+    });
+  })
+);
+
+apiRouter.post(
+  '/quiz/sessions/:id/submit',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Lượt quiz thiếu id.');
+    const userId = req.authUser!.id;
+
+    const session = await fetchQuizSessionForUser(id, userId);
+    if (!session) throw new ApiError(404, 'Không tìm thấy lượt quiz.');
+    if (session.submittedAt || session.score !== null) {
+      throw new ApiError(400, 'Lượt quiz này đã nộp rồi.');
+    }
+
+    // Kích thước kho từ chỉ để ghi vào detail; lỗi đọc lại không chặn việc nộp.
+    let poolSize = 0;
+    try {
+      poolSize = buildQuizPool(await fetchOwnLessons(userId)).length;
+    } catch {
+      poolSize = 0;
+    }
+
+    const graded = gradeQuizQuestions(session.questions, req.body?.answers, poolSize, session.model);
+    const updated = await submitQuizSession({
+      sessionId: id,
+      userId,
+      answers: graded.answers,
+      score: graded.result.percent,
+      detail: graded.result,
+    });
+    if (!updated) throw new ApiError(400, 'Lượt quiz này đã nộp rồi.');
+    res.json({ session: updated, result: graded.result });
+  })
+);
+
+apiRouter.get(
+  '/quiz/sessions',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({ attempts: await fetchQuizAttempts(req.authUser!.id) });
+  })
+);
+
+apiRouter.get(
+  '/quiz/sessions/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = str(req.params.id).trim();
+    if (!id) throw new ApiError(400, 'Lượt quiz thiếu id.');
+    const session = await fetchQuizSessionForUser(id, req.authUser!.id);
+    if (!session) throw new ApiError(404, 'Không tìm thấy lượt quiz.');
+    res.json({ session: session.submittedAt ? session : toClientQuizSession(session) });
   })
 );
 
