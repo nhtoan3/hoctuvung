@@ -6635,11 +6635,10 @@ html {
   text-align: center;
 }
 
-/* Bảng ngoài trang không bị header sticky che; bảng trong dialog (portal
-   ngoài .app-main) vẫn dùng top: 0 của rule gốc. */
-.app-main thead th {
-  top: var(--app-header-h, 0px);
-}
+/* Hàng tiêu đề bảng giữ `top: 0` của rule gốc: mọi bảng đều nằm trong khung
+   cuộn riêng (`.table-wrap` / `.radical-table-wrap` / `.preview-table-wrap`),
+   nên sticky neo theo khung đó chứ không theo viewport. Đặt `top` theo chiều
+   cao header ở đây sẽ đẩy hàng tiêu đề xuống đè lên các dòng đầu bảng. */
 
 /* Sidebar desktop nằm ngay dưới header thay vì đè lên header. */
 @media (min-width: 1024px) {
