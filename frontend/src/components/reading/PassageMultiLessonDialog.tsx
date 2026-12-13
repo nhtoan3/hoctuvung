@@ -219,6 +219,14 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
             Đã chọn {rawCount} từ • {dedupedCount} từ riêng
             {sourceCount > 0 ? ` • ${sourceCount}/${MAX_SOURCES} bài` : ''}
           </span>
+          <AppButton
+            type="button"
+            className="btn"
+            onClick={() => setSelectedWords(new Set())}
+            disabled={busy || selectedWords.size === 0}
+          >
+            Bỏ chọn hết
+          </AppButton>
         </div>
 
         {overLimit && (
@@ -262,6 +270,11 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
                       <input
                         type="checkbox"
                         checked={allLessonSelected}
+                        ref={(el) => {
+                          if (el) {
+                            el.indeterminate = lessonSelectedCount > 0 && !allLessonSelected;
+                          }
+                        }}
                         onChange={() => toggleLessonWords(lesson)}
                         aria-label={`Chọn toàn bộ từ của bài ${lesson.name}`}
                       />

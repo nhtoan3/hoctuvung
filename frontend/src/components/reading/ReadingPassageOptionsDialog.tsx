@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '@mui/material';
 import { AppButton } from '../../ui/AppButton';
 import { AppDialog } from '../../ui/AppDialog';
@@ -71,6 +71,18 @@ export const ReadingPassageOptionsDialog: React.FC<ReadingPassageOptionsDialogPr
     }
   }, [isOpen, vocabLessons]);
 
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const allSelected =
+    vocabLessons.length > 0 &&
+    vocabLessons.every((lesson) => selectedKeys.has(lessonKeyOf(lesson)));
+  const someSelected = vocabLessons.some((lesson) => selectedKeys.has(lessonKeyOf(lesson)));
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
   if (!isOpen) return null;
 
   const selectedLessons = vocabLessons.filter((lesson) => selectedKeys.has(lessonKeyOf(lesson)));
@@ -91,8 +103,12 @@ export const ReadingPassageOptionsDialog: React.FC<ReadingPassageOptionsDialogPr
     });
   };
 
-  const selectAll = () => {
-    setSelectedKeys(new Set(vocabLessons.map((lesson) => lessonKeyOf(lesson))));
+  const toggleAllLessons = () => {
+    if (allSelected) {
+      setSelectedKeys(new Set());
+    } else {
+      setSelectedKeys(new Set(vocabLessons.map((lesson) => lessonKeyOf(lesson))));
+    }
   };
 
   const handleModelChange = (model: string) => {
@@ -175,14 +191,17 @@ export const ReadingPassageOptionsDialog: React.FC<ReadingPassageOptionsDialogPr
           }}
         >
           <span className="auth-label">Bài học nguồn</span>
-          <AppButton
-            type="button"
-            className="btn"
-            onClick={selectAll}
-            disabled={busy || vocabLessons.length === 0}
-          >
-            Chọn tất cả
-          </AppButton>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={allSelected}
+              disabled={busy || vocabLessons.length === 0}
+              onChange={toggleAllLessons}
+              aria-label="Chọn hoặc bỏ chọn tất cả bài học"
+            />
+            <span>{allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</span>
+          </label>
         </div>
 
         <div className="mixed-quiz-summary">
