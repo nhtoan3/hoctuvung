@@ -216,6 +216,8 @@ export function App() {
   const [syncError, setSyncError] = useState<string>('');
   const [lessonLoading, setLessonLoading] = useState(false);
   const lessonLoadingTimer = useRef<number | null>(null);
+  /** Khung nội dung bài học — cuộn về đầu khung này khi đổi bài. */
+  const lessonStageRef = useRef<HTMLDivElement | null>(null);
 
   interface DialogOptions {
     title: string;
@@ -749,14 +751,19 @@ export function App() {
     }
   }, [activeLesson, currentTab]);
 
-  // Chuyển sang bài khác thì mở tab mặc định theo loại bài.
+  // Chuyển sang bài khác thì mở tab mặc định theo loại bài và cuộn về đầu
+  // khung nội dung (tránh giữ vị trí cuộn của bảng bài cũ đè lên bài mới).
+  // `scroll-padding-top` trên html đã chừa chiều cao header sticky.
   useEffect(() => {
     if (!activeLesson) return;
     const key = lessonKey(activeLesson);
-    if (lastActiveLessonKeyRef.current === key) return;
+    const prevKey = lastActiveLessonKeyRef.current;
+    if (prevKey === key) return;
     lastActiveLessonKeyRef.current = key;
     setQuestionEditMode(false);
     setCurrentTab(activeLesson.kind === 'dialogue' ? 'dialogue' : 'table');
+    // Bỏ qua lần tải đầu (prevKey rỗng) để không nhảy vị trí khi mở trang.
+    if (prevKey) lessonStageRef.current?.scrollIntoView({ block: 'start' });
   }, [activeLesson]);
 
   /** Trang quay lại từ màn hình đoạn văn: ưu tiên trang vừa mở, không thì theo chủ đoạn. */
@@ -1690,7 +1697,7 @@ export function App() {
           </div>
         </div>
       ) : (
-        <div className="lesson-content-stage">
+        <div className="lesson-content-stage" ref={lessonStageRef}>
           <LoadingOverlay show={lessonLoading} label="Đang tải bài học…" contained />
           <header>
             <div className="header-top">
