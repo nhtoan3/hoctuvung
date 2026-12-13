@@ -6554,3 +6554,117 @@ button.fc-expand-btn.btn {
     display: none;
   }
 }
+
+/* ===== App layout 4 vùng: header | body (menu + main) | footer ===== */
+
+:root {
+  --app-header-h: 64px;
+}
+
+html {
+  scroll-padding-top: calc(var(--app-header-h, 0px) + 8px);
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Reset style của rule `header` cũ (viền/bo góc/đổ bóng) — header giờ là dải
+   ngang full width, không phải card. */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  flex-shrink: 0;
+  padding: 0;
+  margin-bottom: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--surface);
+}
+
+.app-header-inner {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 10px 24px;
+}
+
+.app-header .brand-bar {
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.app-footer {
+  flex-shrink: 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* Bảng ngoài trang không bị header sticky che; bảng trong dialog (portal
+   ngoài .app-main) vẫn dùng top: 0 của rule gốc. */
+.app-main thead th {
+  top: var(--app-header-h, 0px);
+}
+
+/* Sidebar desktop nằm ngay dưới header thay vì đè lên header. */
+@media (min-width: 1024px) {
+  .side-nav {
+    top: var(--app-header-h, 0px);
+    height: calc(100dvh - var(--app-header-h, 0px));
+    max-height: calc(100dvh - var(--app-header-h, 0px));
+  }
+}
+
+/* Drawer mobile/tablet phải phủ lên header khi mở. */
+@media (max-width: 1023px) {
+  .side-nav {
+    z-index: 300;
+  }
+
+  .side-nav-backdrop {
+    z-index: 290;
+  }
+}
+
+@media (max-width: 575px) {
+  .app-header-inner {
+    padding: 10px;
+  }
+
+  .app-header .brand-sub {
+    display: none;
+  }
+
+  .app-header .brand-logo svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-header-inner {
+    max-width: 1200px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .app-header-inner {
+    max-width: 1440px;
+  }
+}

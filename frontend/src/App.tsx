@@ -28,6 +28,7 @@ import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
 import { AdminManager } from './components/AdminManager';
+import { AppHeader } from './components/AppHeader';
 import { AuthModal } from './components/AuthModal';
 import { AiChatPanel } from './components/chat/AiChatPanel';
 import { ShareModal } from './components/ShareModal';
@@ -45,7 +46,6 @@ import { DialogueView } from './components/dialogue/DialogueView';
 import { DialogueEditor } from './components/dialogue/DialogueEditor';
 import { DialogueQuizView } from './components/dialogue/DialogueQuizView';
 import { QuestionBuilder } from './components/dialogue/QuestionBuilder';
-import { GlobalSearchBar } from './components/search/GlobalSearchBar';
 import { SearchResultsView } from './components/search/SearchResultsView';
 import { useAuth } from './auth/AuthProvider';
 import {
@@ -1399,6 +1399,16 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <AppHeader
+        user={user}
+        configured={configured}
+        isAdmin={isAdmin}
+        onOpenMenu={() => setLeftMenuOpen(true)}
+        onSignIn={() => setAuthModalOpen(true)}
+        onSignOut={handleSignOut}
+      />
+
+      <div className="app-body">
       <LeftLessonMenu
         view={
           view === 'reading'
@@ -1432,91 +1442,8 @@ export function App() {
         />
       )}
 
-      <div className="app-main">
+      <main className="app-main">
         <div className="container">
-      {/* App Brand Bar */}
-      <div className="brand-bar">
-        <AppButton
-          type="button"
-          className="btn nav-toggle"
-          onClick={() => setLeftMenuOpen(true)}
-          aria-label="Mở menu"
-        >
-          ☰
-        </AppButton>
-        <div className="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="40" height="40">
-            <rect width="64" height="64" rx="14" fill="#316A70" />
-            <rect
-              x="4"
-              y="4"
-              width="56"
-              height="56"
-              rx="10"
-              fill="none"
-              stroke="rgba(255,255,255,0.25)"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="32"
-              y1="6"
-              x2="32"
-              y2="58"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1.5"
-              strokeDasharray="3 3"
-            />
-            <line
-              x1="6"
-              y1="32"
-              x2="58"
-              y2="32"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1.5"
-              strokeDasharray="3 3"
-            />
-            <text
-              x="32"
-              y="44"
-              textAnchor="middle"
-              fontSize="34"
-              fontWeight="700"
-              fill="#FFFFFF"
-              fontFamily="PingFang SC, Microsoft YaHei, sans-serif"
-            >
-              文
-            </text>
-          </svg>
-        </div>
-        <div className="brand-text">
-          <div className="brand-title">Từ vựng tiếng Trung</div>
-          <div className="brand-sub">Học theo bài • Bút thuận • Flashcard • Trắc nghiệm</div>
-        </div>
-
-        {/* Tìm kiếm toàn cục: ô trên brand bar (desktop) / nút 🔍 (mobile) */}
-        <GlobalSearchBar />
-
-        {/* Tài khoản: đăng nhập / hồ sơ / đăng xuất */}
-        <div className="brand-account">
-          {configured &&
-            (user ? (
-              <>
-                <span className="user-chip" title={user.email || user.username}>
-                  👤 {user.username || 'Tài khoản'}
-                </span>
-                {isAdmin && <span className="role-badge">Admin</span>}
-                <AppButton className="btn" onClick={handleSignOut}>
-                  Đăng xuất
-                </AppButton>
-              </>
-            ) : (
-              <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
-                👤 Đăng nhập
-              </AppButton>
-            ))}
-        </div>
-      </div>
-
       {pageNav && <PageNav {...pageNav} />}
 
       {/* Lesson Bar — chỉ hiển thị trong màn hình chi tiết "Bài học của tôi" */}
@@ -2153,7 +2080,12 @@ export function App() {
         onCancel={() => finishDialog('cancel')}
       />
         </div>
+      </main>
       </div>
+
+      <footer className="app-footer">
+        © {new Date().getFullYear()} Tuvung · Học từ vựng tiếng Trung
+      </footer>
     </div>
   );
 }
