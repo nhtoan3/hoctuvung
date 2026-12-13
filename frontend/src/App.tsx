@@ -1878,6 +1878,7 @@ export function App() {
 
           {currentTab === 'table' && (
             <TableView
+              key={activeKey}
               items={items}
               speakingId={speakingId}
               onPlayAudio={(item) => handlePlayAudio(item.hanzi, undefined, item.id)}
@@ -1914,6 +1915,7 @@ export function App() {
 
           {currentTab === 'flashcard' && (
             <FlashcardView
+              key={activeKey}
               items={items}
               onPlayAudio={(text) => handlePlayAudio(text)}
               onOpenStroke={(item) => setStrokeModalItem(item)}
@@ -1924,6 +1926,7 @@ export function App() {
 
           {currentTab === 'quiz' && (
             <QuizView
+              key={activeKey}
               items={items}
               onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
               onOpenStroke={(item) => setStrokeModalItem(item)}
@@ -1945,6 +1948,7 @@ export function App() {
                 )}
               </div>
               <QuizView
+                key={mixedQuizLessonNames.join('|')}
                 items={mixedQuizItems}
                 onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
                 onOpenStroke={(item) => setStrokeModalItem(item)}
