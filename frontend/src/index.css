@@ -6588,16 +6588,35 @@ html {
   background: var(--surface);
 }
 
+/* Header: flex — cụm logo + title sát trái, tài khoản sát phải, mỗi bên cách
+   mép 20px (padding của inner). Header trải full width nên không bị lệch theo
+   container nội dung. */
 .app-header-inner {
   width: 100%;
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: 10px 24px;
+  margin: 0;
+  padding: 10px 20px;
 }
 
 .app-header .brand-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 0;
   padding: 0;
+}
+
+/* Cho phép title co lại thay vì đẩy tài khoản ra ngoài. */
+.app-header .brand-text {
+  min-width: 0;
+}
+
+/* Đăng nhập / thông tin user dồn hết về mép phải. */
+.app-header .brand-account {
+  margin-left: auto;
+  margin-right: 0;
+  width: auto;
+  justify-content: flex-end;
 }
 
 .app-body {
@@ -6644,7 +6663,7 @@ html {
 
 @media (max-width: 575px) {
   .app-header-inner {
-    padding: 10px;
+    padding: 10px 20px;
   }
 
   .app-header .brand-sub {
@@ -6654,17 +6673,5 @@ html {
   .app-header .brand-logo svg {
     width: 34px;
     height: 34px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .app-header-inner {
-    max-width: 1200px;
-  }
-}
-
-@media (min-width: 1536px) {
-  .app-header-inner {
-    max-width: 1440px;
   }
 }
