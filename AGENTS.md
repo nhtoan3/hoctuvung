@@ -91,7 +91,8 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 3. Chốt câu hỏi thiết kế với người dùng bằng `question`, ghi quyết định + giả định.
 4. Tạo/cập nhật **`plan/feature-<slug>-plan.md`** (slug không dấu, gạch ngang) với mục tiêu, hiện trạng `path:line`, thiết kế DB/API/UI, bảng thay đổi theo file, checklist thứ tự thực hiện, kiểm chứng, rủi ro, DoD, nhật ký. **Không sửa source trước khi plan tồn tại.**
 5. Generate code đúng thứ tự SQL → backend → frontend → docs; trước mỗi khu vực dùng `codegraph_explore`; đánh dấu checkbox + ghi nhật ký sau mỗi bước; lệch plan phải ghi lý do vào plan trước.
-6. Kiểm chứng `npm run typecheck` + `npm run build`, rà DoD, cập nhật `AGENTS.md` / `docs/SAD.md` nếu kiến trúc đổi, báo cáo việc cần làm tay (chạy SQL, env, deploy).
+6. Kiểm chứng: chạy lint nếu repo có (không có thì ghi rõ "repo không có lint"), `npm run typecheck` + `npm run build`; chỉ khi đều đạt mới hỏi tiếp bước 7. Rà DoD, cập nhật `AGENTS.md` / `docs/SAD.md` nếu kiến trúc đổi, báo cáo việc cần làm tay (chạy SQL, env, deploy).
+7. Hỏi người dùng commit/push hay không bằng `question` (Commit + push / Chỉ commit local / Chưa commit); chỉ commit/push khi user đồng ý rõ trong phiên đó — khi commit chỉ stage file của feature hiện tại, không gom thay đổi cũ chưa commit của feature khác.
 
 Trong quá trình code, agent tuân thủ đầy đủ quy ước trong file này (MUI, `apiClient`, `requireAuth`/`requireAdmin`, không Supabase ở frontend, `upsertLesson()` ngay, key `ownerId:id`, UI tiếng Việt, không tự chạy SQL/commit).
 
