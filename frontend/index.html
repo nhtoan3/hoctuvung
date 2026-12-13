@@ -3,6 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Đặt chế độ sáng/tối trước khi bundle chạy để không nháy trắng khi tải.
+      // Khóa phải trùng COLOR_MODE_KEY trong src/utils/uiPrefs.ts.
+      try {
+        var saved = localStorage.getItem('tuvung_color_mode_v1');
+        var mode =
+          saved === 'light' || saved === 'dark'
+            ? saved
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        document.documentElement.dataset.theme = mode;
+        document.documentElement.style.colorScheme = mode;
+      } catch (e) {}
+    </script>
     <title>Từ vựng tiếng Trung</title>
     <link
       rel="icon"

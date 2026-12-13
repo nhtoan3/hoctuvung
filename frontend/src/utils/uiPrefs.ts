@@ -16,3 +16,25 @@ export function saveLeftMenuCollapsed(collapsed: boolean): void {
     // Bỏ qua chế độ riêng tư / localStorage bị chặn.
   }
 }
+
+/** Chế độ sáng/tối người dùng đã chọn (null = chưa chọn, dùng mặc định theo hệ thống). */
+const COLOR_MODE_KEY = 'tuvung_color_mode_v1';
+
+export type ColorMode = 'light' | 'dark';
+
+export function loadColorMode(): ColorMode | null {
+  try {
+    const value = localStorage.getItem(COLOR_MODE_KEY);
+    return value === 'light' || value === 'dark' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveColorMode(mode: ColorMode): void {
+  try {
+    localStorage.setItem(COLOR_MODE_KEY, mode);
+  } catch {
+    // Bỏ qua chế độ riêng tư / localStorage bị chặn.
+  }
+}

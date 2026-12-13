@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
 import { GlobalSearchBar } from './search/GlobalSearchBar';
+import { useThemeMode } from './ThemeModeProvider';
 
 export interface AppHeaderProps {
   user: AuthUser | null;
@@ -27,6 +28,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onSignOut,
 }) => {
   const headerRef = useRef<HTMLElement | null>(null);
+  const { mode, toggleMode } = useThemeMode();
 
   useEffect(() => {
     const element = headerRef.current;
@@ -111,6 +113,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
           {/* Tài khoản: đăng nhập / hồ sơ / đăng xuất */}
           <div className="brand-account">
+            <AppButton
+              type="button"
+              className="btn theme-toggle-btn"
+              onClick={toggleMode}
+              aria-label={mode === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+              aria-pressed={mode === 'dark'}
+              title={mode === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+            >
+              {mode === 'dark' ? '☀️' : '🌙'}
+            </AppButton>
             {configured &&
               (user ? (
                 <>

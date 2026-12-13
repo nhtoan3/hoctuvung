@@ -1004,6 +1004,7 @@ apiRouter.get(
 
 // Đoạn văn dài từ toàn bộ kho từ của user (200–300 chữ Hán, lưu vào reading_passages như luyện đọc cũ).
 // Tạo qua popup "Tạo bài" kèm folderId: validate folder trước khi gọi AI rồi gắn đoạn vào folder.
+// `lessonRefs` tùy chọn: chỉ sinh từ các bài đã chọn (bài của chính user); thiếu/rỗng = tất cả bài như cũ.
 apiRouter.post(
   '/quiz/reading-passage',
   requireAuth,
@@ -1012,7 +1013,19 @@ apiRouter.post(
     const folderId = str(req.body?.folderId).trim();
     if (folderId) await assertOwnLessonFolder(userId, folderId);
     const lessons = await fetchOwnLessons(userId);
-    const pool = buildQuizPool(lessons);
+    const rawRefs = Array.isArray(req.body?.lessonRefs) ? req.body.lessonRefs : [];
+    const wanted = new Set<string>();
+    for (const raw of rawRefs.slice(0, 200)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const ref = raw as Record<string, unknown>;
+      const ownerId = str(ref.ownerId).trim();
+      const lessonId = str(ref.lessonId).trim();
+      if (ownerId && lessonId) wanted.add(`${ownerId}:${lessonId}`);
+    }
+    const selectedLessons = wanted.size
+      ? lessons.filter((lesson) => wanted.has(`${userId}:${lesson.id}`))
+      : lessons;
+    const pool = buildQuizPool(selectedLessons);
     if (pool.length < MIN_READING_ITEMS) {
       throw new ApiError(
         400,
@@ -1024,7 +1037,7 @@ apiRouter.post(
     }
 
     const promptWords = selectReadingWords(pool, MAX_QUIZ_READING_WORDS);
-    const sourceRefs = lessons
+    const sourceRefs = selectedLessons
       .filter((lesson) => lesson.kind !== 'dialogue')
       .map((lesson) => ({
         ownerId: userId,
@@ -1033,9 +1046,13 @@ apiRouter.post(
       }));
     const generated = await generateReadingPassage({
       words: promptWords,
-      // Hậu kiểm phạm vi theo toàn bộ kho của user, kể cả từ không nằm trong mẫu prompt.
+      // Hậu kiểm phạm vi theo kho của các bài đã chọn, kể cả từ không nằm trong mẫu prompt.
       scopeWords: pool,
-      lessonName: 'Tất cả bài học của tôi',
+      lessonName: !wanted.size
+        ? 'Tất cả bài học của tôi'
+        : selectedLessons.length === 1
+          ? selectedLessons[0].name || 'Bài học đã chọn'
+          : 'Các bài học đã chọn',
       model: parseReadingModel(req.body?.model) || undefined,
       longForm: true,
     });

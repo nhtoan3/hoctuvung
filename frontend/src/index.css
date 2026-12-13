@@ -19,6 +19,134 @@
   --green-text: #1E8449;
   --green-border: #82E0AA;
   --stroke-active: #C0392B;
+  --surface-2: #EEF3F4;
+  --danger: #C62828;
+  --danger-soft: #FFF5F5;
+  --overlay: rgba(255, 255, 255, 0.55);
+  --overlay-strong: rgba(255, 255, 255, 0.7);
+  --ink-2: #2E4053;
+  --teal-line: #C5DCDC;
+  --teal-line-soft: #D3E4E4;
+  --teal-line-strong: #A3C4C4;
+  --teal-hover: #DFECEC;
+  --progress-track: #D5E2E2;
+  --purple-soft: #F0E6F5;
+  --purple-soft-2: #F7F1FA;
+  --purple-border: #E4D5EC;
+  --purple-text: #6C3483;
+  --gold-soft: #FDF4D7;
+  --gold-text: #8A6D1A;
+  --correct-bg: #E8F5E9;
+  --wrong-bg: #FDECEA;
+}
+
+/* Chế độ tối: định nghĩa lại toàn bộ biến màu ở trên (gắn trên <html> qua data-theme). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --primary: #5FA8B1;
+  --primary-light: #6FB6BE;
+  --primary-soft: #1E3336;
+  --bg: #12181D;
+  --surface: #1B232B;
+  --text: #E6EEF2;
+  --text-muted: #9FB3BC;
+  --border: #2E3D46;
+  --zebra: #1E2A31;
+  --hover: #24333C;
+  --red-bg: #4A2320;
+  --red-text: #F1948A;
+  --red-border: #7B2D26;
+  --amber-bg: #3D3310;
+  --amber-text: #D9B44A;
+  --amber-border: #7A5C14;
+  --green-bg: #1E3A2A;
+  --green-text: #66BB8A;
+  --green-border: #2E7D52;
+  --stroke-active: #E06666;
+  --surface-2: #232F38;
+  --danger: #F1948A;
+  --danger-soft: #33201E;
+  --overlay: rgba(18, 24, 29, 0.62);
+  --overlay-strong: rgba(18, 24, 29, 0.78);
+  --ink-2: #C7D5DE;
+  --teal-line: #33565E;
+  --teal-line-soft: #2A454D;
+  --teal-line-strong: #4A6572;
+  --teal-hover: #2A3F47;
+  --progress-track: #24333C;
+  --purple-soft: #2E2138;
+  --purple-soft-2: #241A2E;
+  --purple-border: #4A3560;
+  --purple-text: #CE93D8;
+  --gold-soft: #3A3312;
+  --gold-text: #D9B44A;
+  --correct-bg: #1E3327;
+  --wrong-bg: #3A2220;
+}
+
+/*
+ * Ở chế độ tối, --primary là bản sáng để chữ đọc được trên nền tối, nhưng các
+ * phần tử dùng --primary làm NỀN với chữ trắng phải giữ teal đậm #316A70.
+ */
+:root[data-theme='dark'] .btn.active,
+:root[data-theme='dark'] .btn-primary,
+:root[data-theme='dark'] thead th,
+:root[data-theme='dark'] .audio-btn:hover,
+:root[data-theme='dark'] .audio-btn.playing,
+:root[data-theme='dark'] .char-tab.active,
+:root[data-theme='dark'] .quiz-big-audio-btn,
+:root[data-theme='dark'] .side-nav-logo,
+:root[data-theme='dark'] .side-nav-item.active .side-nav-count,
+:root[data-theme='dark'] .ai-chat-fab,
+:root[data-theme='dark'] .ai-chat-row.is-user .ai-chat-bubble,
+:root[data-theme='dark'] .quiz-count-btn.active,
+:root[data-theme='dark'] .quiz-piece.is-selected,
+:root[data-theme='dark'] .dialogue-speaker {
+  background-color: #316A70;
+}
+
+:root[data-theme='dark'] .btn.active,
+:root[data-theme='dark'] .btn-primary,
+:root[data-theme='dark'] .quiz-count-btn.active {
+  border-color: #316A70;
+}
+
+:root[data-theme='dark'] .btn-primary:hover:not(:disabled) {
+  background-color: #3A7E85;
+}
+
+/* Nút luyện viết: nền vàng kem ở bản sáng → nền hổ phách đậm ở bản tối. */
+:root[data-theme='dark'] .write-btn {
+  background: #3D3310;
+  color: #D9B44A;
+  border-color: #7A5C14;
+}
+
+:root[data-theme='dark'] .write-btn:hover {
+  background: #6B5410;
+  color: #FDEBC8;
+  border-color: #D9B44A;
+}
+
+/* Huy hiệu chấm điểm: chữ xanh/đỏ/vàng bản sáng quá tối trên nền tối. */
+:root[data-theme='dark'] .dq-badge.ok {
+  color: #66BB8A;
+}
+
+:root[data-theme='dark'] .dq-badge.bad {
+  color: #F1948A;
+}
+
+:root[data-theme='dark'] .dq-badge.pending {
+  color: #D9B44A;
+}
+
+:root[data-theme='dark'] .quiz-badge.ok {
+  color: var(--green-text);
+}
+
+:root[data-theme='dark'] .quiz-option.is-correct {
+  border-color: #66BB8A;
 }
 
 * {
@@ -82,6 +210,11 @@ body {
   gap: 8px;
 }
 
+/* Nút chuyển chế độ sáng/tối trên header */
+.theme-toggle-btn {
+  flex: 0 0 auto;
+}
+
 /* Vòng tiến trình tròn (chuyển bài, cập nhật bộ thủ) */
 .progress-ring {
   display: inline-flex;
@@ -121,7 +254,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--overlay);
   animation: loading-overlay-in 0.12s ease-out;
 }
 
@@ -129,7 +262,7 @@ body {
   position: absolute;
   display: block;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--overlay-strong);
 }
 
 /* Thẻ xoay luôn nằm giữa khung nhìn, kể cả khi nội dung bài dài. */
@@ -394,7 +527,7 @@ h1 {
   background: var(--primary-soft);
   padding: 9px 14px;
   border-radius: 8px;
-  border: 1px solid #D3E4E4;
+  border: 1px solid var(--teal-line-soft);
 }
 
 .progress-stats {
@@ -409,7 +542,7 @@ h1 {
 .progress-bar-bg {
   width: 100%;
   height: 7px;
-  background: #D5E2E2;
+  background: var(--progress-track);
   border-radius: 99px;
   overflow: hidden;
   display: flex;
@@ -488,7 +621,7 @@ h1 {
 .btn-danger {
   color: var(--red-text);
   border-color: var(--red-border);
-  background: #FFF5F5;
+  background: var(--danger-soft);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -588,7 +721,7 @@ tbody tr:hover, tbody tr.selected-row {
 }
 
 tbody tr.speaking {
-  background-color: #E2F1F1 !important;
+  background-color: var(--primary-soft) !important;
 }
 
 td {
@@ -618,7 +751,7 @@ td {
 }
 
 .hanzi-btn:hover {
-  background: #DFECEC;
+  background: var(--teal-hover);
   color: var(--primary);
 }
 
@@ -641,7 +774,7 @@ td {
 .audio-btn {
   background: var(--primary-soft);
   color: var(--primary);
-  border: 1px solid #C5DCDC;
+  border: 1px solid var(--teal-line);
 }
 
 .audio-btn:hover, .audio-btn.playing {
@@ -661,14 +794,14 @@ td {
   border-color: #D4AC0D;
 }
 
-.col-pinyin { width: 135px; font-style: italic; color: #2E4053; font-weight: 500; }
+.col-pinyin { width: 135px; font-style: italic; color: var(--ink-2); font-weight: 500; }
 .col-meaning { width: 210px; font-weight: 500; }
-.col-radicals { color: #2C3E50; font-size: 0.9rem; }
+.col-radicals { color: var(--ink-2); font-size: 0.9rem; }
 
 .radical-tag {
   display: inline-block;
-  background: #F2F5F7;
-  border: 1px solid #E1E7EC;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 4px;
   padding: 1px 6px;
   margin: 2px 3px 2px 0;
@@ -690,7 +823,7 @@ td {
 .radical-tag .radical-name {
   font-family: inherit;
   font-weight: 600;
-  color: #34495e;
+  color: var(--ink-2);
   margin-left: 4px;
 }
 
@@ -813,7 +946,7 @@ td {
 .modal-word-pinyin {
   font-size: 1.05rem;
   font-style: italic;
-  color: #2E4053;
+  color: var(--ink-2);
   font-weight: 600;
 }
 
@@ -983,7 +1116,7 @@ td {
 }
 
 .dropzone {
-  border: 2px dashed #A3C4C4;
+  border: 2px dashed var(--teal-line-strong);
   background: var(--primary-soft);
   border-radius: 10px;
   padding: 28px 20px;
@@ -994,7 +1127,7 @@ td {
 
 .dropzone:hover, .dropzone.dragover {
   border-color: var(--primary);
-  background: #DFECEC;
+  background: var(--teal-hover);
 }
 
 .preview-table-wrap {
@@ -1151,7 +1284,7 @@ td {
 .stroke-count-badge {
   background: var(--primary-soft);
   color: var(--primary);
-  border: 1px solid #C5DCDC;
+  border: 1px solid var(--teal-line);
   padding: 3px 10px;
   border-radius: 99px;
   font-size: 0.82rem;
@@ -1198,7 +1331,7 @@ td {
 }
 
 .step-card {
-  background: #FFFFFF;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 5px 4px 4px;
@@ -1239,7 +1372,7 @@ td {
 
 .radical-info-bar {
   background: var(--primary-soft);
-  border: 1px solid #D3E4E4;
+  border: 1px solid var(--teal-line-soft);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 0.85rem;
@@ -1472,7 +1605,7 @@ td {
 .fc-back-pinyin {
   font-size: 1.35rem;
   font-style: italic;
-  color: #2E4053;
+  color: var(--ink-2);
   font-weight: 600;
 }
 
@@ -1584,7 +1717,7 @@ td {
   font-weight: 700;
   padding: 4px 12px;
   border-radius: 99px;
-  border: 1px solid #C5DCDC;
+  border: 1px solid var(--teal-line);
 }
 
 .quiz-score-badge {
@@ -1622,7 +1755,7 @@ td {
   padding: 10px 20px;
   background: var(--primary-soft);
   border-radius: 10px;
-  border: 1px solid #D3E4E4;
+  border: 1px solid var(--teal-line-soft);
 }
 
 .quiz-big-audio-btn {
@@ -1936,7 +2069,7 @@ td {
   margin-bottom: 12px;
   border-radius: 8px;
   background: var(--primary-soft);
-  border: 1px solid #C6DEDE;
+  border: 1px solid var(--teal-line-soft);
   color: var(--primary);
   font-size: 0.85rem;
 }
@@ -2838,7 +2971,7 @@ td {
 }
 
 .lesson-widget.is-shared .lesson-widget-icon {
-  background: #f0e6f5;
+  background: var(--purple-soft);
 }
 
 .lesson-widget-body {
@@ -2889,9 +3022,9 @@ td {
 }
 
 .lesson-widget.is-shared .lesson-widget-author {
-  background: #f7f1fa;
-  border-color: #e4d5ec;
-  color: #6c3483;
+  background: var(--purple-soft-2);
+  border-color: var(--purple-border);
+  color: var(--purple-text);
 }
 
 .lesson-widget-arrow {
@@ -3116,7 +3249,7 @@ td {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: #fdf4d7;
+  background: var(--gold-soft);
   font-size: 1.3rem;
 }
 
@@ -3143,7 +3276,7 @@ td {
 }
 
 .folder-widget-meta strong {
-  color: #8a6d1a;
+  color: var(--gold-text);
 }
 
 .folder-widget-samples {
@@ -6190,12 +6323,12 @@ button.fc-expand-btn.btn {
 
 .quiz-option.is-correct {
   border-color: #2e7d32;
-  background: #e8f5e9;
+  background: var(--correct-bg);
 }
 
 .quiz-option.is-wrong {
   border-color: var(--danger, #c62828);
-  background: #fdecea;
+  background: var(--wrong-bg);
 }
 
 .quiz-option:disabled {
@@ -6264,12 +6397,12 @@ button.fc-expand-btn.btn {
 }
 
 .quiz-badge.ok {
-  background: #e8f5e9;
+  background: var(--correct-bg);
   color: #2e7d32;
 }
 
 .quiz-badge.bad {
-  background: #fdecea;
+  background: var(--wrong-bg);
   color: var(--danger, #c62828);
 }
 

@@ -22,6 +22,7 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
 import { PassageReader } from './components/reading/PassageReader';
+import { ReadingPassageOptionsDialog } from './components/reading/ReadingPassageOptionsDialog';
 import { QuizSessionView } from './components/quiz/QuizSessionView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
@@ -211,6 +212,9 @@ export function App() {
   const [createLessonOpen, setCreateLessonOpen] = useState(false);
   /** Folder sẽ nhận bài học mới tạo (null = không xếp folder). */
   const [pendingFolderId, setPendingFolderId] = useState<string | null>(null);
+  /** Bước 2 khi tạo Đoạn văn: popup chọn model + bài nguồn; folder đích giữ riêng vì popup Tạo bài đóng trước. */
+  const [readingOptionsOpen, setReadingOptionsOpen] = useState(false);
+  const [readingOptionsFolderId, setReadingOptionsFolderId] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string>('');
   const [lessonLoading, setLessonLoading] = useState(false);
   const lessonLoadingTimer = useRef<number | null>(null);
@@ -1397,17 +1401,13 @@ export function App() {
       const targetFolderId = pendingFolderId;
 
       if (kind === 'reading') {
-        const data = await generateQuizReadingPassage(undefined, targetFolderId ?? undefined);
-        await refreshMyPassages();
-        try {
-          setFolders(await fetchLessonFolders());
-          setFoldersError('');
-        } catch {
-          // Folder cũ vẫn dùng được; đoạn vừa tạo đã gắn vào folder đích ở backend (nếu chưa chạy SQL join thì đoạn chỉ xem qua tìm kiếm/tab Luyện đọc/link trực tiếp).
-        }
+        // Sinh đoạn văn ở bước 2: đóng popup Tạo bài, mở popup chọn model + bài nguồn.
+        // folderId đích giữ ở readingOptionsFolderId vì onCancel của popup Tạo bài
+        // (xóa pendingFolderId) chạy ngay sau khi hàm này resolve.
+        setReadingOptionsFolderId(targetFolderId);
+        setReadingOptionsOpen(true);
         setCreateLessonOpen(false);
         setPendingFolderId(null);
-        handleOpenPassage(data.passage);
         return;
       }
 
@@ -1416,6 +1416,31 @@ export function App() {
       setPendingFolderId(null);
     },
     [user, pendingFolderId, refreshMyPassages, handleOpenPassage]
+  );
+
+  /**
+   * Bước 2 của tạo Đoạn văn: sinh đoạn dài từ các bài đã chọn rồi mở màn hình đọc.
+   * Lỗi throw để dialog giữ nguyên lựa chọn và hiện thông báo.
+   */
+  const handleConfirmReadingOptions = useCallback(
+    async (input: { model: string; lessonRefs: LessonRef[] }) => {
+      const data = await generateQuizReadingPassage(
+        input.model || undefined,
+        readingOptionsFolderId ?? undefined,
+        input.lessonRefs
+      );
+      await refreshMyPassages();
+      try {
+        setFolders(await fetchLessonFolders());
+        setFoldersError('');
+      } catch {
+        // Folder cũ vẫn dùng được; đoạn vừa tạo đã gắn vào folder đích ở backend (nếu chưa chạy SQL join thì đoạn chỉ xem qua tìm kiếm/tab Luyện đọc/link trực tiếp).
+      }
+      setReadingOptionsOpen(false);
+      setReadingOptionsFolderId(null);
+      handleOpenPassage(data.passage);
+    },
+    [readingOptionsFolderId, refreshMyPassages, handleOpenPassage]
   );
 
   const handleExportExcel = () => {
@@ -2098,6 +2123,18 @@ export function App() {
           setPendingFolderId(null);
         }}
         onSubmit={handleSubmitCreateLesson}
+      />
+
+      {/* Bước 2 khi tạo Đoạn văn: chọn model AI + các bài nguồn (mặc định tất cả) */}
+      <ReadingPassageOptionsDialog
+        isOpen={readingOptionsOpen}
+        lessons={ownLessons}
+        userId={user?.id}
+        onClose={() => {
+          setReadingOptionsOpen(false);
+          setReadingOptionsFolderId(null);
+        }}
+        onConfirm={handleConfirmReadingOptions}
       />
 
       {/* Đổi tên bài học (thay cho window.prompt) */}

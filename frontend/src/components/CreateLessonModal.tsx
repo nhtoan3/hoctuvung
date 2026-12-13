@@ -143,8 +143,8 @@ export const CreateLessonModal: React.FC<CreateLessonModalProps> = ({
             />
             {isReading && (
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Tên bài sẽ được AI tự đặt theo tiêu đề của đoạn văn sinh ra từ toàn bộ từ vựng
-                trong các bài của bạn (đoạn dài khoảng 200–300 chữ Hán).
+                Tên bài sẽ được AI tự đặt theo tiêu đề của đoạn văn. Bước tiếp theo: chọn model
+                AI và các bài học dùng để sinh đoạn (đoạn dài khoảng 200–300 chữ Hán).
               </span>
             )}
           </div>
@@ -180,13 +180,7 @@ export const CreateLessonModal: React.FC<CreateLessonModalProps> = ({
             style={{ fontWeight: 700 }}
             disabled={submitting}
           >
-            {submitting
-              ? isReading
-                ? '⏳ Đang sinh đoạn văn (có thể mất một lúc)…'
-                : '⏳ Đang tạo…'
-              : isReading
-                ? '📖 Tạo đoạn văn'
-                : 'Tạo bài'}
+            {submitting ? '⏳ Đang tạo…' : isReading ? '📖 Tiếp tục' : 'Tạo bài'}
           </AppButton>
         </div>
       </form>

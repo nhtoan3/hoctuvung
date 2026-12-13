@@ -4,283 +4,344 @@ import { createTheme } from '@mui/material/styles';
  * Theme MUI bám theo bảng màu / bo góc / typography hiện có của app
  * (xem các biến CSS trong `index.css`) để việc chuyển dần sang MUI
  * không làm thay đổi giao diện.
+ *
+ * `createAppTheme(mode)` tham số hóa màu theo chế độ sáng/tối: nhánh
+ * 'light' giữ nguyên từng hex cũ; nhánh 'dark' dùng nền tối + chữ sáng
+ * nhưng vẫn giữ teal đậm `#316A70` cho nền nút contained và head bảng
+ * (chữ trắng, đọc được ở cả hai chế độ).
  */
-export const appTheme = createTheme({
-  palette: {
-    primary: {
-      main: '#316A70',
-      light: '#3A7E85',
-      dark: '#28575C',
-      contrastText: '#FFFFFF',
+export function createAppTheme(mode: 'light' | 'dark') {
+  const isDark = mode === 'dark';
+
+  const tokens = {
+    backgroundDefault: isDark ? '#12181D' : '#F6F8F9',
+    backgroundPaper: isDark ? '#1B232B' : '#FFFFFF',
+    textPrimary: isDark ? '#E6EEF2' : '#1C2833',
+    textSecondary: isDark ? '#9FB3BC' : '#566573',
+    divider: isDark ? '#2E3D46' : '#DCE3E6',
+    softHover: isDark ? '#24333C' : '#EBF3F3',
+    primaryFocusShadow: isDark
+      ? '0 0 0 3px rgba(95, 168, 177, 0.25)'
+      : '0 0 0 3px rgba(49, 106, 112, 0.12)',
+    inputHoverBorder: isDark ? '#4A6572' : '#A9BFC4',
+    inputDisabledBg: isDark ? '#12181D' : '#F6F8F9',
+    tooltipBg: isDark ? '#2A3742' : '#1C2833',
+    errorOutlined: {
+      color: isDark ? '#F1948A' : '#922B21',
+      border: isDark ? '#7B2D26' : '#F1948A',
+      background: isDark ? '#33201E' : '#FFF5F5',
+      hoverBorder: isDark ? '#F1948A' : '#922B21',
+      hoverBackground: isDark ? '#4A2320' : '#FADBD8',
     },
-    secondary: {
-      main: '#3A7E85',
-      contrastText: '#FFFFFF',
-    },
-    error: {
-      main: '#922B21',
-      light: '#FADBD8',
-      dark: '#7B241C',
-      contrastText: '#FFFFFF',
-    },
-    success: {
-      main: '#1E8449',
-      light: '#D4EFDF',
-      dark: '#186A3B',
-    },
-    warning: {
-      main: '#9A7D0A',
-      light: '#FCF3CF',
-      dark: '#7D6608',
-    },
-    background: {
-      default: '#F6F8F9',
-      paper: '#FFFFFF',
-    },
-    text: {
-      primary: '#1C2833',
-      secondary: '#566573',
-    },
-    divider: '#DCE3E6',
-  },
-  shape: {
-    borderRadius: 6,
-  },
-  typography: {
-    fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    button: {
-      textTransform: 'none',
-      fontWeight: 500,
-      fontSize: '0.84rem',
-    },
-  },
-  components: {
-    MuiButton: {
-      defaultProps: {
-        disableElevation: true,
+  };
+
+  return createTheme({
+    palette: {
+      mode,
+      primary: isDark
+        ? {
+            main: '#5FA8B1',
+            light: '#6FB6BE',
+            dark: '#316A70',
+            contrastText: '#FFFFFF',
+          }
+        : {
+            main: '#316A70',
+            light: '#3A7E85',
+            dark: '#28575C',
+            contrastText: '#FFFFFF',
+          },
+      secondary: {
+        main: isDark ? '#6FB6BE' : '#3A7E85',
+        contrastText: '#FFFFFF',
       },
-      styleOverrides: {
-        root: {
-          minWidth: 0,
-          padding: '7px 13px',
-          borderRadius: 6,
-          fontFamily: 'inherit',
-          fontSize: '0.84rem',
-          fontWeight: 500,
-          lineHeight: 1.5,
-          textTransform: 'none',
-          gap: 6,
-          boxShadow: 'none',
-          '&:hover': {
+      error: isDark
+        ? {
+            main: '#E06666',
+            light: '#4A2320',
+            dark: '#C62828',
+            contrastText: '#FFFFFF',
+          }
+        : {
+            main: '#922B21',
+            light: '#FADBD8',
+            dark: '#7B241C',
+            contrastText: '#FFFFFF',
+          },
+      success: isDark
+        ? {
+            main: '#66BB8A',
+            light: '#1E3A2A',
+            dark: '#2E7D52',
+          }
+        : {
+            main: '#1E8449',
+            light: '#D4EFDF',
+            dark: '#186A3B',
+          },
+      warning: isDark
+        ? {
+            main: '#D9B44A',
+            light: '#3D3310',
+            dark: '#9A7D0A',
+          }
+        : {
+            main: '#9A7D0A',
+            light: '#FCF3CF',
+            dark: '#7D6608',
+          },
+      background: {
+        default: tokens.backgroundDefault,
+        paper: tokens.backgroundPaper,
+      },
+      text: {
+        primary: tokens.textPrimary,
+        secondary: tokens.textSecondary,
+      },
+      divider: tokens.divider,
+    },
+    shape: {
+      borderRadius: 6,
+    },
+    typography: {
+      fontFamily:
+        '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      button: {
+        textTransform: 'none',
+        fontWeight: 500,
+        fontSize: '0.84rem',
+      },
+    },
+    components: {
+      MuiButton: {
+        defaultProps: {
+          disableElevation: true,
+        },
+        styleOverrides: {
+          root: {
+            minWidth: 0,
+            padding: '7px 13px',
+            borderRadius: 6,
+            fontFamily: 'inherit',
+            fontSize: '0.84rem',
+            fontWeight: 500,
+            lineHeight: 1.5,
+            textTransform: 'none',
+            gap: 6,
             boxShadow: 'none',
-          },
-          '&.Mui-disabled': {
-            opacity: 0.45,
-          },
-        },
-        outlined: {
-          borderColor: '#DCE3E6',
-          backgroundColor: '#FFFFFF',
-          color: '#1C2833',
-          '&:hover': {
-            borderColor: '#3A7E85',
-            backgroundColor: '#EBF3F3',
-          },
-        },
-        contained: {
-          backgroundColor: '#316A70',
-          '&:hover': {
-            backgroundColor: '#3A7E85',
-          },
-        },
-        text: {
-          '&:hover': {
-            backgroundColor: '#EBF3F3',
-          },
-        },
-      },
-      variants: [
-        {
-          props: { variant: 'outlined', color: 'error' },
-          style: {
-            color: '#922B21',
-            borderColor: '#F1948A',
-            backgroundColor: '#FFF5F5',
             '&:hover': {
-              borderColor: '#922B21',
-              backgroundColor: '#FADBD8',
+              boxShadow: 'none',
+            },
+            '&.Mui-disabled': {
+              opacity: 0.45,
+            },
+          },
+          outlined: {
+            borderColor: tokens.divider,
+            backgroundColor: tokens.backgroundPaper,
+            color: tokens.textPrimary,
+            '&:hover': {
+              borderColor: isDark ? '#5FA8B1' : '#3A7E85',
+              backgroundColor: tokens.softHover,
+            },
+          },
+          contained: {
+            backgroundColor: '#316A70',
+            '&:hover': {
+              backgroundColor: '#3A7E85',
+            },
+          },
+          text: {
+            '&:hover': {
+              backgroundColor: tokens.softHover,
             },
           },
         },
-        {
-          props: { variant: 'contained', color: 'error' },
-          style: {
-            backgroundColor: '#922B21',
-            '&:hover': {
-              backgroundColor: '#7B241C',
+        variants: [
+          {
+            props: { variant: 'outlined', color: 'error' },
+            style: {
+              color: tokens.errorOutlined.color,
+              borderColor: tokens.errorOutlined.border,
+              backgroundColor: tokens.errorOutlined.background,
+              '&:hover': {
+                borderColor: tokens.errorOutlined.hoverBorder,
+                backgroundColor: tokens.errorOutlined.hoverBackground,
+              },
+            },
+          },
+          {
+            props: { variant: 'contained', color: 'error' },
+            style: {
+              backgroundColor: '#922B21',
+              '&:hover': {
+                backgroundColor: '#7B241C',
+              },
+            },
+          },
+        ],
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: {
+            color: tokens.textSecondary,
+            borderRadius: 8,
+          },
+        },
+      },
+      MuiCheckbox: {
+        styleOverrides: {
+          root: {
+            padding: 6,
+          },
+        },
+      },
+      MuiTableCell: {
+        styleOverrides: {
+          root: {
+            borderBottom: `1px solid ${tokens.divider}`,
+            padding: '10px 12px',
+            fontSize: '0.94rem',
+          },
+          head: {
+            backgroundColor: '#316A70',
+            color: '#FFFFFF',
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+          },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 14,
+            border: `1px solid ${tokens.divider}`,
+            borderTop: '4px solid #316A70',
+            backgroundImage: 'none',
+            boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
+          },
+        },
+      },
+      // Ô nhập liệu: giữ đúng độ dày viền / bo góc / màu focus của form cũ.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: 8,
+            backgroundColor: tokens.backgroundPaper,
+            fontFamily: 'inherit',
+            fontSize: '0.9rem',
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: tokens.divider,
+            },
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              borderColor: tokens.inputHoverBorder,
+            },
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              borderColor: isDark ? '#5FA8B1' : '#316A70',
+              borderWidth: 1,
+              boxShadow: tokens.primaryFocusShadow,
+            },
+            '&.Mui-disabled': {
+              backgroundColor: tokens.inputDisabledBg,
+            },
+          },
+          input: {
+            padding: '8px 11px',
+          },
+          sizeSmall: {
+            fontSize: '0.86rem',
+          },
+        },
+      },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: {
+            fontFamily: 'inherit',
+            fontSize: '0.86rem',
+            fontWeight: 600,
+            color: tokens.textSecondary,
+            '&.Mui-focused': {
+              color: isDark ? '#5FA8B1' : '#316A70',
             },
           },
         },
-      ],
-    },
-    MuiIconButton: {
-      styleOverrides: {
-        root: {
-          color: '#566573',
-          borderRadius: 8,
-        },
       },
-    },
-    MuiCheckbox: {
-      styleOverrides: {
-        root: {
-          padding: 6,
-        },
-      },
-    },
-    MuiTableCell: {
-      styleOverrides: {
-        root: {
-          borderBottom: '1px solid #DCE3E6',
-          padding: '10px 12px',
-          fontSize: '0.94rem',
-        },
-        head: {
-          backgroundColor: '#316A70',
-          color: '#FFFFFF',
-          fontSize: '0.88rem',
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-        },
-      },
-    },
-    MuiDialog: {
-      styleOverrides: {
-        paper: {
-          borderRadius: 14,
-          border: '1px solid #DCE3E6',
-          borderTop: '4px solid #316A70',
-          backgroundImage: 'none',
-          boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
-        },
-      },
-    },
-    // Ô nhập liệu: giữ đúng độ dày viền / bo góc / màu focus của form cũ.
-    MuiOutlinedInput: {
-      styleOverrides: {
-        root: {
-          borderRadius: 8,
-          backgroundColor: '#FFFFFF',
-          fontFamily: 'inherit',
-          fontSize: '0.9rem',
-          '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#DCE3E6',
-          },
-          '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#A9BFC4',
-          },
-          '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#316A70',
-            borderWidth: 1,
-            boxShadow: '0 0 0 3px rgba(49, 106, 112, 0.12)',
-          },
-          '&.Mui-disabled': {
-            backgroundColor: '#F6F8F9',
+      MuiFormHelperText: {
+        styleOverrides: {
+          root: {
+            fontFamily: 'inherit',
+            fontSize: '0.74rem',
+            marginLeft: 2,
           },
         },
-        input: {
-          padding: '8px 11px',
-        },
-        sizeSmall: {
-          fontSize: '0.86rem',
+      },
+      MuiSelect: {
+        styleOverrides: {
+          select: {
+            padding: '8px 11px',
+            fontSize: '0.88rem',
+          },
+          icon: {
+            color: tokens.textSecondary,
+          },
         },
       },
-    },
-    MuiInputLabel: {
-      styleOverrides: {
-        root: {
-          fontFamily: 'inherit',
-          fontSize: '0.86rem',
-          fontWeight: 600,
-          color: '#566573',
-          '&.Mui-focused': {
-            color: '#316A70',
+      MuiMenuItem: {
+        styleOverrides: {
+          root: {
+            fontFamily: 'inherit',
+            fontSize: '0.86rem',
+          },
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: {
+            fontFamily: 'inherit',
+            fontSize: '0.74rem',
+            fontWeight: 500,
+            backgroundColor: tokens.tooltipBg,
+            padding: '5px 9px',
+            borderRadius: 6,
+          },
+        },
+      },
+      MuiSnackbar: {
+        styleOverrides: {
+          root: {
+            fontFamily: 'inherit',
+          },
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: {
+            fontFamily: 'inherit',
+            fontSize: '0.84rem',
+            borderRadius: 8,
+          },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          indicator: {
+            height: 3,
+          },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: {
+            textTransform: 'none',
+            fontWeight: 600,
+            fontSize: '0.86rem',
           },
         },
       },
     },
-    MuiFormHelperText: {
-      styleOverrides: {
-        root: {
-          fontFamily: 'inherit',
-          fontSize: '0.74rem',
-          marginLeft: 2,
-        },
-      },
-    },
-    MuiSelect: {
-      styleOverrides: {
-        select: {
-          padding: '8px 11px',
-          fontSize: '0.88rem',
-        },
-        icon: {
-          color: '#566573',
-        },
-      },
-    },
-    MuiMenuItem: {
-      styleOverrides: {
-        root: {
-          fontFamily: 'inherit',
-          fontSize: '0.86rem',
-        },
-      },
-    },
-    MuiTooltip: {
-      styleOverrides: {
-        tooltip: {
-          fontFamily: 'inherit',
-          fontSize: '0.74rem',
-          fontWeight: 500,
-          backgroundColor: '#1C2833',
-          padding: '5px 9px',
-          borderRadius: 6,
-        },
-      },
-    },
-    MuiSnackbar: {
-      styleOverrides: {
-        root: {
-          fontFamily: 'inherit',
-        },
-      },
-    },
-    MuiAlert: {
-      styleOverrides: {
-        root: {
-          fontFamily: 'inherit',
-          fontSize: '0.84rem',
-          borderRadius: 8,
-        },
-      },
-    },
-    MuiTabs: {
-      styleOverrides: {
-        indicator: {
-          height: 3,
-        },
-      },
-    },
-    MuiTab: {
-      styleOverrides: {
-        root: {
-          textTransform: 'none',
-          fontWeight: 600,
-          fontSize: '0.86rem',
-        },
-      },
-    },
-  },
-});
+  });
+}
+
+/** Theme sáng mặc định (giữ tương thích cho nơi chỉ cần theme tĩnh). */
+export const appTheme = createAppTheme('light');

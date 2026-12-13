@@ -397,10 +397,12 @@ export async function fetchQuizAttempts(): Promise<QuizAttemptSummary[]> {
  * Sinh đoạn văn dài (200–300 chữ Hán) từ toàn bộ từ vựng trong các bài của user
  * và lưu vào lịch sử đoạn văn. `model` trống = mặc định máy chủ. Kèm `folderId`
  * (tạo qua popup "Tạo bài" trong folder) thì đoạn được gắn vào folder đó luôn.
+ * `lessonRefs` (tùy chọn): chỉ sinh từ các bài đã chọn; bỏ trống = mọi bài của tôi.
  */
 export async function generateQuizReadingPassage(
   model?: string,
-  folderId?: string
+  folderId?: string,
+  lessonRefs?: LessonRef[]
 ): Promise<{ passage: ReadingPassage; poolSize: number; usedWordCount: number }> {
   const data = await request<{
     passage: ReadingPassage;
@@ -409,7 +411,11 @@ export async function generateQuizReadingPassage(
     usedWordCount: number;
   }>('/api/quiz/reading-passage', {
     method: 'POST',
-    body: jsonBody({ ...(model ? { model } : {}), ...(folderId ? { folderId } : {}) }),
+    body: jsonBody({
+      ...(model ? { model } : {}),
+      ...(folderId ? { folderId } : {}),
+      ...(lessonRefs?.length ? { lessonRefs } : {}),
+    }),
   });
   return {
     poolSize: data.poolSize || 0,
