@@ -1052,8 +1052,9 @@ apiRouter.post(
       try {
         await attachReadingPassageToFolder(userId, folderId, passage.id, { skipViewCheck: true });
       } catch {
-        // Chưa chạy SQL join folder cho đoạn văn: đoạn vẫn nằm ở "Đoạn văn của tôi",
-        // không để lỗi gắn folder làm hỏng lượt sinh đoạn đã thành công.
+        // Chưa chạy SQL join folder cho đoạn văn: đoạn vẫn được lưu trong DB (xem qua
+        // tìm kiếm/tab Luyện đọc/link trực tiếp) — không để lỗi gắn folder làm hỏng
+        // lượt sinh đoạn đã thành công.
       }
     }
     res.json({

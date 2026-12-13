@@ -7,7 +7,6 @@ import {
   resolveFolderPassages,
 } from '../utils/folderHelpers';
 import { AppButton } from '../ui/AppButton';
-import { ReadingHistorySection } from './reading/ReadingHistorySection';
 
 interface MyLessonsViewProps {
   user: AuthUser | null;
@@ -22,14 +21,12 @@ interface MyLessonsViewProps {
   onCreateFolder: () => void;
   onGoQuiz?: () => void;
   onSignIn: () => void;
-  /** Đoạn văn luyện đọc của tôi + được chia sẻ với tôi. */
+  /**
+   * Đoạn văn của tôi + được chia sẻ với tôi: chỉ dùng để FolderWidget đếm
+   * đoạn trong folder và hiện tên mẫu. Không còn lưới đoạn văn riêng ở màn
+   * hình này — xem đoạn trong folder/tìm kiếm/link trực tiếp.
+   */
   readingPassages?: ReadingPassage[];
-  readingPassagesError?: string;
-  /** Mở đoạn văn ở màn hình riêng (route /reading/:passageId). */
-  onOpenPassage?: (passage: ReadingPassage) => void;
-  onSharePassage?: (passage: ReadingPassage) => void;
-  onDeletePassage?: (passage: ReadingPassage) => void;
-  onCreatePassage?: () => void;
 }
 
 interface MyLessonWidgetProps {
@@ -190,11 +187,6 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
   onGoQuiz,
   onSignIn,
   readingPassages = [],
-  readingPassagesError,
-  onOpenPassage,
-  onSharePassage,
-  onDeletePassage,
-  onCreatePassage,
 }) => {
   if (!user) {
     return (
@@ -284,26 +276,6 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
           </AppButton>
         </div>
       )}
-
-      {readingPassagesError && (
-        <div className="info-banner warn">
-          <span>
-            ⚠️ Không tải được đoạn văn luyện đọc: {readingPassagesError}. Nếu đây là lần đầu
-            dùng tính năng này, hãy chạy các file <code>supabase-reading-passages.sql</code>,{' '}
-            <code>supabase-reading-passages-extend.sql</code> và{' '}
-            <code>supabase-reading-passages-questions.sql</code> trong Supabase SQL Editor.
-          </span>
-        </div>
-      )}
-
-      <ReadingHistorySection
-        passages={readingPassages}
-        currentUserId={user.id}
-        onCreate={onCreatePassage}
-        onOpen={(passage) => onOpenPassage?.(passage)}
-        onShare={onSharePassage}
-        onDelete={onDeletePassage}
-      />
 
       {uncategorizedLessons.length > 0 && (
         <section className="home-section">

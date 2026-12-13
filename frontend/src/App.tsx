@@ -22,7 +22,6 @@ import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
 import { PassageReader } from './components/reading/PassageReader';
-import { PassageMultiLessonDialog } from './components/reading/PassageMultiLessonDialog';
 import { QuizSessionView } from './components/quiz/QuizSessionView';
 import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
@@ -62,7 +61,6 @@ import {
   fetchPublicReadingPassages,
   fetchSharedLessons,
   generateQuizReadingPassage,
-  generateReadingPassageMulti,
   removeLessonFolderItem,
   removeReadingPassageFolderItem,
   saveLessonFolder,
@@ -195,13 +193,11 @@ export function App() {
   const [shareOpen, setShareOpen] = useState(false);
   /** Đoạn văn luyện đọc: danh sách của tôi, công khai, đoạn đang mở ở route riêng/đang chia sẻ. */
   const [myPassages, setMyPassages] = useState<ReadingPassage[]>([]);
-  const [myPassagesError, setMyPassagesError] = useState('');
   const [publicPassages, setPublicPassages] = useState<ReadingPassage[]>([]);
   const [routePassage, setRoutePassage] = useState<ReadingPassage | null>(null);
   const [routePassageLoading, setRoutePassageLoading] = useState(false);
   const [routePassageError, setRoutePassageError] = useState('');
   const [passageShareTarget, setPassageShareTarget] = useState<ReadingPassage | null>(null);
-  const [passageCreateOpen, setPassageCreateOpen] = useState(false);
   const [leftMenuOpen, setLeftMenuOpen] = useState(false);
   const [leftMenuCollapsed, setLeftMenuCollapsed] = useState<boolean>(() =>
     loadLeftMenuCollapsed()
@@ -1261,21 +1257,18 @@ export function App() {
     setSyncError('');
   };
 
-  // ===== Đoạn văn luyện đọc: tải danh sách, mở, chia sẻ, xoá, tạo đa bài =====
+  // ===== Đoạn văn luyện đọc: tải danh sách, mở, chia sẻ, xoá =====
 
   const refreshMyPassages = useCallback(async () => {
     if (!user) {
       setMyPassages([]);
-      setMyPassagesError('');
       return;
     }
     try {
       setMyPassages(await fetchMyReadingPassages());
-      setMyPassagesError('');
-    } catch (err) {
-      setMyPassagesError(
-        err instanceof Error ? err.message : 'Không tải được đoạn văn luyện đọc.'
-      );
+    } catch {
+      // Lỗi tải danh sách đoạn: degrade thầm lặng (widget folder có thể đếm
+      // thiếu đoạn) — không còn banner riêng trên "Bài học của tôi".
     }
   }, [user]);
 
@@ -1393,20 +1386,6 @@ export function App() {
     }
   };
 
-  const handleGeneratePassageMulti = useCallback(
-    async (
-      sources: ReadingGenerateSource[],
-      model?: string,
-      context?: string
-    ): Promise<ReadingPassage> => {
-      const passage = await generateReadingPassageMulti(sources, model, context);
-      await refreshMyPassages();
-      handleOpenPassage(passage);
-      return passage;
-    },
-    [refreshMyPassages, handleOpenPassage]
-  );
-
   /**
    * Submit popup "Tạo bài": Từ vựng/Hội thoại tạo bài trống như cũ; Đoạn văn sinh
    * đoạn dài từ toàn bộ kho từ của user (gắn vào folder đích nếu có), mở màn đọc.
@@ -1424,7 +1403,7 @@ export function App() {
           setFolders(await fetchLessonFolders());
           setFoldersError('');
         } catch {
-          // Folder cũ vẫn dùng được; đoạn vừa tạo chắc chắn có trong "Đoạn văn của tôi".
+          // Folder cũ vẫn dùng được; đoạn vừa tạo đã gắn vào folder đích ở backend (nếu chưa chạy SQL join thì đoạn chỉ xem qua tìm kiếm/tab Luyện đọc/link trực tiếp).
         }
         setCreateLessonOpen(false);
         setPendingFolderId(null);
@@ -1463,7 +1442,6 @@ export function App() {
       setOwnLessons([]);
       setSharedLessons([]);
       setMyPassages([]);
-      setMyPassagesError('');
       setPublicPassages([]);
       setRoutePassage(null);
       setRoutePassageError('');
@@ -1743,11 +1721,6 @@ export function App() {
             onGoQuiz={handleGoQuiz}
             onSignIn={() => setAuthModalOpen(true)}
             readingPassages={myPassages}
-            readingPassagesError={myPassagesError}
-            onOpenPassage={handleOpenPassage}
-            onSharePassage={handleSharePassage}
-            onDeletePassage={handleDeletePassage}
-            onCreatePassage={() => setPassageCreateOpen(true)}
           />
         )
       ) : !activeLesson ? (
@@ -2106,14 +2079,6 @@ export function App() {
         initialSharedWith={passageShareTarget?.sharedWith || []}
         onClose={() => setPassageShareTarget(null)}
         onSave={handleSavePassageSharing}
-      />
-
-      {/* Tạo đoạn văn từ nhiều bài học (mở từ Bài học của tôi) */}
-      <PassageMultiLessonDialog
-        isOpen={passageCreateOpen}
-        lessons={folderLessonsPool}
-        onClose={() => setPassageCreateOpen(false)}
-        onGenerate={handleGeneratePassageMulti}
       />
 
       {/* Chọn bài cho Kiểm tra trộn */}

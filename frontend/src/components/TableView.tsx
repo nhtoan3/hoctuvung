@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { VocabItem, VocabStatus } from '../types';
-import { ProgressRing } from './ProgressRing';
+import { LoadingOverlay } from './LoadingOverlay';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
@@ -255,6 +255,11 @@ export const TableView: React.FC<TableViewProps> = ({
 
   return (
     <section>
+      <LoadingOverlay
+        contained
+        show={radicalsBusy}
+        label={`Đang phân tích bằng AI…${radicalsProgress ? ` ${radicalsProgress}` : ''}`}
+      />
       <div className="toolbar-card">
         <div className="toolbar-group">
           <AppTextField
@@ -322,18 +327,14 @@ export const TableView: React.FC<TableViewProps> = ({
           {!readOnly && (
             <>
               <AppButton
-                className="btn btn-with-ring"
+                className="btn"
                 onClick={handleRefreshAllRadicals}
-                disabled={items.length === 0}
+                disabled={items.length === 0 || radicalsBusy}
                 aria-busy={radicalsBusy}
                 title="Cập nhật bộ thủ bằng AI"
               >
-                {radicalsBusy ? (
-                  <ProgressRing size={14} thickness={2} label="Đang cập nhật bộ thủ" />
-                ) : (
-                  <span aria-hidden="true">🔄</span>
-                )}
-                <span>{radicalsBusy ? `Đang cập nhật…${radicalsProgress ? ` ${radicalsProgress}` : ''}` : 'Bộ thủ'}</span>
+                <span aria-hidden="true">🔄</span>
+                <span>Bộ thủ</span>
               </AppButton>
               {selectedIds.size > 0 && (
                 <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
