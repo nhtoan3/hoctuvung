@@ -17,7 +17,7 @@ import {
 } from './types';
 import { AUDIO_MODES, playChineseAudio } from './utils/audio';
 import { detectRadicals } from './utils/chineseHelpers';
-import { TableView } from './components/TableView';
+import { TableView, type RadicalRefreshSummary } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
@@ -50,6 +50,7 @@ import { SearchResultsView } from './components/search/SearchResultsView';
 import { useAuth } from './auth/AuthProvider';
 import {
   addLessonFolderItems,
+  analyzeVocabWords,
   deleteLesson,
   deleteLessonFolder,
   deleteReadingPassage,
@@ -69,6 +70,7 @@ import {
   updateLessonSharing,
   updateReadingPassageSharing,
   upsertLesson,
+  VOCAB_ANALYZE_BATCH_SIZE,
 } from './utils/apiClient';
 import {
   isLegacyMigrated,
@@ -1037,16 +1039,102 @@ export function App() {
     [updateActiveLessonItems]
   );
 
-  /** Tính lại bộ thủ cho toàn bộ từ trong bài học đang mở. */
-  const handleRefreshAllRadicals = useCallback(async () => {
-    await ensureRadicalsLoaded().catch(() => undefined);
-    updateActiveLessonItems((prev) =>
-      prev.map((item) => ({
-        ...item,
-        radicals: detectRadicals(item.hanzi) || item.radicals,
-      }))
-    );
-  }, [updateActiveLessonItems]);
+  /**
+   * Phân tích lại pinyin + bộ thủ cho toàn bộ từ trong bài đang mở bằng AI
+   * (POST /api/vocab/analyze, cùng mẫu nút 🤖 trong ImportModal): chia batch
+   * 100, dedupe theo chữ Hán + nghĩa, snapshot-guard từng trường để không đè
+   * dòng user vừa tự sửa trong lúc chờ. Từ nào AI không xử lý được thì tính
+   * lại bộ thủ bằng detectRadicals() local như nút cũ; hợp nhất + lưu bài
+   * đúng 1 lần cuối qua updateActiveLessonItems/upsertLesson như cũ.
+   */
+  const handleRefreshAllRadicals = useCallback(
+    async (
+      onProgress?: (done: number, total: number) => void
+    ): Promise<RadicalRefreshSummary> => {
+      await ensureRadicalsLoaded().catch(() => undefined);
+      const summary: RadicalRefreshSummary = {
+        aiApplied: 0,
+        localFallback: 0,
+        failedBatches: 0,
+        model: '',
+      };
+      const snapshotById = new Map<number, { pinyin: string; radicals: string }>();
+      const uniqueWords: { hanzi: string; meaning: string }[] = [];
+      const seen = new Set<string>();
+      for (const item of activeLesson?.items ?? []) {
+        if (!snapshotById.has(item.id)) {
+          snapshotById.set(item.id, { pinyin: item.pinyin, radicals: item.radicals });
+        }
+        const hanzi = item.hanzi.trim();
+        if (!hanzi) continue;
+        const key = `${hanzi}\n${item.meaning.trim()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        uniqueWords.push({ hanzi, meaning: item.meaning.trim() });
+      }
+
+      const byKey = new Map<string, { pinyin: string; radicals: string }>();
+      let doneCount = 0;
+      let firstError: Error | null = null;
+      onProgress?.(0, uniqueWords.length);
+      for (let start = 0; start < uniqueWords.length; start += VOCAB_ANALYZE_BATCH_SIZE) {
+        const batch = uniqueWords.slice(start, start + VOCAB_ANALYZE_BATCH_SIZE);
+        try {
+          const { results, model } = await analyzeVocabWords(batch);
+          if (model) summary.model = model;
+          batch.forEach((word, idx) => {
+            const result = results[idx];
+            if (result) byKey.set(`${word.hanzi}\n${word.meaning}`, result);
+          });
+        } catch (err) {
+          summary.failedBatches += 1;
+          if (!firstError) {
+            firstError = err instanceof Error ? err : new Error('Không xác định');
+          }
+          doneCount += batch.length;
+          onProgress?.(doneCount, uniqueWords.length);
+          // Lỗi cấu hình máy chủ (chưa có GEMINI_API_KEY) thì các batch sau
+          // cũng lỗi tương tự — dừng sớm để không gửi request vô ích.
+          if (/GEMINI_API_KEY|chưa cấu hình/i.test(firstError.message)) break;
+          continue;
+        }
+        doneCount += batch.length;
+        onProgress?.(doneCount, uniqueWords.length);
+      }
+      if (firstError) summary.firstError = firstError.message;
+
+      updateActiveLessonItems((prev) =>
+        prev.map((item) => {
+          const snapshot = snapshotById.get(item.id);
+          if (!snapshot) return item; // Từ thêm vào trong lúc chờ AI: không đụng.
+          const result = byKey.get(`${item.hanzi.trim()}\n${item.meaning.trim()}`);
+          let pinyin = item.pinyin;
+          let radicals = item.radicals;
+          let appliedAi = false;
+          if (result) {
+            if (result.pinyin.trim() && item.pinyin === snapshot.pinyin) {
+              pinyin = result.pinyin;
+              appliedAi = true;
+            }
+            if (result.radicals.trim() && item.radicals === snapshot.radicals) {
+              radicals = result.radicals;
+              appliedAi = true;
+            }
+          }
+          if (radicals === item.radicals && item.radicals === snapshot.radicals) {
+            // AI không cho bộ thủ dùng được (hoặc chỉ áp được pinyin): tính
+            // lại bộ thủ local như nút cũ, trừ khi user vừa tự sửa bộ thủ.
+            radicals = detectRadicals(item.hanzi) || item.radicals;
+            summary.localFallback += 1;
+          }
+          if (appliedAi) summary.aiApplied += 1;
+          return { ...item, pinyin, radicals };
+        })
+      );
+      return summary;
+    },
+    [activeLesson, updateActiveLessonItems]
+  );
 
   const handleSaveImportedRows = (rows: ParsedVocabRow[], mode: 'append' | 'replace') => {
     if (!user || !activeLesson || activeLesson.ownerId !== user.id) return;

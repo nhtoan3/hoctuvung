@@ -5,7 +5,21 @@ import { RadicalsDisplay } from './RadicalsDisplay';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
 import { AppTextField } from '../ui/AppTextField';
-import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { Alert, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+
+/** Kết quả một lượt "Cập nhật bộ thủ": AI áp cho bao nhiêu từ, bao nhiêu từ fallback local. */
+export interface RadicalRefreshSummary {
+  /** Số từ được ghi đè ít nhất một trường (pinyin/bộ thủ) bằng kết quả AI. */
+  aiApplied: number;
+  /** Số từ phải tính lại bộ thủ bằng `detectRadicals()` local. */
+  localFallback: number;
+  /** Số batch AI lỗi (mỗi batch tối đa 100 từ). */
+  failedBatches: number;
+  /** Model AI thực tế đã dùng (rỗng nếu chưa batch nào thành công). */
+  model: string;
+  /** Thông báo lỗi AI đầu tiên, nếu có. */
+  firstError?: string;
+}
 
 interface TableViewProps {
   items: VocabItem[];
@@ -15,8 +29,14 @@ interface TableViewProps {
   onCycleStatus: (id: number) => void;
   onDeleteWord: (id: number) => void;
   onDeleteWords: (ids: number[]) => void;
-  /** Tính lại bộ thủ cho toàn bộ từ trong bài. */
-  onRefreshAllRadicals: () => Promise<unknown> | void;
+  /**
+   * Phân tích lại pinyin + bộ thủ cho toàn bộ từ trong bài bằng AI là chính
+   * (fallback tính local `detectRadicals()` khi AI lỗi). Nhận callback tiến độ
+   * `(done, total)` để hiện trên nút, trả summary để hiện Alert kết quả.
+   */
+  onRefreshAllRadicals: (
+    onProgress?: (done: number, total: number) => void
+  ) => Promise<RadicalRefreshSummary> | void;
   onOpenImport: () => void;
   /** Xuất toàn bộ từ của bài ra Excel / TXT. */
   onExportExcel: () => void;
@@ -49,6 +69,11 @@ export const TableView: React.FC<TableViewProps> = ({
   const [selectedRowIdx, setSelectedRowIdx] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [radicalsBusy, setRadicalsBusy] = useState(false);
+  const [radicalsProgress, setRadicalsProgress] = useState('');
+  const [radicalsNotice, setRadicalsNotice] = useState<{
+    severity: 'success' | 'warning' | 'info';
+    text: string;
+  } | null>(null);
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
@@ -57,9 +82,41 @@ export const TableView: React.FC<TableViewProps> = ({
   const handleRefreshAllRadicals = async () => {
     if (radicalsBusy || items.length === 0) return;
     setRadicalsBusy(true);
+    setRadicalsNotice(null);
+    setRadicalsProgress('');
     const startedAt = performance.now();
     try {
-      await onRefreshAllRadicals();
+      const summary = await onRefreshAllRadicals((done, total) => {
+        if (total > 0) setRadicalsProgress(`${done}/${total}`);
+      });
+      if (summary) {
+        const reason = summary.firstError
+          ? ` (${summary.firstError.length > 160 ? `${summary.firstError.slice(0, 160)}…` : summary.firstError})`
+          : '';
+        const modelLabel = summary.model ? ` (${summary.model})` : '';
+        if (
+          summary.aiApplied > 0 &&
+          summary.failedBatches === 0 &&
+          summary.localFallback === 0
+        ) {
+          setRadicalsNotice({
+            severity: 'success',
+            text: `🤖 Đã phân tích bằng AI${modelLabel} cho ${summary.aiApplied} từ.`,
+          });
+        } else if (summary.aiApplied > 0) {
+          setRadicalsNotice({
+            severity: 'warning',
+            text: `🤖 Đã phân tích bằng AI${modelLabel} cho ${summary.aiApplied} từ; ${summary.localFallback} từ dùng cách tính sẵn trong máy${reason}.`,
+          });
+        } else if (summary.localFallback > 0) {
+          setRadicalsNotice({
+            severity: 'warning',
+            text: `Chưa dùng được AI${reason} — bộ thủ đã cập nhật bằng cách tính sẵn trong máy cho ${summary.localFallback} từ.`,
+          });
+        } else {
+          setRadicalsNotice({ severity: 'info', text: 'Chưa có từ nào để phân tích.' });
+        }
+      }
     } finally {
       // Giữ vòng quay tối thiểu để người dùng thấy phản hồi dù tính rất nhanh.
       const remaining = 450 - (performance.now() - startedAt);
@@ -67,6 +124,7 @@ export const TableView: React.FC<TableViewProps> = ({
         await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
       }
       setRadicalsBusy(false);
+      setRadicalsProgress('');
     }
   };
 
@@ -268,14 +326,14 @@ export const TableView: React.FC<TableViewProps> = ({
                 onClick={handleRefreshAllRadicals}
                 disabled={items.length === 0}
                 aria-busy={radicalsBusy}
-                title="Cập nhật bộ thủ"
+                title="Cập nhật bộ thủ bằng AI"
               >
                 {radicalsBusy ? (
                   <ProgressRing size={14} thickness={2} label="Đang cập nhật bộ thủ" />
                 ) : (
                   <span aria-hidden="true">🔄</span>
                 )}
-                <span>{radicalsBusy ? 'Đang cập nhật…' : 'Bộ thủ'}</span>
+                <span>{radicalsBusy ? `Đang cập nhật…${radicalsProgress ? ` ${radicalsProgress}` : ''}` : 'Bộ thủ'}</span>
               </AppButton>
               {selectedIds.size > 0 && (
                 <span className="chart-empty">Đã chọn {selectedIds.size} từ</span>
@@ -296,6 +354,16 @@ export const TableView: React.FC<TableViewProps> = ({
           )}
         </div>
       </div>
+
+      {radicalsNotice && (
+        <Alert
+          severity={radicalsNotice.severity}
+          sx={{ marginTop: 12 }}
+          onClose={() => setRadicalsNotice(null)}
+        >
+          {radicalsNotice.text}
+        </Alert>
+      )}
 
       <div className="table-wrap">
         <Table className="vocab-table">
