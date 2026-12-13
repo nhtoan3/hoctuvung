@@ -2,7 +2,7 @@ import React from 'react';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
 
-export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading' | 'quiz';
+export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading' | 'quiz' | 'search';
 
 interface LeftLessonMenuProps {
   /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */

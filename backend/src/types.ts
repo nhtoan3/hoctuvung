@@ -377,3 +377,87 @@ export interface QuizAttemptSummary {
   createdAt: string;
   submittedAt: string | null;
 }
+
+// ============================================================
+// Tìm kiếm toàn hệ thống
+// ============================================================
+
+/** Một bài học khớp từ khoá (theo tên bài). */
+export interface SearchLessonHit {
+  ownerId: string;
+  lessonId: string;
+  name: string;
+  kind: LessonKind;
+  itemCount: number;
+  isPublic: boolean;
+  /** Tên chủ bài; rỗng khi là bài của chính người xem. */
+  authorName: string;
+  /** true khi bài thuộc về người đang tìm (điều hướng vào màn hình sửa được). */
+  isOwn: boolean;
+}
+
+/** Một từ vựng trong bài khớp từ khoá. */
+export interface SearchWordHit {
+  ownerId: string;
+  lessonId: string;
+  lessonName: string;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  isOwn: boolean;
+}
+
+/** Một lượt hội thoại khớp từ khoá. */
+export interface SearchDialogueHit {
+  ownerId: string;
+  lessonId: string;
+  lessonName: string;
+  speaker: string;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  isOwn: boolean;
+}
+
+/** Một đoạn văn luyện đọc khớp từ khoá. */
+export interface SearchPassageHit {
+  id: string;
+  title: string;
+  titleMeaning: string;
+  /** Câu gần nhất chứa từ khoá (đã cắt ngắn) để xem trước. */
+  snippet: string;
+  isPublic: boolean;
+  authorName: string;
+}
+
+/** Một folder khớp từ khoá (chỉ folder của người đang tìm). */
+export interface SearchFolderHit {
+  id: string;
+  name: string;
+  lessonCount: number;
+  passageCount: number;
+}
+
+export interface GlobalSearchGroups {
+  lessons: SearchLessonHit[];
+  words: SearchWordHit[];
+  dialogue: SearchDialogueHit[];
+  passages: SearchPassageHit[];
+  folders: SearchFolderHit[];
+}
+
+export interface GlobalSearchCounts {
+  lessons: number;
+  words: number;
+  dialogue: number;
+  passages: number;
+  folders: number;
+}
+
+export interface GlobalSearchResult {
+  query: string;
+  groups: GlobalSearchGroups;
+  counts: GlobalSearchCounts;
+  /** true khi còn kết quả khớp ngoài số lượng đã trả về. */
+  truncated: boolean;
+}

@@ -45,6 +45,8 @@ import { DialogueView } from './components/dialogue/DialogueView';
 import { DialogueEditor } from './components/dialogue/DialogueEditor';
 import { DialogueQuizView } from './components/dialogue/DialogueQuizView';
 import { QuestionBuilder } from './components/dialogue/QuestionBuilder';
+import { GlobalSearchBar } from './components/search/GlobalSearchBar';
+import { SearchResultsView } from './components/search/SearchResultsView';
 import { useAuth } from './auth/AuthProvider';
 import {
   addLessonFolderItems,
@@ -118,7 +120,10 @@ export function App() {
   const location = useLocation();
 
   // URL là nguồn sự thật cho màn hình đang mở.
-  const route = useMemo(() => parseAppRoute(location.pathname), [location.pathname]);
+  const route = useMemo(
+    () => parseAppRoute(location.pathname, location.search),
+    [location.pathname, location.search]
+  );
   const view: AppView =
     route.name === 'admin'
       ? 'admin'
@@ -126,11 +131,13 @@ export function App() {
         ? 'reading'
         : route.name === 'quiz'
           ? 'quiz'
-          : route.name === 'library'
-          ? 'detail'
-          : route.name === 'home' || route.name === 'unknown'
-            ? 'home'
-            : 'lessons';
+          : route.name === 'search'
+            ? 'search'
+            : route.name === 'library'
+            ? 'detail'
+            : route.name === 'home' || route.name === 'unknown'
+              ? 'home'
+              : 'lessons';
   const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
   const activeFolderId =
     route.name === 'folder'
@@ -821,6 +828,12 @@ export function App() {
           backTo: appPaths.lessons,
           backLabel: 'Bài học của tôi',
         };
+      case 'search':
+        return {
+          items: [home, { label: 'Tìm kiếm' }],
+          backTo: appPaths.home,
+          backLabel: 'Trang chủ',
+        };
       case 'admin':
         return {
           items: [home, { label: 'Quản lý hệ thống' }],
@@ -1480,6 +1493,9 @@ export function App() {
           <div className="brand-sub">Học theo bài • Bút thuận • Flashcard • Trắc nghiệm</div>
         </div>
 
+        {/* Tìm kiếm toàn cục: ô trên brand bar (desktop) / nút 🔍 (mobile) */}
+        <GlobalSearchBar />
+
         {/* Tài khoản: đăng nhập / hồ sơ / đăng xuất */}
         <div className="brand-account">
           {configured &&
@@ -1579,7 +1595,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'search' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -1659,6 +1675,8 @@ export function App() {
           onRequestLogin={() => setAuthModalOpen(true)}
           onPlayAudio={(text) => handlePlayAudio(text)}
         />
+      ) : view === 'search' ? (
+        <SearchResultsView query={route.name === 'search' ? route.query : ''} />
       ) : loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
       ) : view === 'home' ? (

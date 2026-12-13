@@ -11,6 +11,7 @@ export type AppRoute =
   | { name: 'library'; ownerId: string; lessonId: string }
   | { name: 'reading'; passageId: string }
   | { name: 'quiz' }
+  | { name: 'search'; query: string }
   | { name: 'admin' }
   | { name: 'unknown' };
 
@@ -31,10 +32,15 @@ export const appPaths = {
   readingPassage: (passageId: string) => `/reading/${encode(passageId)}`,
   /** Màn hình quiz tổng hợp từ tất cả bài của user. */
   quiz: '/quiz',
+  /** Trang kết quả tìm kiếm toàn hệ thống. */
+  search: (query: string) => `/search?q=${encode(query)}`,
 };
 
-/** Đọc `location.pathname` thành màn hình tương ứng. */
-export function parseAppRoute(pathname: string): AppRoute {
+/**
+ * Đọc `location.pathname` (kèm `location.search` cho trang tìm kiếm) thành
+ * màn hình tương ứng.
+ */
+export function parseAppRoute(pathname: string, search = ''): AppRoute {
   const segments = pathname
     .split('/')
     .filter(Boolean)
@@ -59,6 +65,11 @@ export function parseAppRoute(pathname: string): AppRoute {
 
   if (segments[0] === 'quiz') {
     return { name: 'quiz' };
+  }
+
+  if (segments[0] === 'search') {
+    const query = (new URLSearchParams(search).get('q') || '').trim();
+    return { name: 'search', query };
   }
 
   if (segments[0] === 'lessons') {

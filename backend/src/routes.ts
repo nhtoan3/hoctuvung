@@ -78,6 +78,7 @@ import {
   upsertLesson,
 } from './supabase.js';
 import { gradeQuestions } from './grading.js';
+import { normalizeSearchQuery, searchAll } from './search.js';
 import { translateLines } from './translate.js';
 import {
   allowVocabAnalysis,
@@ -763,6 +764,20 @@ apiRouter.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     const passages = await fetchPublicReadingPassages(req.authUser?.id);
     res.json({ passages });
+  })
+);
+
+// ============================================================
+// Tìm kiếm toàn hệ thống (bài học, từ vựng, hội thoại, đoạn văn, folder)
+// ============================================================
+
+apiRouter.get(
+  '/search',
+  optionalAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const query = normalizeSearchQuery(req.query.q);
+    const limit = boundedInt(req.query.limit, 10, 1, 50);
+    res.json(await searchAll(req.authUser?.id, query, limit));
   })
 );
 

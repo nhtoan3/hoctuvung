@@ -6,6 +6,7 @@ import {
   AuthUser,
   ChatMessage,
   DialogueAttempt,
+  GlobalSearchResult,
   Lesson,
   LessonFolder,
   LessonRef,
@@ -250,6 +251,21 @@ export async function fetchPublicLessons(): Promise<Lesson[]> {
 export async function fetchSharedLessons(): Promise<Lesson[]> {
   const data = await request<{ lessons: Lesson[] }>('/api/lessons/shared');
   return data.lessons || [];
+}
+
+/**
+ * Tìm kiếm toàn hệ thống (bài học, từ vựng, hội thoại, đoạn văn, folder).
+ * Khách chỉ nhận nội dung công khai — quyền do backend quyết định theo token.
+ */
+export async function searchAll(
+  query: string,
+  options: { limit?: number; signal?: AbortSignal } = {}
+): Promise<GlobalSearchResult> {
+  const params = new URLSearchParams({ q: query });
+  if (options.limit) params.set('limit', String(options.limit));
+  return request<GlobalSearchResult>(`/api/search?${params.toString()}`, {
+    signal: options.signal,
+  });
 }
 
 /** Danh sách tài khoản (trừ chính mình) để chọn khi chia sẻ bài. */
