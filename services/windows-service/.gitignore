@@ -1,0 +1,11 @@
+# Build output (sinh lại bằng Publish.ps1)
+bin/
+obj/
+publish/
+
+# Config thật chứa SUPABASE_DB_URL (mật khẩu DB) — chỉ giữ file mẫu *.example
+appsettings.json
+
+# Runtime của service khi chạy thử local
+backups/
+*.log
