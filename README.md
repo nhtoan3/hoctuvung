@@ -96,5 +96,3 @@ Token trả về khi đăng nhập được lưu ở `localStorage` (`tuvung_aut
 Chạy `supabase-login-users.sql` một lần trong Supabase SQL Editor. Đây là schema chuẩn cho `login_users`, RPC đăng nhập/đăng ký, khóa bài học `(user_id, id)` và các RPC báo cáo admin.
 
 Tài khoản admin mặc định: `admin` / `admin@123` (đổi mật khẩu sau khi deploy).
-
-Hướng dẫn backup Supabase về file, dựng Postgres local + pgAdmin để query và restore khi mất dữ liệu: xem [`guide/README.md`](guide/README.md).
