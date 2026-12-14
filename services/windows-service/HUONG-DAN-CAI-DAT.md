@@ -56,6 +56,11 @@ Nếu đã có thư mục repo: `git pull` để lấy bản mới nhất (bản
 
 ## 2. Cài và kiểm tra Postgres local
 
+> Cài từ đầu trên Windows (chọn bản, các bước trong bộ cài EDB, đặt mật khẩu, cổng 5432,
+> tạo DB `tuvung_restore`, đặt lại mật khẩu khi quên, xử lý lỗi cổng bận):
+> **[HUONG-DAN-CAI-POSTGRES.md](HUONG-DAN-CAI-POSTGRES.md)**.
+> Tóm tắt các bước chính ở ngay dưới đây cho người đã quen cài Postgres.
+
 1. Chạy bộ cài PostgreSQL for Windows, giữ mặc định, đặt mật khẩu user `postgres`.
    Ghi nhớ mật khẩu này.
 2. Kiểm tra dịch vụ Postgres đang chạy: nhấn `Win + R`, gõ `services.msc`,

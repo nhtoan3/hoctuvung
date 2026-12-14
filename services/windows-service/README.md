@@ -17,6 +17,7 @@ DB đích là **mirror để đọc/query** — ghi trực tiếp vào DB local 
 - **PostgreSQL for Windows** bản mới nhất (cần `pg_dump.exe`/`pg_restore.exe`/`psql.exe`,
   script tự dò `C:\Program Files\PostgreSQL\<ver>\bin`). Tạo DB đích trước nếu muốn:
   `CREATE DATABASE tuvung_restore;` qua SQL Shell (psql).
+  Hướng dẫn cài chi tiết từng bước: [HUONG-DAN-CAI-POSTGRES.md](HUONG-DAN-CAI-POSTGRES.md).
 - **Exe đóng gói sẵn**: `dist\TuvungSyncService.exe` đã có trong repo (self-contained win-x64,
   khoảng 67 MB) — máy Windows không cần cài .NET SDK hay .NET runtime.
 
