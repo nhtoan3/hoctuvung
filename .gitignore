@@ -12,3 +12,7 @@ plan/
 !.env.example
 /.codegraph/
 /.opencode/
+
+# Backup Supabase (scripts/supabase-backup.sh) — chứa password_hash, không commit
+backups/
+*.dump

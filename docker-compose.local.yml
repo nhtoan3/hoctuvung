@@ -1,0 +1,96 @@
+# ============================================================
+# Postgres local + pgAdmin (UI quản trị/query) trong Docker
+# ============================================================
+# Dùng cho: xem/query dữ liệu Postgres local trên trình duyệt,
+# thay vì phải gõ lệnh psql. Đây là hạ tầng LOCAL, không liên quan
+# tới deploy Render (render.yaml) và backend production vẫn dùng
+# Supabase qua @supabase/supabase-js.
+#
+# Cách dùng:
+#   1. Mở Docker Desktop (open -a Docker), chờ daemon chạy.
+#   2. docker compose -f docker-compose.local.yml up -d
+#   3. Mở http://localhost:5050 -> đăng nhập pgAdmin
+#      (mặc định admin@tuvung.dev / admin123 — đổi trong .env nếu muốn,
+#       xem chú thích bảo mật bên dưới).
+#   4. Thêm server Postgres (chỉ lần đầu): chuột phải "Servers" ->
+#      Register -> Server...:
+#        Name: tuvung-local
+#        Host: postgres          (tên service trong mạng Docker)
+#        Port: 5432
+#        Maintenance database: tuvung_restore
+#        Username: postgres     Password: postgres (mặc định)
+#   5. Query: mở server -> database tuvung_restore -> chuột phải ->
+#      Query Tool, hoặc bấm vào tên bảng để xem/sửa dữ liệu dạng lưới.
+#
+#   Adminer (UI nhẹ hơn, tuỳ chọn):
+#      docker compose -f docker-compose.local.yml --profile adminer up -d
+#      -> http://localhost:8080, đăng nhập: System=PostgreSQL,
+#         Server=postgres, Username=postgres, Password=postgres,
+#         Database=tuvung_restore
+#
+#   Nạp dữ liệu backup vào DB local này:
+#      LOCAL_DB_URL='postgresql://postgres:postgres@localhost:5432/tuvung_restore' \
+#        ./scripts/supabase-backup.sh restore backups/<file>.dump
+#
+#   Dừng:  docker compose -f docker-compose.local.yml down
+#   Xoá dữ liệu local: ... down -v   (mất DB local, cân nhắc trước khi chạy)
+#
+# Tuỳ biến qua biến môi trường hoặc file .env ở repo root (đã bị .gitignore):
+#   POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_PORT,
+#   PGADMIN_DEFAULT_EMAIL, PGADMIN_DEFAULT_PASSWORD, PGADMIN_PORT, ADMINER_PORT
+#
+# ⚠️ Bảo mật: mật khẩu mặc định (postgres / admin123) CHỈ an toàn vì mọi
+# cổng đều bind 127.0.0.1 (chỉ máy này truy cập được). Đừng đổi bind sang
+# 0.0.0.0 khi chưa đổi mật khẩu.
+# ============================================================
+
+name: tuvung-local-db
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: tuvung-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-tuvung_restore}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - tuvung_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-postgres}\" -d \"$${POSTGRES_DB:-tuvung_restore}\""]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: tuvung-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@tuvung.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin123}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - tuvung_pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  adminer:
+    image: adminer
+    container_name: tuvung-adminer
+    restart: unless-stopped
+    profiles: ["adminer"]
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  tuvung_pgdata:
+  tuvung_pgadmin_data:
