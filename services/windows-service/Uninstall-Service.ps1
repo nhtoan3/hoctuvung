@@ -21,4 +21,4 @@ if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
 
 Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue
 & sc.exe delete $ServiceName
-Write-Host "Đã gỡ service '$ServiceName'. (Thư mục publish\ và backups\ vẫn giữ nguyên trên đĩa.)"
+Write-Host "Đã gỡ service '$ServiceName'. (Thư mục dist\ (gồm backups\) vẫn giữ nguyên trên đĩa.)"

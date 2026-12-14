@@ -17,19 +17,18 @@ DB đích là **mirror để đọc/query** — ghi trực tiếp vào DB local 
 - **PostgreSQL for Windows** bản mới nhất (cần `pg_dump.exe`/`pg_restore.exe`/`psql.exe`,
   script tự dò `C:\Program Files\PostgreSQL\<ver>\bin`). Tạo DB đích trước nếu muốn:
   `CREATE DATABASE tuvung_restore;` qua SQL Shell (psql).
-- **.NET SDK 8+** trên máy build (chỉ cần lúc publish): <https://dotnet.microsoft.com/download>
+- **Exe đóng gói sẵn**: `dist\TuvungSyncService.exe` đã có trong repo (self-contained win-x64,
+  khoảng 67 MB) — máy Windows không cần cài .NET SDK hay .NET runtime.
 
-### 2. Build exe
+### 2. Dùng exe đóng gói sẵn
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Publish.ps1
-```
-
-Ra `publish\TuvungSyncService.exe` (self-contained win-x64, máy chạy không cần cài .NET runtime).
+Chỉ cần kiểm tra file `dist\TuvungSyncService.exe` tồn tại sau `git pull`.
+Chỉ khi tự sửa code mới cần build lại bằng `.\Publish.ps1` (lúc đó mới cần .NET SDK 8+)
+— script này publish thẳng vào `dist\`.
 
 ### 3. Điền thông tin kết nối
 
-Copy `TuvungSyncService\appsettings.example.json` thành `publish\appsettings.json`,
+Copy `dist\appsettings.example.json` thành `dist\appsettings.json`,
 điền `SupabaseDbUrl` = connection string **Session pooler cổng 5432** từ
 Supabase Dashboard → Project Settings → Database:
 
@@ -57,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File .\Install-Service.ps1
 
 - Service tên nội bộ `TuvungSync`, tên hiển thị **Tuvung Supabase Sync**, tự khởi động cùng Windows,
   tự restart khi crash. Chạy ngay một lượt đồng bộ khi khởi động (`RunOnStart`).
-- Kiểm tra: `services.msc` tìm *Tuvung Supabase Sync*; xem `publish\backups\service-sync.log`
+- Kiểm tra: `services.msc` tìm *Tuvung Supabase Sync*; xem `dist\backups\service-sync.log`
   hoặc Event Viewer → Windows Logs → Application.
 - Đóng các kết nối pgAdmin vào `tuvung_restore` trước khi service restore
   (kết nối đang mở có thể làm lỗi khoá lúc `--clean`).
@@ -70,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File .\Uninstall-Service.ps1
 
 ## Lưu ý vận hành
 
-- Service chạy bằng tài khoản hệ thống mặc định: thư mục `publish\` và `backups\` cạnh exe
+- Service chạy bằng tài khoản hệ thống mặc định: thư mục `dist\` và `backups\` cạnh exe
   phải ghi được bởi tài khoản service (cài trong thư mục repo của user hiện tại là đủ
   với LocalSystem; nếu đổi tài khoản service sang user khác thì cấp quyền Modify cho họ).
 - Đặt thư mục app **ngoài** thư mục được OneDrive đồng bộ — file dump chứa `login_users.password_hash`.

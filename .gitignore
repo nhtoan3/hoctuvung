@@ -1,5 +1,9 @@
 node_modules
 dist
+# Ngoại lệ: exe đóng gói sẵn của Windows Service được commit để cài không cần build
+!services/windows-service/dist/
+!services/windows-service/dist/TuvungSyncService.exe
+!services/windows-service/dist/appsettings.example.json
 .DS_Store
 
 # Tài liệu kiến trúc nội bộ (SAD, ghi chú) — không đưa lên git

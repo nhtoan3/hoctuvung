@@ -3,6 +3,11 @@ bin/
 obj/
 publish/
 
+# dist\ chứa exe đóng gói sẵn (được theo dõi) + appsettings.example.json;
+# config thật / backups / log trong dist vẫn bị ignore bởi các mẫu dưới.
+dist/appsettings.json
+dist/backups/
+
 # Config thật chứa SUPABASE_DB_URL (mật khẩu DB) — chỉ giữ file mẫu *.example
 appsettings.json
 

@@ -1,19 +1,18 @@
 ﻿<#
 .SYNOPSIS
-  Cài Windows Service "Tuvung Supabase Sync" trỏ tới publish\TuvungSyncService.exe,
-  tự khởi động cùng Windows, tự restart khi crash. Cần chạy PowerShell bằng
-  quyền Administrator (Run as administrator).
+  Cài Windows Service "Tuvung Supabase Sync" trỏ tới dist\TuvungSyncService.exe
+  (exe đã đóng gói sẵn trong repo), tự khởi động cùng Windows, tự restart khi
+  crash. Cần chạy PowerShell bằng quyền Administrator (Run as administrator).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\Publish.ps1
-  # sửa publish\appsettings.json ...
+  # sửa dist\appsettings.json trước ...
   powershell -ExecutionPolicy Bypass -File .\Install-Service.ps1
 #>
 [CmdletBinding()]
 param(
   [string]$ServiceName = 'TuvungSync',
   [string]$DisplayName = 'Tuvung Supabase Sync',
-  [string]$ExePath = (Join-Path $PSScriptRoot 'publish\TuvungSyncService.exe')
+  [string]$ExePath = (Join-Path $PSScriptRoot 'dist\TuvungSyncService.exe')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,7 +25,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 if (-not (Test-Path $ExePath)) {
-  Write-Host "Không thấy exe: $ExePath — chạy .\Publish.ps1 trước."
+  Write-Host "Không thấy exe: $ExePath — hãy git pull bản mới nhất (exe đóng gói trong dist\) hoặc chạy .\Publish.ps1 để build lại."
   exit 1
 }
 $ExePath = (Resolve-Path $ExePath).Path
@@ -49,4 +48,4 @@ Start-Service -Name $ServiceName
 Start-Sleep -Seconds 2
 $svc = Get-Service -Name $ServiceName
 Write-Host "Đã cài service '$ServiceName' — trạng thái: $($svc.Status)"
-Write-Host 'Kiểm tra: services.msc tìm "Tuvung Supabase Sync"; log ở publish\backups\service-sync.log và Event Viewer (Windows Logs > Application).'
+Write-Host 'Kiểm tra: services.msc tìm "Tuvung Supabase Sync"; log ở dist\backups\service-sync.log và Event Viewer (Windows Logs > Application).'
