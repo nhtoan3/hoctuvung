@@ -9,7 +9,7 @@ namespace TuvungSyncService;
 /// <summary>
 /// Một lượt đồng bộ: pg_dump Supabase -> verify (pg_restore --list + .sha256) ->
 /// tạo DB/role nếu thiếu -> pg_restore --clean vào Postgres local.
-/// Logic tương đương scripts/windows/Sync-SupabaseToLocal.ps1.
+/// Các bước theo đúng quy trình backup/restore của repo.
 /// </summary>
 public sealed class SyncRunner(
     IOptions<SyncOptions> options,

@@ -9,8 +9,6 @@ App .NET Worker Service: tự khởi động cùng Windows, chạy cả khi chư
 giữ 5 bản gần nhất, log ở `backups\service-sync.log` và Event Viewer).
 
 DB đích là **mirror để đọc/query** — ghi trực tiếp vào DB local sẽ bị lần restore sau thay thế.
-Bản Task Scheduler nhẹ hơn nằm ở `scripts/windows/` (cùng logic, chạy khi đã đăng nhập);
-hai cách dùng chung cấu hình `.env`/DB đích, chỉ chọn một để tránh restore chồng nhau.
 
 ## Cài trên máy Windows
 
