@@ -1,5 +1,8 @@
 # Tuvung Supabase Sync — Windows Service đồng bộ dữ liệu
 
+> **Cài lần đầu trên Windows:** làm theo [HUONG-DAN-CAI-DAT.md](HUONG-DAN-CAI-DAT.md)
+> (hướng dẫn chi tiết từng bước kèm xử lý lỗi). Tài liệu dưới đây là tóm tắt kiến trúc + vận hành.
+
 App .NET Worker Service: tự khởi động cùng Windows, chạy cả khi chưa đăng nhập,
 **mỗi 6 giờ** `pg_dump` Supabase (Session pooler cổng 5432) → verify + `.sha256` →
 `pg_restore --clean` vào Postgres native local (mặc định thư mục `backups\` cạnh exe,
