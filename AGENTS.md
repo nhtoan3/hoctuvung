@@ -72,7 +72,7 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 
 ## Agent `@memory` (bộ nhớ, phạm vi project)
 
-`.opencode/agents/memory.md` (`mode: all`, chỉ sửa `~/.config/opencode/memory/**`) giữ bộ nhớ dài hạn dùng chung: agent thuộc project này, dữ liệu nằm ở `~/.config/opencode/memory/` (quy ước ở đó, luật nạp trong `~/.config/opencode/AGENTS.md`). `@memory` trả bản tin context; `@memory ghi …` append phiên; `@memory chốt …` ghi quyết định; `@memory nén` gộp `state.md`.
+`.opencode/agents/memory.md` (`mode: all`, chỉ sửa `~/.config/opencode/memory/**`) giữ bộ nhớ dài hạn dùng chung: agent thuộc project này, dữ liệu nằm ở `~/.config/opencode/memory/` (quy ước ở đó, luật nạp trong `~/.config/opencode/AGENTS.md`). `@memory` trả bản tin context; `@memory ghi …` append phiên; `@memory chốt …` ghi quyết định; `@memory nén` gộp `state.md`. Plugin riêng `memory-gate` (`.opencode/plugins/memory-gate/index.ts`, hook `execute.before`/`execute.after`, chạy song song độc lập với `codegraph-guard`) ép tool đầu tiên của mỗi phiên phải là lần gọi subagent `@memory` thành công — đọc `state.md`/`preferences.md` trực tiếp không mở gate; tắt bằng `MEMORY_GUARD=off` hoặc option `memory:false`.
 
 ## Agent `analysis` (phân tích trước khi code)
 
