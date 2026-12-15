@@ -54,6 +54,17 @@ Start Menu (+ tùy chọn Desktop) và chạy nền app sau khi cài xong.
 Bước đóng bộ cài **bắt buộc chạy trên Windows** (Inno Setup không có trên macOS/Linux);
 publish exe thì máy nào có .NET SDK 8+ cũng làm được.
 
+### Build bộ cài bằng GitHub Actions (không cần máy Windows)
+
+Workflow `.github/workflows/windows-sync-app.yml` chạy trên `windows-latest`: publish exe, cài
+Inno Setup 6, đóng `TuvungSyncAppSetup.exe` rồi upload artifact.
+
+- **Lấy bộ cài:** tab **Actions** → workflow **Windows Sync App** → chọn lần chạy → tải artifact
+  `TuvungSyncApp-setup` (kèm `TuvungSyncApp-exe`).
+- **Phát hành bản mới:** push tag dạng `sync-v1.0.1` — workflow tự tạo GitHub Release kèm
+  `TuvungSyncAppSetup.exe` và `TuvungSync.App.exe`, phiên bản lấy từ tên tag.
+- Chạy tay: **Actions → Windows Sync App → Run workflow**.
+
 ## Cấu trúc thư mục
 
 ```text

@@ -1,0 +1,93 @@
+name: Windows Sync App
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'services/windows-service/**'
+      - '.github/workflows/windows-sync-app.yml'
+    tags: ['sync-v*']
+  pull_request:
+    paths:
+      - 'services/windows-service/**'
+      - '.github/workflows/windows-sync-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SERVICE_DIR: services/windows-service
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish exe (win-x64, self-contained, nén single-file)
+        working-directory: ${{ env.SERVICE_DIR }}
+        run: |
+          dotnet publish TuvungSync.App\TuvungSync.App.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:PublishTrimmed=false -p:EnableCompressionInSingleFile=true `
+            -o dist-app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item dist-app\*.pdb -Force -ErrorAction SilentlyContinue
+          Copy-Item TuvungSync.App\appsettings.example.json dist-app\appsettings.example.json -Force
+
+      - name: Xác định phiên bản
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/sync-v*') {
+            $v = $env:GITHUB_REF -replace '^refs/tags/sync-v', ''
+          } else {
+            $v = "1.0.$env:GITHUB_RUN_NUMBER"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Phiên bản bộ cài: $v"
+
+      - name: Cài Inno Setup 6
+        run: choco install innosetup --no-progress -y
+
+      - name: Đóng bộ cài (Inno Setup)
+        working-directory: ${{ env.SERVICE_DIR }}
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { Write-Error "Không tìm thấy ISCC.exe"; exit 1 }
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" TuvungSyncAppSetup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem installer
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: TuvungSyncApp-exe
+          path: |
+            services/windows-service/dist-app/TuvungSync.App.exe
+            services/windows-service/dist-app/appsettings.example.json
+          if-no-files-found: error
+
+      - name: Upload bộ cài
+        uses: actions/upload-artifact@v4
+        with:
+          name: TuvungSyncApp-setup
+          path: services/windows-service/installer/TuvungSyncAppSetup.exe
+          if-no-files-found: error
+
+      - name: Gắn vào GitHub Release (khi push tag sync-v*)
+        if: startsWith(github.ref, 'refs/tags/sync-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Tuvung Sync ${{ steps.ver.outputs.version }}
+          files: |
+            services/windows-service/installer/TuvungSyncAppSetup.exe
+            services/windows-service/dist-app/TuvungSync.App.exe
+          fail_on_unmatched_files: true

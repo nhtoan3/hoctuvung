@@ -3,7 +3,9 @@
 ; Sau do mo file nay bang Inno Setup Compiler va Build.
 
 #define MyAppName "Tuvung Sync"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
 #define MyAppPublisher "Tuvung"
 #define MyAppExeName "TuvungSync.App.exe"
 

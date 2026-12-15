@@ -85,6 +85,9 @@ Thay `<password>` bằng mật khẩu DB thật; ký tự `@ : / # ?` trong mậ
 ## 4. Cài app
 
 **Cách A — bộ cài (khuyến nghị cho máy dùng thật):** chạy `TuvungSyncAppSetup.exe`.
+Chưa có file này thì lấy từ **GitHub → Actions → workflow “Windows Sync App” → artifact
+`TuvungSyncApp-setup`** (hoặc mục Releases nếu project đã phát hành tag `sync-v*`) — không cần
+máy Windows để build.
 Bộ cài mặc định cài cho mọi user (xin quyền Administrator để ghi vào `Program Files`) và có nút
 đổi sang cài riêng cho user hiện tại (không cần admin, cài vào `%LOCALAPPDATA%\Programs`).
 Bộ cài copy app vào `Program Files\Tuvung\SyncApp`, tạo shortcut Start Menu
@@ -112,8 +115,9 @@ powershell -ExecutionPolicy Bypass -File .\Publish-App.ps1
 ```
 
 (cần .NET SDK 8+ trên máy build; máy chạy exe self-contained không cần cài runtime).
-Muốn tự đóng bộ cài Cách A: build bằng PowerShell như trên, rồi mở
-`TuvungSyncAppSetup.iss` bằng Inno Setup Compiler và Build.
+Muốn có bộ cài mà không cần máy Windows: để GitHub Actions build (xem README mục
+“Build bộ cài bằng GitHub Actions”). Trên máy Windows thì mở `TuvungSyncAppSetup.iss`
+bằng Inno Setup 6 và Build.
 
 ## 5. Điền thông tin kết nối trong app
 
