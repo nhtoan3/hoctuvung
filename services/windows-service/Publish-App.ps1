@@ -29,7 +29,7 @@ $example = Join-Path $PSScriptRoot 'TuvungSync.App\appsettings.example.json'
 
 Write-Host "Đang publish WPF app ($Configuration, $Runtime, self-contained) -> $outDir"
 & dotnet publish $project -c $Configuration -r $Runtime --self-contained true `
-  -p:PublishSingleFile=true -p:PublishTrimmed=false -o $outDir
+  -p:PublishSingleFile=true -p:PublishTrimmed=false -p:EnableCompressionInSingleFile=true -o $outDir
 if ($LASTEXITCODE -ne 0) {
   Write-Host "dotnet publish thất bại (mã $LASTEXITCODE)."
   exit 1

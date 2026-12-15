@@ -2,8 +2,13 @@
 bin/
 obj/
 publish/
-dist-app/
 installer/
+
+# dist-app/ chứa exe đóng gói sẵn (được theo dõi) + appsettings.example.json;
+# bỏ qua phần còn lại của thư mục này.
+dist-app/*
+!dist-app/TuvungSync.App.exe
+!dist-app/appsettings.example.json
 
 # Config thật chứa SUPABASE_DB_URL (mật khẩu DB) — chỉ giữ file mẫu *.example
 appsettings.json

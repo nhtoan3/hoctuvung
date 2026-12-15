@@ -37,7 +37,10 @@ DB đích là **mirror để đọc/query** — ghi trực tiếp vào DB local 
 
 ## Build và bộ cài
 
-Trên máy Windows có .NET SDK 8+:
+**Repo đã có exe đóng gói sẵn:** `dist-app\TuvungSync.App.exe` (self-contained `win-x64`, nén single-file
+~70 MB, không cần cài .NET trên máy đích) — `git pull` rồi chạy trực tiếp là dùng được.
+
+Chỉ build lại khi sửa code. Trên máy có .NET SDK 8+ (Windows, Linux hoặc macOS đều publish chéo được):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Publish-App.ps1
@@ -48,6 +51,8 @@ Script publish bản self-contained `win-x64` vào `dist-app\TuvungSync.App.exe`
 cài **Inno Setup 6**, mở `TuvungSyncAppSetup.iss` bằng Inno Setup Compiler rồi Build — bộ cài ra
 `installer\TuvungSyncAppSetup.exe`, copy app vào `Program Files\Tuvung\SyncApp`, tạo shortcut
 Start Menu (+ tùy chọn Desktop) và chạy nền app sau khi cài xong.
+Bước đóng bộ cài **bắt buộc chạy trên Windows** (Inno Setup không có trên macOS/Linux);
+publish exe thì máy nào có .NET SDK 8+ cũng làm được.
 
 ## Cấu trúc thư mục
 

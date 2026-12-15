@@ -32,7 +32,7 @@ bằng dữ liệu mới nhất từ Supabase — không ghi trực tiếp vào 
 | Máy Windows 64-bit | Windows 10/11, có kết nối Internet |
 | PostgreSQL for Windows | Bản mới nhất (16/17/18) kèm Command Line Tools (`pg_dump.exe`): <https://www.postgresql.org/download/windows/> |
 | Thông tin Supabase | Đăng nhập được <https://supabase.com> vào project Tuvung (lấy ở mục 3) |
-| File cài đặt app | `TuvungSyncAppSetup.exe` do build bằng Inno Setup (mục 4), hoặc exe tự publish bằng `Publish-App.ps1` |
+| File cài đặt app | `dist-app\TuvungSync.App.exe` — **đã đóng gói sẵn trong repo** (self-contained, không cần cài .NET). Bộ cài `TuvungSyncAppSetup.exe` phải tự build bằng Inno Setup (mục 4) |
 | .NET SDK 8+ | Chỉ cần khi **tự build** từ source (mục 1, 4) — máy chạy exe self-contained không cần |
 | Inno Setup | Chỉ cần khi **tự đóng bộ cài** từ `TuvungSyncAppSetup.iss` (mục 4) — dùng Inno Setup 6+ |
 
@@ -49,7 +49,7 @@ cd hoctuvung\services\windows-service
 ```
 
 > Đặt thư mục repo ở nơi **không được OneDrive đồng bộ** — file dump chứa `password_hash`,
-> không nên để lên mây cá nhân. Nếu chỉ dùng bộ cài dựng sẵn thì bỏ qua mục này.
+> không nên để lên mây cá nhân. Nếu chỉ chạy exe đã đóng gói sẵn trong `dist-app\` thì bỏ qua mục này.
 
 ## 2. Cài và kiểm tra Postgres local
 
@@ -93,7 +93,18 @@ chỉ có biểu tượng ở khay hệ thống; bấm đúp biểu tượng đ�
 Trong Start Menu có hai shortcut: `Tuvung Sync` (mở cửa sổ) và `Chay nen Tuvung Sync`
 (chạy thẳng xuống tray, không hiện cửa sổ).
 
-**Cách B — chạy exe tự publish:**
+**Cách B — chạy exe có sẵn trong repo (nhanh nhất, không cần build):**
+
+```powershell
+# sau khi git pull, từ thư mục services\windows-service
+.\dist-app\TuvungSync.App.exe
+```
+
+`dist-app\TuvungSync.App.exe` là bản self-contained `win-x64` đã nén sẵn (khoảng 70 MB) — máy đích
+**không cần cài .NET runtime**. Đây cũng là file bộ cài sẽ dùng, nên nếu bạn chỉ cần chạy thì bỏ qua
+phần build bên dưới.
+
+**Cách C — tự build lại exe từ source:**
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Publish-App.ps1
@@ -211,7 +222,7 @@ trước khi bấm, tránh lỗi khoá lúc restore.
 ```text
 1. Cài PostgreSQL for Windows (Server + Command Line Tools, cổng 5432) — ghi lại mật khẩu postgres.
 2. Tạo DB đích: CREATE DATABASE tuvung_restore;
-3. Cài app: chạy TuvungSyncAppSetup.exe (hoặc .\dist-app\TuvungSync.App.exe nếu tự publish).
+3. Cài app: chạy TuvungSyncAppSetup.exe (bộ cài) hoặc .\dist-app\TuvungSync.App.exe có sẵn trong repo.
 4. Mở app từ tray, điền SupabaseDbUrl (Session pooler 5432) + LocalDbUrl, bấm "Lưu cấu hình".
 5. Chọn lịch (mỗi N giờ hoặc giờ cố định + thứ), tick "Khởi động cùng Windows" nếu muốn.
 6. Bấm "Đồng bộ ngay" → log báo "Đồng bộ xong", có file .dump trong thư mục backup.
