@@ -79,22 +79,28 @@ Monorepo for a Chinese vocabulary app: `frontend/` is a Vite + React 19 + TypeSc
 `.opencode/agents/analysis.md` (`mode: all`) là agent **chỉ đọc**: khi người dùng yêu cầu phát triển tính năng, nó phân tích yêu cầu nghiệp vụ + kiến trúc trước khi sửa code.
 
 - Nguồn bối cảnh: `docs/SAD.md` (kiến trúc hiện trạng) + `AGENTS.md` + phân rã codebase bằng **codegraph** (`codegraph_explore` / `codegraph explore`), không grep/đọc mã đã index.
-- Trả về báo cáo theo thứ tự: tóm tắt yêu cầu → nghiệp vụ (user story, tiêu chí chấp nhận) → kiến trúc liên quan → bản đồ codebase (`path:line`, call path, blast radius) → thiết kế đề xuất → kế hoạch triển khai → rủi ro → câu hỏi cần chốt → DoD.
-- Không sửa mã nguồn; chỉ được ghi báo cáo vào `docs/analysis/` khi được yêu cầu. Dùng agent chính khi cần hỏi lại, hoặc gọi subagent `analysis` trước khi giao việc code.
+- Trả về báo cáo theo thứ tự: tóm tắt yêu cầu → nghiệp vụ/UseCase (user story, tiêu chí chấp nhận) → hiện trạng kiến trúc/SAD delta → bản đồ codebase (`path:line`, call path, blast radius) → thiết kế đề xuất (Design) → kế hoạch triển khai → rủi ro → câu hỏi cần chốt → **bộ test cases** (`TC-01…`, có truy vết UC/AC, loại, ưu tiên P0/P1/P2, tiền điều kiện, bước, kết quả mong đợi) → DoD. Khi xuất file: báo cáo ở `docs/analysis/<YYYY-MM-DD>-<slug>.md` kèm file test cases tách riêng `docs/analysis/<YYYY-MM-DD>-<slug>-test-cases.md` cho `@qa-verification`.
+- Không sửa mã nguồn; chỉ được ghi báo cáo vào `docs/analysis/` khi được yêu cầu. Dùng agent chính khi cần hỏi lại, hoặc gọi subagent `analysis` trước khi giao việc code; bộ test cases nó sinh là đầu vào của `@qa-verification` sau khi `@development` code xong.
 
 ## Agent `development` (nhận requirement → plan → code)
 
 `.opencode/agents/development.md` (`mode: primary`) là agent chính cho mọi yêu cầu phát triển tính năng. Quy trình cố định, không bỏ bước:
 
 1. Nhận requirement, hỏi tối đa 3 câu nếu thiếu thông tin chặn.
-2. Gọi subagent `analysis`, gửi requirement nguyên văn + repo root, nhận báo cáo 9 mục.
-3. Chốt câu hỏi thiết kế với người dùng bằng `question`, ghi quyết định + giả định.
-4. Tạo/cập nhật **`plan/feature-<slug>-plan.md`** (slug không dấu, gạch ngang) với mục tiêu, hiện trạng `path:line`, thiết kế DB/API/UI, bảng thay đổi theo file, checklist thứ tự thực hiện, kiểm chứng, rủi ro, DoD, nhật ký. **Không sửa source trước khi plan tồn tại.**
-5. Generate code đúng thứ tự SQL → backend → frontend → docs; trước mỗi khu vực dùng `codegraph_explore`; đánh dấu checkbox + ghi nhật ký sau mỗi bước; lệch plan phải ghi lý do vào plan trước.
-6. Kiểm chứng: chạy lint nếu repo có (không có thì ghi rõ "repo không có lint"), `npm run typecheck` + `npm run build`; chỉ khi đều đạt mới hỏi tiếp bước 7. Rà DoD, cập nhật `AGENTS.md` / `docs/SAD.md` nếu kiến trúc đổi, báo cáo việc cần làm tay (chạy SQL, env, deploy).
-7. Hỏi người dùng commit/push hay không bằng `question` (Commit + push / Chỉ commit local / Chưa commit); chỉ commit/push khi user đồng ý rõ trong phiên đó — khi commit chỉ stage file của feature hiện tại, không gom thay đổi cũ chưa commit của feature khác.
+2. Tạo plan/break task trong **`plan/feature-<slug>-plan.md`** (slug không dấu, gạch ngang) từ tài liệu phân tích của `@analysis` (SAD delta + UseCase + Design + bộ test cases) với mục tiêu, hiện trạng `path:line`, thiết kế DB/API/UI, bảng thay đổi theo file, checklist thứ tự thực hiện, kiểm chứng, rủi ro, DoD, nhật ký. **Không sửa source trước khi plan tồn tại.**
+3. Generate code đúng thứ tự SQL → backend → frontend → docs; trước mỗi khu vực dùng `codegraph_explore`; đánh dấu checkbox + ghi nhật ký sau mỗi bước; lệch plan phải ghi lý do vào plan trước.
+4. Verify: chạy lint nếu repo có (không có thì ghi rõ "repo không có lint"), `npm run typecheck` + `npm run build`; chỉ khi đều đạt mới hỏi tiếp bước 5. Rà DoD, cập nhật `AGENTS.md` / `docs/SAD.md` nếu kiến trúc đổi, báo cáo việc cần làm tay (chạy SQL, env, deploy), và gợi ý người dùng gọi `@qa-verification` chạy bộ test cases (**không tự gọi** subagent QA, không tự kết luận QA pass).
+5. Hỏi người dùng commit/push hay không bằng `question` (Commit + push / Chỉ commit local / Chưa commit); chỉ commit/push khi user đồng ý rõ trong phiên đó — khi commit chỉ stage file của feature hiện tại, không gom thay đổi cũ chưa commit của feature khác.
 
 Trong quá trình code, agent tuân thủ đầy đủ quy ước trong file này (MUI, `apiClient`, `requireAuth`/`requireAdmin`, không Supabase ở frontend, `upsertLesson()` ngay, key `ownerId:id`, UI tiếng Việt, không tự chạy SQL/commit).
+
+## Agent `qa-verification` (chạy test cases từ `@analysis`)
+
+`.opencode/agents/qa-verification.md` (`mode: all`, chỉ được ghi báo cáo vào `docs/qa/`, không sửa code sản phẩm) thực thi bộ test cases do `@analysis` sinh (`docs/analysis/<YYYY-MM-DD>-<slug>-test-cases.md`, hoặc mục Test cases trong báo cáo analysis; fallback từ DoD trong plan chỉ khi người dùng đồng ý rõ):
+
+- Phân loại từng TC theo cách chạy (auto-build `typecheck`/`build`, auto-API qua backend local, inspect-code bằng codegraph, manual-UI), chạy vòng tự động trước rồi từng TC theo P0 → P1 → P2.
+- Trả báo cáo đúng thứ tự: phạm vi + nguồn test cases → môi trường/lệnh đã chạy → bảng kết quả từng TC (`Pass`/`Fail`/`Blocked`/`Chờ test tay` kèm bằng chứng) → chi tiết Fail (chỉ mô tả, bug chuyển cho `@development` sửa) → việc cần làm tay/cung cấp điều kiện → kết luận `PASS` / `PASS CÓ ĐIỀU KIỆN` / `FAIL/BLOCKED`.
+- Không sửa code/test case, không chạy SQL, không commit/push/deploy; repo không có lint/test runner nên không bịa “đã test” ngoài lệnh đã chạy thật + bằng chứng từng TC. Thiếu bộ test cases → dừng và gợi ý chạy `@analysis` trước.
 
 ## Runtime external dependencies (no keys, trừ TTS tuỳ chọn)
 
