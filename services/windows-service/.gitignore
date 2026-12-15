@@ -1,16 +1,13 @@
-# Build output (sinh lại bằng Publish.ps1)
+# Build output (sinh lại bằng Publish-App.ps1)
 bin/
 obj/
 publish/
-
-# dist\ chứa exe đóng gói sẵn (được theo dõi) + appsettings.example.json;
-# config thật / backups / log trong dist vẫn bị ignore bởi các mẫu dưới.
-dist/appsettings.json
-dist/backups/
+dist-app/
+installer/
 
 # Config thật chứa SUPABASE_DB_URL (mật khẩu DB) — chỉ giữ file mẫu *.example
 appsettings.json
 
-# Runtime của service khi chạy thử local
+# Runtime của app khi chạy thử local
 backups/
 *.log

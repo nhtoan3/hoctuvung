@@ -1,0 +1,95 @@
+<Window x:Class="TuvungSync.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tuvung Sync — cấu hình đồng bộ"
+        Width="780"
+        Height="680"
+        MinWidth="700"
+        MinHeight="580">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="14">
+      <TextBlock FontSize="18" FontWeight="SemiBold" Text="Tuvung Sync — chạy nền và đồng bộ Supabase về Postgres local" />
+      <TextBlock Margin="0,4,0,10" TextWrapping="Wrap"
+                 Text="App không có tài khoản đăng nhập riêng. Đóng cửa sổ sẽ thu xuống khay hệ thống và vẫn chạy nền theo lịch đã đặt." />
+      <TextBlock Text="File cấu hình:" FontWeight="SemiBold" />
+      <TextBlock x:Name="ConfigPathText" Margin="0,2,0,12" TextWrapping="Wrap" />
+
+      <GroupBox Header="Kết nối dữ liệu" Padding="10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="170" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,4" Text="SupabaseDbUrl (5432):" />
+          <PasswordBox x:Name="SupabasePassword" Grid.Row="0" Grid.Column="1" Margin="0,2" />
+
+          <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,4" Text="LocalDbUrl:" />
+          <TextBox x:Name="LocalDbText" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,4" Text="Thư mục pg_* (PgBin):" />
+          <TextBox x:Name="PgBinText" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,4" Text="Thư mục backup:" />
+          <TextBox x:Name="BackupDirText" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+
+          <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,4" Text="Giữ số bản dump:" />
+          <TextBox x:Name="KeepText" Grid.Row="4" Grid.Column="1" Margin="0,2" Width="120" HorizontalAlignment="Left" />
+        </Grid>
+      </GroupBox>
+
+      <GroupBox Header="Lịch đồng bộ" Padding="10" Margin="0,12,0,0">
+        <StackPanel>
+          <RadioButton x:Name="IntervalRadio" Content="Mỗi N giờ" GroupName="ScheduleMode" />
+          <StackPanel Orientation="Horizontal" Margin="24,4,0,8">
+            <TextBlock Text="Số giờ một lần:" VerticalAlignment="Center" />
+            <TextBox x:Name="IntervalHoursText" Width="90" Margin="8,0,0,0" />
+          </StackPanel>
+
+          <RadioButton x:Name="FixedRadio" Content="Vào các giờ cố định" GroupName="ScheduleMode" />
+          <StackPanel Margin="24,4,0,0">
+            <TextBlock Text="Các giờ (HH:mm, cách nhau bởi dấu phẩy):" />
+            <TextBox x:Name="ScheduleTimesText" Margin="0,4,0,8" ToolTip="Ví dụ: 02:00, 14:30" />
+            <TextBlock Text="Áp dụng các ngày:" />
+            <WrapPanel Margin="0,4,0,8">
+              <CheckBox x:Name="DayMon" Content="Thứ 2" Margin="0,0,12,0" />
+              <CheckBox x:Name="DayTue" Content="Thứ 3" Margin="0,0,12,0" />
+              <CheckBox x:Name="DayWed" Content="Thứ 4" Margin="0,0,12,0" />
+              <CheckBox x:Name="DayThu" Content="Thứ 5" Margin="0,0,12,0" />
+              <CheckBox x:Name="DayFri" Content="Thứ 6" Margin="0,0,12,0" />
+              <CheckBox x:Name="DaySat" Content="Thứ 7" Margin="0,0,12,0" />
+              <CheckBox x:Name="DaySun" Content="Chủ nhật" />
+            </WrapPanel>
+          </StackPanel>
+
+          <CheckBox x:Name="RunOnStartCheck" Content="Chạy ngay một lượt khi app khởi động" Margin="0,6,0,0" />
+          <CheckBox x:Name="RunMissedCheck" Content="Chạy bù nếu lỡ mốc giờ khi máy ngủ/tắt" Margin="0,4,0,0" />
+          <CheckBox x:Name="AutostartCheck" Content="Khởi động cùng Windows và chạy nền ở khay hệ thống" Margin="0,10,0,0"
+                    Checked="AutostartCheck_Changed" Unchecked="AutostartCheck_Changed" />
+        </StackPanel>
+      </GroupBox>
+
+      <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+        <Button x:Name="SaveButton" Content="Lưu cấu hình" Width="140" Margin="0,0,8,0" Click="SaveButton_Click" />
+        <Button x:Name="RunNowButton" Content="Đồng bộ ngay" Width="140" Margin="0,0,8,0" Click="RunNowButton_Click" />
+        <Button x:Name="OpenBackupsButton" Content="Mở thư mục backup" Width="170" Margin="0,0,8,0" Click="OpenBackupsButton_Click" />
+        <Button x:Name="HideButton" Content="Thu xuống tray" Width="140" Click="HideButton_Click" />
+      </StackPanel>
+
+      <TextBlock x:Name="NextRunText" Margin="0,12,0,2" FontWeight="SemiBold" />
+      <TextBlock x:Name="LastResultText" Margin="0,0,0,8" />
+
+      <TextBlock Text="Log gần nhất (service-sync.log):" FontWeight="SemiBold" />
+      <TextBox x:Name="LogText" Height="150" Margin="0,4,0,0" IsReadOnly="True"
+               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+               FontFamily="Consolas" FontSize="12" />
+    </StackPanel>
+  </ScrollViewer>
+</Window>

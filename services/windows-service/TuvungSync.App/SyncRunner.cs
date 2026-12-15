@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
-namespace TuvungSyncService;
+namespace TuvungSync.App;
 
 /// <summary>
 /// Một lượt đồng bộ: pg_dump Supabase -> verify (pg_restore --list + .sha256) ->

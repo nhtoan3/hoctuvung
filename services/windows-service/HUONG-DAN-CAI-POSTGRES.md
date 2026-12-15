@@ -1,12 +1,12 @@
-# Hướng dẫn cài PostgreSQL trên Windows — cho Tuvung Sync Service
+# Hướng dẫn cài PostgreSQL trên Windows — cho Tuvung Sync
 
-> Mục đích: cài **PostgreSQL native trên Windows** để Windows Service đồng bộ
-> dữ liệu từ Supabase về. Service cần đúng 4 thứ từ Postgres:
+> Mục đích: cài **PostgreSQL native trên Windows** để Tuvung Sync (WPF app chạy nền) đồng bộ
+> dữ liệu từ Supabase về. App cần đúng 4 thứ từ Postgres:
 >
 > 1. Server đang chạy ở `localhost:5432`.
 > 2. Bộ công cụ dòng lệnh `pg_dump.exe` / `pg_restore.exe` / `psql.exe`.
 > 3. Một database đích tên `tuvung_restore` (app tự tạo được nếu thiếu, nhưng nên tạo trước).
-> 4. Mật khẩu của user `postgres` để điền vào `LocalDbUrl` trong `dist\appsettings.json`.
+> 4. Mật khẩu của user `postgres` để điền vào `LocalDbUrl` trong file cấu hình app đang dùng.
 >
 > Cài xong phần này quay lại [HUONG-DAN-CAI-DAT.md](HUONG-DAN-CAI-DAT.md) để điền cấu hình và chạy thử.
 
@@ -194,8 +194,8 @@ Cách chuẩn của PostgreSQL (làm cẩn thận, xong là đổi lại file c�
 
 6. **Dừng dịch vụ**, sửa `pg_hba.conf` trở lại đúng như trước (khôi phục đoạn `scram-sha-256`/`md5`),
    rồi Start dịch vụ lại. Bước này không được bỏ qua — để `trust` là lỗ hổng bảo mật.
-7. Cập nhật mật khẩu mới vào `LocalDbUrl` trong `dist\appsettings.json` (mục 5)
-   rồi Restart Windows Service đồng bộ.
+7. Cập nhật mật khẩu mới vào `LocalDbUrl` trong file cấu hình của app (mục 5),
+   lưu lại trong app rồi bấm **Đồng bộ ngay** để kiểm tra.
 
 ---
 
@@ -205,7 +205,7 @@ Control Panel → Programs → **PostgreSQL <version>** → Uninstall.
 Bộ gỡ thường hỏi có xoá thư mục data không:
 
 - Chọn xoá data nếu muốn cài lại từ đầu và không cần dữ liệu local cũ.
-- Giữ data nếu định cài lại đúng thư mục đó — nhưng service đồng bộ sẽ nạp lại
+- Giữ data nếu định cài lại đúng thư mục đó — nhưng app đồng bộ sẽ nạp lại
   dữ liệu mới nhất từ Supabase ở lượt chạy sau nên mất data local không phải thảm hoạ.
 
 Sau khi gỡ, thư mục `C:\Program Files\PostgreSQL\<version>` còn sót thì xoá tay mới cài lại sạch.
