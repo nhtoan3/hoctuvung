@@ -5,11 +5,14 @@
 // Moi chang la mot phien `opencode run --agent <agent> --format json --standalone`;
 // script parse JSONL de lay sessionID (noi phien development cac pha) va text cuoi.
 //
-// Chon model: --preset inherit|fast|balanced|quality, ghi de bang
-// --model-memory / --model-analysis / --model-development / --model-qa-verification
-// hoac --model chung. Khong truyen model = ke thua model cua phien (opencode run mac dinh).
-// Preset resolve tier tu `opencode models`, in bang phan cong truoc khi chay de minh bach;
-// khong tim thay tier thi ke thua va bao ro.
+// Chon model mac dinh theo agent (khi khong ghi de bang --model*):
+// - analysis: uu tien deepseek/deepseek-flash, het token/loi thi fallback cac model
+//   free cua OpenCode (opencode/*-free) theo thu tu trong danh sach `opencode models`.
+// - development + qa-verification: dung model free cua OpenRouter
+//   (openrouter/openrouter/free truoc, roi cac model OpenRouter co hau to :free).
+// - memory: theo --preset inherit|fast|balanced|quality nhu truoc; khong chon preset
+//   thi ke thua model cua phien. Ghi de luon bang --model-memory / --model-analysis /
+//   --model-development / --model-qa-verification hoac --model chung.
 //
 // Memory gate: plugin memory-gate chi mien cho phien agent=memory va phien subagent
 // in-flight; cac phien CLI top-level se bi chan tool dau tien. Vi vay pipeline luon
@@ -48,10 +51,13 @@ const HELP = [
   'Tuy chon:',
   '  --slug <slug>                 Slug tinh nang (mac dinh tu suy tu muc tieu, toi da 6 tu)',
   '  --preset <inherit|fast|balanced|quality>',
-  '                                Preset model theo vai tro (mac dinh inherit = ke thua phien)',
-  '  --model <provider/model>      Model chung cho moi agent',
+  '                                Preset model cho memory (mac dinh inherit = ke thua phien);',
+  '                                analysis/development/qa-verification co mac dinh free rieng ben duoi',
+  '  --model <provider/model>      Model chung cho moi agent (ghi de mac dinh free)',
   '  --model-memory / --model-analysis / --model-development / --model-qa-verification <provider/model>',
-  '                                Ghi de model rieng cho tung agent (uu tien hon preset)',
+  '                                Ghi de model rieng cho tung agent (uu tien cao nhat)',
+  '  Mac dinh free: analysis = deepseek/deepseek-flash, fallback opencode/*-free;',
+  '                 development + qa-verification = openrouter/openrouter/free, fallback OpenRouter *:free',
   '  --list-models                 In danh sach model tu "opencode models" roi thoat',
   '  --non-interactive | --yes     Khong hoi cong chot: tu duyet thiet ke/plan,',
   '                                QA theo --qa-writes, commit theo --commit',
@@ -166,9 +172,72 @@ async function getAvailableModels(root) {
 
 const FAST_RE = /mini|flash|lite|haiku|nano|small|fast|tiny/i;
 const STRONG_RE = /(^|[._/-])(opus|sonnet|pro|max|large)([._/-]|$)|qwq|reasoner/i;
+const ANALYSIS_PREFERRED_MODEL = 'deepseek/deepseek-flash';
+const OPENROUTER_FREE_PREFERRED = 'openrouter/openrouter/free';
 
 function pickTier(models, re) {
   return models.find((m) => re.test(m)) || null;
+}
+
+function uniqueModels(list) {
+  return [...new Set(list.filter(Boolean))];
+}
+
+function providerOf(model) {
+  return String(model).split('/')[0] || '';
+}
+
+function nameOf(model) {
+  const text = String(model);
+  const i = text.indexOf('/');
+  return i >= 0 ? text.slice(i + 1) : text;
+}
+
+function openCodeFreeCandidates(available) {
+  const preferred = [
+    'opencode/deepseek-v4.1-flash-free',
+    'opencode/muse-ember-1.1-free',
+    'opencode/mimo-v2.6-flash-free',
+    'opencode/hy4-flash-free',
+    'opencode/flint-v1.1-free',
+    'opencode/iceman-free',
+    'opencode/nemotron-3.5-lightning-free',
+    'opencode/nemotron-3.5-super-vl-free',
+    'opencode/subq-savant-1.4-free',
+    'opencode/tidepool-alpha-free',
+  ];
+  const fromList = available.filter((m) => providerOf(m) === 'opencode' && /free/i.test(nameOf(m)));
+  if (!available.length) return uniqueModels([...preferred, ...fromList]);
+  return uniqueModels([...preferred.filter((m) => available.includes(m)), ...fromList]);
+}
+
+function openRouterFreeCandidates(available) {
+  const preferred = [
+    OPENROUTER_FREE_PREFERRED,
+    'openrouter/z-ai/glm-5.3:free',
+    'openrouter/meta/muse-ember-1.1:free',
+    'openrouter/recursive/flint-v1.1:free',
+    'openrouter/nvidia/nemotron-3.5-lightning:free',
+    'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
+    'openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'openrouter/google/gemma-4-31b-it:free',
+    'openrouter/google/gemma-4-26b-a4b-it:free',
+    'openrouter/liquid/lfm-3-1.7b:free',
+    'openrouter/scaledown/toolcall:free',
+  ];
+  const fromList = available.filter((m) => {
+    const name = nameOf(m);
+    return providerOf(m) === 'openrouter' && (name === 'openrouter/free' || name.endsWith(':free'));
+  });
+  if (!available.length) return uniqueModels([...preferred, ...fromList]);
+  return uniqueModels([...preferred.filter((m) => available.includes(m)), ...fromList]);
+}
+
+function analysisCandidates(available) {
+  const first = available.length
+    ? (available.includes(ANALYSIS_PREFERRED_MODEL) ? [ANALYSIS_PREFERRED_MODEL] : [])
+    : [ANALYSIS_PREFERRED_MODEL];
+  return uniqueModels([...first, ...openCodeFreeCandidates(available)]);
 }
 
 function resolveModels(opts, available) {
@@ -181,32 +250,49 @@ function resolveModels(opts, available) {
     return found;
   };
   const table = {};
+  const candidates = {};
   for (const agent of AGENTS) {
-    const specific = opts['model' + agent.split('-').map((s) => s[0].toUpperCase() + s.slice(1)).join('')];
-    if (specific) { table[agent] = specific; continue; }
-    if (opts.model) { table[agent] = opts.model; continue; }
-    if (preset === 'inherit') { table[agent] = null; continue; }
-    if (preset === 'fast') table[agent] = agent === 'development' ? null : tierFor('fast');
-    else if (preset === 'balanced') table[agent] = agent === 'memory' ? tierFor('fast') : null;
-    else if (preset === 'quality') {
-      if (agent === 'memory') table[agent] = tierFor('fast');
-      else if (agent === 'analysis' || agent === 'development') table[agent] = tierFor('strong');
-      else table[agent] = null;
-    } else {
-      table[agent] = null;
+    const specificKey = 'model' + agent.split('-').map((s) => s[0].toUpperCase() + s.slice(1)).join('');
+    const specific = opts[specificKey];
+    let chain = [];
+    if (specific) {
+      chain = [specific];
+    } else if (opts.model) {
+      chain = [opts.model];
+    } else if (agent === 'analysis') {
+      chain = analysisCandidates(available);
+    } else if (agent === 'development' || agent === 'qa-verification') {
+      chain = openRouterFreeCandidates(available);
+    } else if (agent === 'memory') {
+      if (preset === 'fast' || preset === 'balanced' || preset === 'quality') chain = [tierFor('fast')];
     }
+    chain = uniqueModels(chain);
+    if (!chain.length && !specific && !opts.model && agent !== 'memory') {
+      notes.push('khong thay model free phu hop cho ' + agent + ' -> ke thua phien');
+    }
+    candidates[agent] = chain;
+    table[agent] = chain[0] || null;
   }
-  return { table, notes };
+  return { table, candidates, notes };
 }
 
-function validateModels(opts, table, available) {
+function validateModels(opts, resolved, available) {
   if (!available.length) return;
+  const tables = [];
+  if (resolved && resolved.table) tables.push(resolved.table);
+  if (resolved && resolved.candidates) tables.push(resolved.candidates);
+  if (!tables.length && resolved) tables.push(resolved);
   const knownBase = new Set(available.map((m) => m.split('#')[0]));
-  for (const [agent, model] of Object.entries(table)) {
-    if (!model) continue;
-    const base = model.split('#')[0];
-    if (!knownBase.has(base) && !available.includes(model)) {
-      throw new Error('Model cho ' + agent + ' khong co trong danh sach: ' + model + ' (chay --list-models de xem ID hop le)');
+  for (const table of tables) {
+    for (const [agent, value] of Object.entries(table)) {
+      const models = Array.isArray(value) ? value : [value];
+      for (const model of models) {
+        if (!model) continue;
+        const base = model.split('#')[0];
+        if (!knownBase.has(base) && !available.includes(model)) {
+          throw new Error('Model cho ' + agent + ' khong co trong danh sach: ' + model + ' (chay --list-models de xem ID hop le)');
+        }
+      }
     }
   }
   void opts;
@@ -241,39 +327,101 @@ function parseRunJsonl(raw) {
   return { sessionId, finalText, toolErrors };
 }
 
+function isModelFallbackFailure({ stdout, stderr, parsed, code, timedOut }) {
+  if (code === 0 && !timedOut) return false;
+  const haystack = [stdout, stderr, parsed.finalText, (parsed.toolErrors || []).join('\n')].join('\n');
+  if (!parsed.finalText && haystack.trim()) return true;
+  return /quota|rate.?limit|too many requests|\b429\b|\b401\b|\b403\b|unauthorized|forbidden|invalid api key|api key.*invalid|insufficient|credit|balance|token.*(?:exhaust|expired|limit|quota)|model.*(?:not found|unavailable|does not exist|not available)|no available model|overloaded|service unavailable|bad gateway|\b502\b|\b503\b/i.test(haystack);
+}
+
 async function runStage(ctx, { label, agent, prompt, sessionId }) {
-  const model = ctx.models[agent] || null;
-  const args = ['run', '--agent', agent, '--format', 'json', '--standalone'];
-  if (!ctx.opts.noAuto) args.push('--auto');
-  if (model) args.push('--model', model);
-  if (sessionId) args.push('--session', sessionId);
-  args.push('--title', 'orch:' + ctx.slug + ':' + label, prompt);
-  const env = { ...process.env };
-  if (agent !== 'memory' && !ctx.opts.keepMemoryGuard) env.MEMORY_GUARD = 'off';
-  const bin = process.env.OPENCODE_BIN || 'opencode';
-  log('[' + label + '] opencode run --agent ' + agent + (model ? ' --model ' + model : ' (ke thua model phien)') + (sessionId ? ' --session ' + sessionId : ''));
-  const started = Date.now();
-  const r = await spawnCapture(bin, args, { cwd: ctx.root, env, timeoutMs: ctx.opts.timeoutMs || 0 });
-  const parsed = parseRunJsonl(r.stdout);
-  const durationMs = Date.now() - started;
-  const text = parsed.finalText || '(khong trich duoc text cuoi tu JSONL; xem raw)';
-  const outPath = path.join(ctx.runDir, label + '.md');
-  const rawPath = path.join(ctx.runDir, label + '.jsonl');
-  const metaPath = path.join(ctx.runDir, label + '.meta.json');
-  await writeFile(outPath, text + '\n', 'utf8');
-  await writeFile(rawPath, r.stdout, 'utf8');
-  await writeFile(metaPath, JSON.stringify({
-    label, agent, model: model || 'inherit', sessionId: sessionId || parsed.sessionId,
-    exitCode: r.code, timedOut: r.timedOut, durationMs,
-    toolErrors: parsed.toolErrors, stderrTail: r.stderr.slice(-2000),
-  }, null, 2), 'utf8');
-  log('[' + label + '] exit=' + r.code + (r.timedOut ? ' TIMEOUT' : '') + ' session=' + (parsed.sessionId || sessionId || '?') + ' (' + Math.round(durationMs / 1000) + 's) -> ' + path.relative(ctx.root, outPath));
-  if (parsed.toolErrors.length) log('[' + label + '] canh bao: ' + parsed.toolErrors.length + ' tool bi loi (chi tiet trong meta.json)');
-  return {
-    ok: r.code === 0 && !r.timedOut,
-    text, sessionId: parsed.sessionId || sessionId || null,
-    outPath, exitCode: r.code, toolErrors: parsed.toolErrors,
-  };
+  const candidates = (ctx.modelCandidates && ctx.modelCandidates[agent]) || (ctx.models[agent] ? [ctx.models[agent]] : [null]);
+  const chains = candidates.length ? candidates : [null];
+  let currentSessionId = sessionId || null;
+  let finalResult = null;
+  const attempts = [];
+
+  for (let attemptIdx = 0; attemptIdx < chains.length; attemptIdx++) {
+    const model = chains[attemptIdx] || null;
+    const attemptLabel = chains.length > 1 ? label + '-attempt' + (attemptIdx + 1) : label;
+    const args = ['run', '--agent', agent, '--format', 'json', '--standalone'];
+    if (!ctx.opts.noAuto) args.push('--auto');
+    if (model) args.push('--model', model);
+    if (currentSessionId) args.push('--session', currentSessionId);
+    args.push('--title', 'orch:' + ctx.slug + ':' + label, prompt);
+    const env = { ...process.env };
+    if (agent !== 'memory' && !ctx.opts.keepMemoryGuard) env.MEMORY_GUARD = 'off';
+    const bin = process.env.OPENCODE_BIN || 'opencode';
+    log('[' + label + '] opencode run --agent ' + agent + (model ? ' --model ' + model : ' (ke thua model phien)') + (currentSessionId ? ' --session ' + currentSessionId : '') + (chains.length > 1 ? ' (attempt ' + (attemptIdx + 1) + '/' + chains.length + ')' : ''));
+    const started = Date.now();
+    const r = await spawnCapture(bin, args, { cwd: ctx.root, env, timeoutMs: ctx.opts.timeoutMs || 0 });
+    const parsed = parseRunJsonl(r.stdout);
+    const durationMs = Date.now() - started;
+    const text = parsed.finalText || '(khong trich duoc text cuoi tu JSONL; xem raw)';
+    const attemptSessionId = parsed.sessionId || currentSessionId || null;
+    const attempt = {
+      attempt: attemptIdx + 1,
+      model: model || 'inherit',
+      exitCode: r.code,
+      timedOut: r.timedOut,
+      durationMs,
+      sessionId: attemptSessionId,
+      ok: r.code === 0 && !r.timedOut,
+      toolErrors: parsed.toolErrors,
+    };
+    attempts.push(attempt);
+
+    const outPath = path.join(ctx.runDir, attemptLabel + '.md');
+    const rawPath = path.join(ctx.runDir, attemptLabel + '.jsonl');
+    const metaPath = path.join(ctx.runDir, attemptLabel + '.meta.json');
+    await writeFile(outPath, text + '\n', 'utf8');
+    await writeFile(rawPath, r.stdout, 'utf8');
+    await writeFile(metaPath, JSON.stringify({
+      label, attemptLabel, agent, model: model || 'inherit',
+      sessionId: attemptSessionId, exitCode: r.code, timedOut: r.timedOut,
+      durationMs, toolErrors: parsed.toolErrors, attempts,
+      stderrTail: r.stderr.slice(-2000),
+    }, null, 2), 'utf8');
+    log('[' + attemptLabel + '] exit=' + r.code + (r.timedOut ? ' TIMEOUT' : '') + ' session=' + (attemptSessionId || '?') + ' (' + Math.round(durationMs / 1000) + 's) -> ' + path.relative(ctx.root, outPath));
+    if (parsed.toolErrors.length) log('[' + attemptLabel + '] canh bao: ' + parsed.toolErrors.length + ' tool bi loi (chi tiet trong meta.json)');
+
+    finalResult = {
+      ok: attempt.ok,
+      text,
+      sessionId: attemptSessionId,
+      model: model || 'inherit',
+      attemptedModel: model,
+      attempts: [...attempts],
+      rawStdout: r.stdout,
+      stderrTail: r.stderr.slice(-2000),
+      attemptLabel,
+      outPath,
+      exitCode: r.code,
+      toolErrors: parsed.toolErrors,
+    };
+    currentSessionId = attemptSessionId;
+
+    if (attempt.ok) break;
+    if (attemptIdx >= chains.length - 1) break;
+    if (!isModelFallbackFailure({ stdout: r.stdout, stderr: r.stderr, parsed, code: r.code, timedOut: r.timedOut })) break;
+    log('[' + label + '] model ' + (model || 'inherit') + ' loi/token het kha dung -> thu model fallback: ' + chains[attemptIdx + 1]);
+  }
+
+  if (finalResult && chains.length > 1 && finalResult.attemptLabel !== label) {
+    const finalOutPath = path.join(ctx.runDir, label + '.md');
+    const finalRawPath = path.join(ctx.runDir, label + '.jsonl');
+    const finalMetaPath = path.join(ctx.runDir, label + '.meta.json');
+    await writeFile(finalOutPath, finalResult.text + '\n', 'utf8');
+    await writeFile(finalRawPath, finalResult.rawStdout, 'utf8');
+    await writeFile(finalMetaPath, JSON.stringify({
+      label, agent, model: finalResult.model, sessionId: finalResult.sessionId,
+      exitCode: finalResult.exitCode, attempts: finalResult.attempts,
+      toolErrors: finalResult.toolErrors, stderrTail: finalResult.stderrTail,
+    }, null, 2), 'utf8');
+    finalResult.outPath = finalOutPath;
+    finalResult.attemptLabel = label;
+  }
+  return finalResult;
 }
 
 function makePrompter(opts) {
@@ -375,22 +523,26 @@ async function main(argv) {
   let resolved;
   try {
     resolved = resolveModels(opts, available);
-    validateModels(opts, resolved.table, available);
+    validateModels(opts, resolved, available);
   } catch (e) { console.error('LOI: ' + e.message); return 2; }
 
-  const ctx = { root, slug, opts, models: resolved.table, runDir };
+  const ctx = { root, slug, opts, models: resolved.table, modelCandidates: resolved.candidates, runDir };
   const prompter = makePrompter(opts);
   const decisions = [];
   const stages = [];
   const record = (label, agent, result, note) => {
-    stages.push({ label, agent, model: resolved.table[agent] || 'inherit', ok: result ? result.ok : null, out: result ? path.relative(root, result.outPath) : null, note: note || '' });
+    stages.push({ label, agent, model: (result && result.model) || resolved.table[agent] || 'inherit', ok: result ? result.ok : null, out: result ? path.relative(root, result.outPath) : null, note: note || '' });
   };
 
   log('=== ORCHESTRATOR (code-first) ===');
   log('Muc tieu: ' + opts.feature);
   log('Slug: ' + slug + ' | preset: ' + opts.preset + ' | che do: ' + (opts.nonInteractive ? 'non-interactive' : 'interactive'));
   log('Bang model:');
-  for (const a of AGENTS) log('  ' + a + ' -> ' + (resolved.table[a] || 'ke thua phien'));
+  for (const a of AGENTS) {
+    const chain = resolved.candidates[a] || [];
+    const display = chain.length ? chain[0] + (chain.length > 1 ? ' (fallback: ' + chain.slice(1).join(', ') + ')' : '') : 'ke thua phien';
+    log('  ' + a + ' -> ' + display);
+  }
   for (const n of resolved.notes) log('  ghi chu: ' + n);
   log('Thu muc artefact: ' + path.relative(root, runDir));
 
@@ -417,7 +569,9 @@ async function main(argv) {
     ];
     log('=== DRY RUN (khong goi agent) ===');
     for (const [label, agent, desc] of preview) {
-      log('  ' + label.padEnd(24) + ' ' + agent.padEnd(18) + ' model=' + (agent === '-' ? '-' : resolved.table[agent] || 'ke thua phien') + ' | ' + desc);
+      const chain = agent === '-' ? [] : (resolved.candidates[agent] || []);
+      const modelDisplay = agent === '-' ? '-' : (chain.length ? chain[0] + (chain.length > 1 ? ' (+' + (chain.length - 1) + ' fallback)' : '') : 'ke thua phien');
+      log('  ' + label.padEnd(24) + ' ' + agent.padEnd(18) + ' model=' + modelDisplay + ' | ' + desc);
     }
     log('Artefact se ghi vao: ' + rel(runDir));
     await finish(ctx, stages, decisions, planFile, 'DRY_RUN', 0, {});
