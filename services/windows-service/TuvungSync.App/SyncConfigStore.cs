@@ -70,9 +70,6 @@ public sealed class SyncConfigStore
             root = new JsonObject();
         }
 
-        root["Logging"] ??= JsonNode.Parse(
-            """{"LogLevel":{"Default":"Information","Microsoft.Hosting.Lifetime":"Information"}}""");
-
         root["Sync"] = JsonSerializer.SerializeToNode(options.NormalizeDefaults(), SerializerOptions);
 
         var tmpPath = ConfigPath + ".tmp";

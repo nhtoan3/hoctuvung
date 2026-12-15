@@ -10,6 +10,9 @@
     <RootNamespace>TuvungSync.App</RootNamespace>
     <AssemblyName>TuvungSync.App</AssemblyName>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WPF + self-contained single-file cần nhúng native libs để giải nén khi chạy. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>

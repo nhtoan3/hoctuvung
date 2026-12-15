@@ -36,7 +36,7 @@ các nhãn nút trong hướng dẫn này theo đúng chữ trên màn hình):
    - ☑ **pgAdmin 4** (nên có — dùng để xem dữ liệu sau khi đồng bộ)
    - ☐ **Stack Builder** (bỏ chọn cho nhẹ máy, không cần cho project này)
    - ☑ **Command Line Tools** (bắt buộc — chứa `pg_dump.exe`, `pg_restore.exe`, `psql.exe`
-     mà service dùng để kéo dữ liệu)
+     mà app dùng để kéo dữ liệu)
 4. **Data Directory**: giữ mặc định `C:\Program Files\PostgreSQL\<version>\data` → **Next**.
    Đây là nơi cất toàn bộ dữ liệu local; đừng xoá thư mục này sau khi cài.
 5. **Password**: đặt mật khẩu cho tài khoản siêu quản trị `postgres` rồi nhập lại lần nữa → **Next**.
@@ -50,7 +50,7 @@ các nhãn nút trong hướng dẫn này theo đúng chữ trên màn hình):
 8. **Ready to Install**: bấm **Install**, chờ chạy xong → **Finish**.
 9. Nếu installer hỏi chạy **Stack Builder**: chọn **Cancel/Skip** để bỏ qua (đã bỏ chọn ở bước 3).
 
-> Tường lửa Windows: Postgres mặc định chỉ nghe ở `localhost`, service đồng bộ chạy
+> Tường lửa Windows: Postgres mặc định chỉ nghe ở `localhost`, app đồng bộ chạy
 > cùng máy nên **không cần mở cổng tường lửa**. Nếu Windows hiện hộp hỏi quyền truy cập
 > mạng, không cần bấm Allow cho tính năng này.
 
@@ -61,7 +61,7 @@ các nhãn nút trong hướng dẫn này theo đúng chữ trên màn hình):
 1. Nhấn `Win + R`, gõ `services.msc`, Enter.
 2. Tìm dòng **postgresql-x64-…** (số là version đã cài):
    - *Status* phải là **Running**
-   - *Startup Type* là **Automatic** (tự chạy cùng Windows — đúng ý muốn đi kèm service đồng bộ)
+   - *Startup Type* là **Automatic** (tự chạy cùng Windows — cần thiết để Postgres sẵn sàng khi app đồng bộ)
 
 Nếu không thấy dịch vụ này: bộ cài chưa hoàn tất ở bước 1 — chạy lại file cài đặt.
 
@@ -94,7 +94,7 @@ CREATE DATABASE tuvung_restore;
 
 Thấy dòng `CREATE DATABASE` trả về là đạt. Gõ `\q` để thoát.
 
-> Service tự tạo được database này nếu thiếu, nhưng tạo trước giúp bước chạy thử
+> App tự tạo được database này nếu thiếu, nhưng tạo trước giúp bước chạy thử
 > trong HUONG-DAN-CAI-DAT dễ phân biệt lỗi cấu hình với lỗi thiếu DB.
 
 ---
@@ -122,7 +122,7 @@ Kiểm tra kết nối + database vừa tạo (sửa mật khẩu thật vào ch
 
 Lệnh trả về thông tin kết nối tới `tuvung_restore` là Postgres đã sẵn sàng.
 
-> **Không bắt buộc thêm PATH:** service tự dò `C:\Program Files\PostgreSQL\*\bin`
+> **Không bắt buộc thêm PATH:** app tự dò `C:\Program Files\PostgreSQL\*\bin`
 > nên không cần sửa biến môi trường. Nếu muốn gõ tắt `pg_dump` ở mọi PowerShell,
 > thêm thư mục bin vào **User PATH**: Control Panel → System → Advanced system settings →
 > Environment Variables → chọn `Path` (mục User) → Edit → New →
@@ -130,23 +130,27 @@ Lệnh trả về thông tin kết nối tới `tuvung_restore` là Postgres đ�
 
 ---
 
-## 5. Điền mật khẩu Postgres vào cấu hình service
+## 5. Điền mật khẩu Postgres vào cấu hình app
 
-Trong `services\windows-service\dist\appsettings.json`, trường `LocalDbUrl` phải dùng
-**đúng mật khẩu bước 1.5** và đúng cổng đã cài (mặc định 5432):
+Mở app **Tuvung Sync**, mục **Kết nối dữ liệu**, ô `LocalDbUrl` phải dùng **đúng mật khẩu
+bước 1.5** và đúng cổng đã cài (mặc định 5432):
 
-```json
-"LocalDbUrl": "postgresql://postgres:<MAT-KHAU-POSTGRES-CUA-BAN>@localhost:5432/tuvung_restore"
+```text
+postgresql://postgres:<MAT-KHAU-POSTGRES-CUA-BAN>@localhost:5432/tuvung_restore
 ```
 
-File mẫu để sẵn mật khẩu là `postgres` — chỉ đúng khi bạn đặt mật khẩu là `postgres`
-khi cài. Nếu đổi cổng lúc cài (mục 7), sửa cả số cổng trong chuỗi này cho khớp.
+Bấm **Lưu cấu hình** để app ghi vào file cấu hình (đường dẫn hiện ở dòng “File cấu hình”
+đầu cửa sổ). File mẫu để sẵn mật khẩu là `postgres` — chỉ đúng khi bạn đặt mật khẩu là
+`postgres` khi cài. Nếu đổi cổng lúc cài (mục 7), sửa cả số cổng trong chuỗi này cho khớp.
+
+> Nếu trên máy có biến môi trường `LOCAL_DB_URL`, giá trị đó **ghi đè** ô này khi chạy đồng bộ.
+> Gặp trường hợp sửa trong app mà không có tác dụng thì kiểm tra biến môi trường trước.
 
 ---
 
 ## 6. Kiểm chứng nhanh sau khi đồng bộ lần đầu
 
-Sau khi chạy thử service theo HUONG-DAN-CAI-DAT mục 6, kiểm tra dữ liệu đã về:
+Sau khi chạy thử app theo HUONG-DAN-CAI-DAT mục 6, kiểm tra dữ liệu đã về:
 
 ```powershell
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://postgres:<MAT-KHAU>@localhost:5432/tuvung_restore" -c "select count(*) from public.radicals;"
@@ -154,7 +158,8 @@ Sau khi chạy thử service theo HUONG-DAN-CAI-DAT mục 6, kiểm tra dữ li�
 
 Kết quả lớn hơn 0 (kỳ vọng 214 dòng thư viện bộ thủ) là Postgres + đồng bộ đều ổn.
 Số 0 hoặc lỗi bảng không tồn tại nghĩa là lượt đồng bộ chưa restore thành công —
-xem log `dist\backups\service-sync.log` và bảng lỗi trong HUONG-DAN-CAI-DAT mục 10.
+xem log `service-sync.log` trong thư mục backup của app (nút **Mở thư mục backup**)
+và bảng lỗi trong HUONG-DAN-CAI-DAT mục 9.
 
 ---
 
@@ -222,8 +227,8 @@ Sau khi gỡ, thư mục `C:\Program Files\PostgreSQL\<version>` còn sót thì 
 # 4. Kiểm tra:
 & "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" --version
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://postgres:<MAT-KHAU>@localhost:5432/tuvung_restore" -c "\conninfo"
-# 5. Điền mật khẩu thật vào LocalDbUrl trong dist\appsettings.json,
-#    rồi quay lại HUONG-DAN-CAI-DAT.md mục 6 để chạy thử service.
+# 5. Mở app Tuvung Sync, điền mật khẩu thật vào LocalDbUrl, bấm "Lưu cấu hình",
+#    rồi quay lại HUONG-DAN-CAI-DAT.md mục 6 để chạy thử.
 ```
 
-Xong phần này Postgres đã sẵn sàng làm "bãi chứa" cho dữ liệu Supabase được đồng bộ mỗi 6 giờ.
+Xong phần này Postgres đã sẵn sàng làm "bãi chứa" cho dữ liệu Supabase được đồng bộ theo lịch bạn đặt.

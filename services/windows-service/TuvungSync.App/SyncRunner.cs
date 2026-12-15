@@ -346,7 +346,7 @@ public sealed class SyncRunner(
         WriteFileLog("LỖI: " + message);
     }
 
-    // Log file cạnh các bản dump để tra cứu nhanh không cần mở Event Viewer.
+    // Log file cạnh các bản dump — cửa sổ app đọc lại đúng file này để hiển thị.
     private void WriteFileLog(string message)
     {
         try
@@ -360,7 +360,7 @@ public sealed class SyncRunner(
         }
         catch
         {
-            // Log file chỉ là tiện ích tra cứu phụ — ILogger/EventLog mới là nguồn chính.
+            // Log file chỉ là tiện ích tra cứu phụ — không để lỗi ghi log làm chết lượt đồng bộ.
         }
     }
 }

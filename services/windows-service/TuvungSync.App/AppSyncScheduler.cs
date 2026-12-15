@@ -27,6 +27,31 @@ public sealed class AppSyncScheduler
 
     public event Action? StatusChanged;
 
+    private string BackupDirFullPath =>
+        Path.IsPathRooted(_options.BackupDir)
+            ? _options.BackupDir
+            : Path.Combine(AppContext.BaseDirectory, _options.BackupDir);
+
+    private string LastRunStatePath => Path.Combine(BackupDirFullPath, "last-sync.txt");
+
+    private DateTime? _lastRun;
+    private bool _lastRunLoaded;
+
+    /// <summary>Mốc chạy thành công gần nhất (đọc một lần từ last-sync.txt, cập nhật sau mỗi lượt đạt).</summary>
+    public DateTime? LastSuccessfulRun
+    {
+        get
+        {
+            if (!_lastRunLoaded)
+            {
+                _lastRun = ReadLastRun();
+                _lastRunLoaded = true;
+            }
+
+            return _lastRun;
+        }
+    }
+
     public void Start(SyncOptions options) => UpdateOptions(options, checkMissedOnStart: true);
 
     public void UpdateOptions(SyncOptions options, bool checkMissedOnStart = false)
@@ -45,6 +70,9 @@ public sealed class AppSyncScheduler
             _runner = CreateRunner(snapshot);
             runner = _runner;
             NextRunAt = null;
+            // Đổi cấu hình có thể đổi BackupDir → đọc lại mốc chạy ở thư mục mới.
+            _lastRun = null;
+            _lastRunLoaded = false;
         }
 
         _ = RunLoopAsync(snapshot, runner, cts.Token, checkMissedOnStart);
@@ -86,12 +114,19 @@ public sealed class AppSyncScheduler
             {
                 // Máy tắt/ngủ đúng mốc giờ: app mở lại sau mốc đó thì chạy bù một lượt.
                 // Chỉ kiểm tra lúc khởi động tiến trình, không làm mỗi lần lưu cấu hình.
+                // Mốc chạy thành công gần nhất lưu trong last-sync.txt nên mỗi mốc chỉ bù một lần.
                 var missed = options.GetLastScheduledRun(DateTime.Now);
-                if (missed is not null)
+                var lastRun = LastSuccessfulRun;
+                if (missed is not null && (lastRun is null || lastRun.Value < missed.Value))
                 {
                     AppendLocalLog(
                         $"Lỡ mốc đồng bộ {missed:dd/MM/yyyy HH:mm:ss} — chạy bù ngay khi khởi động.");
                     await RunOnceAsync(runner, ct);
+                }
+                else if (missed is not null)
+                {
+                    AppendLocalLog(
+                        $"Mốc {missed:dd/MM/yyyy HH:mm:ss} đã được đồng bộ — không chạy bù lặp.");
                 }
             }
 
@@ -166,6 +201,11 @@ public sealed class AppSyncScheduler
         {
             var ok = await runner.RunOnceAsync(ct);
             LastResult = ok ? "Lượt gần nhất: thành công." : "Lượt gần nhất: thất bại (xem log).";
+            if (ok)
+            {
+                WriteLastRun(DateTime.Now);
+            }
+
             return ok;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -207,16 +247,54 @@ public sealed class AppSyncScheduler
     {
         try
         {
-            var backupDir = Path.IsPathRooted(_options.BackupDir)
-                ? _options.BackupDir
-                : Path.Combine(AppContext.BaseDirectory, _options.BackupDir);
-            Directory.CreateDirectory(backupDir);
+            Directory.CreateDirectory(BackupDirFullPath);
             var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [Scheduler] {message}{Environment.NewLine}";
-            File.AppendAllText(Path.Combine(backupDir, "service-sync.log"), line, Encoding.UTF8);
+            File.AppendAllText(Path.Combine(BackupDirFullPath, "service-sync.log"), line, Encoding.UTF8);
         }
         catch
         {
             // Bỏ qua lỗi ghi log phụ.
+        }
+    }
+
+    private DateTime? ReadLastRun()
+    {
+        try
+        {
+            if (!File.Exists(LastRunStatePath))
+            {
+                return null;
+            }
+
+            var text = File.ReadAllText(LastRunStatePath).Trim();
+            return DateTime.TryParse(
+                text,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out var parsed)
+                ? parsed
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void WriteLastRun(DateTime when)
+    {
+        _lastRun = when;
+        _lastRunLoaded = true;
+        try
+        {
+            Directory.CreateDirectory(BackupDirFullPath);
+            File.WriteAllText(
+                LastRunStatePath,
+                when.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch
+        {
+            // Không ghi được mốc chỉ khiến lần khởi động sau có thể chạy bù thêm — không chặn đồng bộ.
         }
     }
 

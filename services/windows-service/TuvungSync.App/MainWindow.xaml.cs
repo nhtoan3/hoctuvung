@@ -304,7 +304,11 @@ public partial class MainWindow : Window
             : _scheduler.NextRunAt is null
                 ? "Trạng thái: chưa tính được mốc đồng bộ tiếp theo."
                 : $"Lượt tiếp theo: {_scheduler.NextRunAt:dd/MM/yyyy HH:mm:ss}";
-        LastResultText.Text = _scheduler.LastResult;
+        var lastRun = _scheduler.LastSuccessfulRun;
+        LastResultText.Text = (lastRun is null
+            ? "Chưa có lượt đồng bộ thành công nào được ghi nhận."
+            : $"Lượt thành công gần nhất: {lastRun:dd/MM/yyyy HH:mm:ss}") +
+            Environment.NewLine + _scheduler.LastResult;
     }
 
     private void RefreshLog()
