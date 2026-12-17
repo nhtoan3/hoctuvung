@@ -3,34 +3,21 @@ import {
   AuthUser,
   QuizAttemptSummary,
   QuizQuestion,
-  QuizQuestionType,
   QuizReadingPassage,
   QuizSession,
   QuizSessionMode,
   QuizSet,
-  ReadingPassage,
 } from '../../types';
 import {
   createQuizSession,
   fetchQuizAttempts,
   fetchQuizSession,
-  generateQuizReadingPassage,
   submitQuizSession,
 } from '../../utils/apiClient';
-import { PassageReader } from '../reading/PassageReader';
 import { AppButton } from '../../ui/AppButton';
 import { AppTextField } from '../../ui/AppTextField';
-import {
-  loadStoredReadingModel,
-  ReadingModelSelect,
-  resolveValidReadingModel,
-  saveStoredReadingModel,
-  useReadingModels,
-} from '../reading/ReadingModelSelect';
 import { QuizLibraryView } from './QuizLibraryView';
-import { QUIZ_TYPE_OPTIONS } from './QuizSetEditorModal';
 
-const QUIZ_COUNTS = [20, 30, 50];
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
 interface QuizSessionViewProps {
@@ -146,8 +133,8 @@ const QuizReadingBlock: React.FC<{
 
 /**
  * Màn hình quiz tổng hợp: thư viện folder + bài quiz lưu sẵn cấu hình (giống
- * "Bài học của tôi"), làm nhanh không lưu, làm bài từ toàn bộ bài học của
- * user cho 4 dạng câu hỏi, nộp để server chấm và lưu lịch sử xem lại.
+ * "Bài học của tôi"), làm bài từ toàn bộ bài học của user cho 4 dạng câu hỏi,
+ * nộp để server chấm và lưu lịch sử xem lại.
  */
 export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   user,
@@ -155,10 +142,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   onPlayAudio,
 }) => {
   const [phase, setPhase] = useState<'idle' | 'playing' | 'done'>('idle');
-  const [count, setCount] = useState(20);
-  const [quickTypes, setQuickTypes] = useState<QuizQuestionType[]>(['mcq']);
-  const [model, setModel] = useState<string>(() => loadStoredReadingModel());
-  const { models, defaultModel } = useReadingModels(Boolean(user));
 
   const [session, setSession] = useState<QuizSession | null>(null);
   const [activeSet, setActiveSet] = useState<QuizSet | null>(null);
@@ -172,22 +155,10 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   const [historyError, setHistoryError] = useState('');
 
   const [busyCreating, setBusyCreating] = useState(false);
-  const [readingPassage, setReadingPassage] = useState<ReadingPassage | null>(null);
-  const [readingMeta, setReadingMeta] = useState<{ poolSize: number; usedWordCount: number } | null>(
-    null
-  );
-  const [readingBusy, setReadingBusy] = useState(false);
-  const [readingError, setReadingError] = useState('');
   const [busySubmitting, setBusySubmitting] = useState(false);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-
-  useEffect(() => {
-    if (models.length > 0) {
-      setModel((prev) => resolveValidReadingModel(prev, models));
-    }
-  }, [models]);
 
   // Đổi tài khoản/đăng xuất: xoá lượt đang làm và lịch sử của tài khoản cũ.
   useEffect(() => {
@@ -201,10 +172,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     setTextAnswers({});
     setHistory([]);
     setHistoryError('');
-    setReadingPassage(null);
-    setReadingMeta(null);
-    setReadingBusy(false);
-    setReadingError('');
     setError('');
     setNotice('');
   }, [user]);
@@ -225,11 +192,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
-
-  const handleModelChange = useCallback((next: string) => {
-    setModel(next);
-    saveStoredReadingModel(next);
-  }, []);
 
   const answeredCount = useMemo(() => {
     if (!session) return 0;
@@ -286,34 +248,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     []
   );
 
-  const quickUsesAi = useMemo(
-    () => quickTypes.some((type) => type === 'ordering' || type === 'reading'),
-    [quickTypes]
-  );
-
-  const handleCreate = useCallback(async () => {
-    if (!user || busyCreating) return;
-    if (quickTypes.length === 0) {
-      setError('Chọn ít nhất một dạng câu hỏi cho quiz.');
-      return;
-    }
-    setBusyCreating(true);
-    setError('');
-    setNotice('');
-    try {
-      const data = await createQuizSession({
-        count,
-        types: quickTypes,
-        ...(quickUsesAi && model ? { model } : {}),
-      });
-      startPlaying(data, null);
-    } catch (err) {
-      setError(errorMessage(err, 'Không tạo được lượt quiz. Kiểm tra kết nối API.'));
-    } finally {
-      setBusyCreating(false);
-    }
-  }, [user, busyCreating, quickTypes, count, quickUsesAi, model, startPlaying]);
-
   const handleStartSet = useCallback(
     async (set: QuizSet) => {
       if (!user || busyCreating) return;
@@ -338,24 +272,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     },
     [user, busyCreating, startPlaying]
   );
-
-  // Sinh đoạn văn dài (200–300 chữ Hán) từ toàn bộ kho từ của user và đọc ngay tại màn Quiz.
-  const handleGenerateReading = useCallback(async () => {
-    if (!user || readingBusy) return;
-    setReadingBusy(true);
-    setReadingError('');
-    setReadingPassage(null);
-    setReadingMeta(null);
-    try {
-      const data = await generateQuizReadingPassage(model || undefined);
-      setReadingPassage(data.passage);
-      setReadingMeta({ poolSize: data.poolSize, usedWordCount: data.usedWordCount });
-    } catch (err) {
-      setReadingError(errorMessage(err, 'Không tạo được đoạn văn. Kiểm tra kết nối API.'));
-    } finally {
-      setReadingBusy(false);
-    }
-  }, [user, readingBusy, model]);
 
   const buildAnswers = useCallback((): unknown[] => {
     if (!session) return [];
@@ -427,13 +343,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       const current = prev[questionId] || [];
       return { ...prev, [questionId]: current.filter((_, idx) => idx !== position) };
     });
-  };
-
-  const toggleQuickType = (type: QuizQuestionType) => {
-    setQuickTypes((prev) =>
-      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
-    );
-    if (error) setError('');
   };
 
   const renderPlayingQuestion = (question: QuizQuestion, index: number) => {
@@ -937,143 +846,6 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
           {error}
         </div>
       )}
-
-      <div className="quiz-setup-card">
-        <h3 style={{ color: 'var(--primary)', marginBottom: 6 }}>⚡ Làm nhanh không cần lưu</h3>
-        <p className="quiz-hint">
-          Chọn dạng câu hỏi và số câu rồi bắt đầu ngay — lượt làm vẫn lưu lịch sử nhưng không tạo
-          bài quiz lưu sẵn trong folder.
-        </p>
-
-        <div className="quiz-setup-row">
-          <span className="quiz-setup-label">Số câu:</span>
-          <div className="quiz-count-row" role="group" aria-label="Chọn số câu">
-            {QUIZ_COUNTS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`quiz-count-btn ${count === value ? 'active' : ''}`}
-                disabled={busyCreating}
-                aria-pressed={count === value}
-                onClick={() => setCount(value)}
-              >
-                {value} câu
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="quiz-setup-row" style={{ alignItems: 'flex-start' }}>
-          <span className="quiz-setup-label">Dạng câu hỏi:</span>
-          <div className="quiz-type-options quiz-type-options-compact">
-            {QUIZ_TYPE_OPTIONS.map((option) => {
-              const checked = quickTypes.includes(option.value);
-              return (
-                <label
-                  key={option.value}
-                  className={`quiz-type-option ${checked ? 'is-checked' : ''}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={busyCreating}
-                    onChange={() => toggleQuickType(option.value)}
-                  />
-                  <span className="quiz-type-option-body">
-                    <strong>
-                      {option.icon} {option.label}
-                    </strong>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-
-        {quickUsesAi && (
-          <div className="quiz-setup-row">
-            <ReadingModelSelect
-              value={model}
-              onChange={handleModelChange}
-              models={models}
-              defaultModel={defaultModel}
-              disabled={busyCreating}
-            />
-          </div>
-        )}
-
-        <p className="quiz-hint">
-          {quickTypes.length === 0
-            ? 'Chọn ít nhất một dạng câu hỏi để bắt đầu.'
-            : quickTypes.includes('reading')
-              ? 'Các dạng không phải đọc hiểu chia đều số câu đã chọn; đọc hiểu luôn là 1 đoạn văn 200–300 chữ Hán kèm câu hỏi trả lời bằng tiếng Trung (AI chấm) cộng thêm. Tự luận dịch dùng AI chấm tương đương nghĩa.'
-              : 'Sắp xếp câu do AI biên quanh từng từ trong bài của bạn; tự luận dịch để bạn gõ câu trả lời và AI chấm tương đương nghĩa. Các dạng được chia đều số câu đã chọn.'}
-        </p>
-
-        <AppButton
-          type="button"
-          className="btn btn-primary"
-          onClick={handleCreate}
-          disabled={busyCreating || quickTypes.length === 0}
-        >
-          {busyCreating ? '⏳ Đang tạo lượt quiz…' : '🚀 Bắt đầu làm quiz'}
-        </AppButton>
-        {busyCreating && (quickTypes.includes('ordering') || quickTypes.includes('reading')) && (
-          <span className="quiz-hint">AI đang soạn câu hỏi từ các từ của bạn…</span>
-        )}
-      </div>
-
-      <div className="quiz-setup-card">
-        <h3 style={{ color: 'var(--primary)', marginBottom: 6 }}>📖 Đoạn văn từ tất cả bài của tôi</h3>
-        <p className="quiz-hint">
-          AI viết một đoạn văn dài khoảng 200–300 chữ Hán chỉ dùng từ vựng trong các bài của bạn
-          (không cần chọn từ tay), kèm pinyin, nghĩa, 5 câu hỏi kiểm tra hiểu và AI chấm câu trả
-          lời — giống tab Luyện đọc nhưng không phải chọn từng từ. Đoạn đã tạo cũng xuất hiện ở
-          mục “Đoạn văn của tôi”.
-        </p>
-        <div className="quiz-setup-row">
-          <ReadingModelSelect
-            value={model}
-            onChange={handleModelChange}
-            models={models}
-            defaultModel={defaultModel}
-            disabled={readingBusy}
-          />
-        </div>
-        {readingError && (
-          <div className="auth-message error" role="alert">
-            {readingError}
-          </div>
-        )}
-        <AppButton
-          type="button"
-          className="btn btn-primary"
-          onClick={handleGenerateReading}
-          disabled={readingBusy}
-        >
-          {readingBusy ? '⏳ Đang tạo đoạn văn (có thể mất một lúc)…' : '📖 Tạo đoạn văn 200–300 chữ'}
-        </AppButton>
-        {readingMeta && (
-          <p className="quiz-hint">
-            Kho từ của bạn: {readingMeta.poolSize} từ khác nhau
-            {readingMeta.usedWordCount < readingMeta.poolSize
-              ? ` — đoạn này lấy mẫu ${readingMeta.usedWordCount} từ đưa vào prompt, phạm vi từ cho phép vẫn là toàn bộ kho`
-              : ' — đoạn này dùng toàn bộ kho từ'}
-            .
-          </p>
-        )}
-        {readingPassage && (
-          <div style={{ marginTop: 16 }}>
-            <PassageReader
-              passage={readingPassage}
-              onPlayAudio={onPlayAudio}
-              isOwn
-              canGrade={Boolean(user)}
-              onRequestLogin={onRequestLogin}
-            />
-          </div>
-        )}
-      </div>
 
       <div className="quiz-history">
         <h3>🕘 Lịch sử làm quiz</h3>
