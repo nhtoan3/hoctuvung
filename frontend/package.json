@@ -10,12 +10,11 @@
     "typecheck": "tsc -b --force"
   },
   "dependencies": {
+    "@ckeditor/ckeditor5-react": "^12.0.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^9.6.0",
-    "@tiptap/pm": "^3.35.2",
-    "@tiptap/react": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2",
+    "ckeditor5": "^49.3.1",
     "hanzi-writer": "^3.5.0",
     "mammoth": "^1.8.0",
     "pinyin-pro": "^3.26.0",

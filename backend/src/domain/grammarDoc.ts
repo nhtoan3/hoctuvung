@@ -8,7 +8,7 @@ import type {
 } from '../types.js';
 
 /**
- * Document ngữ pháp (TipTap/ProseMirror JSON) — chuẩn hoá an toàn ở server.
+ * Document ngữ pháp (GrammarDoc JSON; frontend CKEditor 5 chuyển HTML ↔ JSON) — chuẩn hoá an toàn ở server.
  *
  * Nguyên tắc:
  * - Không bao giờ render/nhận HTML thô: chỉ giữ node/mark trong whitelist.
@@ -147,7 +147,7 @@ function collectTextNodes(nodes: GrammarDocNode[], out: GrammarDocNode[]): void 
   }
 }
 
-/** Bỏ text node rỗng (ProseMirror không cho `text: ''`). */
+/** Bỏ text node rỗng (document không cần `text: ''`). */
 function pruneEmptyText(nodes: GrammarDocNode[]): GrammarDocNode[] {
   const out: GrammarDocNode[] = [];
   for (const node of nodes) {

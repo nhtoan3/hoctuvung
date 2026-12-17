@@ -5,7 +5,7 @@
 -- Chạy lại nhiều lần vẫn an toàn (idempotent).
 --
 -- Thay đổi:
---   1. public.lessons thêm cột `note_doc` (document JSON của editor TipTap/ProseMirror).
+--   1. public.lessons thêm cột `note_doc` (document JSON GrammarDoc của editor CKEditor 5).
 --   2. public.lessons thêm cột `note_text` (văn bản thuần, do SERVER sinh từ note_doc).
 --   3. Mở rộng ràng buộc lessons_kind_check cho phép kind = 'note'.
 --
@@ -20,7 +20,7 @@
 alter table public.lessons
   add column if not exists note_text text not null default '';
 
--- 2. Cột document JSON của editor (TipTap/ProseMirror) -----------
+-- 2. Cột document JSON của editor (CKEditor 5 chuyển HTML ↔ GrammarDoc) ---
 --    Mặc định là document rỗng: một đoạn văn trống.
 
 alter table public.lessons

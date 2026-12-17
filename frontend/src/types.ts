@@ -34,7 +34,7 @@ export interface GrammarMark {
   type: GrammarMarkType;
 }
 
-/** Một node của document ngữ pháp (JSON kiểu TipTap/ProseMirror, đã whitelist). */
+/** Một node của document ngữ pháp (JSON whitelist, tương thích định dạng TipTap/ProseMirror cũ). */
 export interface GrammarDocNode {
   type: GrammarNodeType;
   /** Chỉ `heading` giữ `level` (1–3). */

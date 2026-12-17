@@ -6809,7 +6809,7 @@ html {
 }
 
 /* ============================================================
-   Bài học Ngữ pháp (trình soạn thảo rich text kiểu Word — TipTap)
+   Bài học Ngữ pháp (trình soạn thảo rich text kiểu Word — CKEditor 5)
    ============================================================ */
 
 .grammar-editor {
@@ -6822,131 +6822,213 @@ html {
   color: var(--text-muted);
 }
 
-.grammar-editor-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
-  margin-bottom: 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.grammar-editor-toolbar .btn {
+.grammar-editor-shell {
   min-width: 0;
-  padding: 4px 9px;
-  font-size: 0.82rem;
-  line-height: 1.3;
-  text-transform: none;
 }
 
-.grammar-editor-sep {
-  width: 1px;
-  height: 20px;
-  margin: 0 2px;
-  background: var(--border);
+/* Ghi đè token màu CKEditor bằng token sáng/tối của app (kể cả panel dropdown nổi). */
+.grammar-editor .ck.ck-editor,
+.ck.ck-dropdown__panel {
+  --ck-color-base-background: var(--surface);
+  --ck-color-base-foreground: var(--surface-2);
+  --ck-color-base-border: var(--border);
+  --ck-color-base-border-light: color-mix(in srgb, var(--border) 65%, transparent);
+  --ck-color-base-text: var(--text);
+  --ck-color-base-text-light: var(--text-muted);
+  --ck-color-base-active: var(--primary);
+  --ck-color-base-active-focus: var(--primary);
+  --ck-color-base-focus: var(--primary);
+  --ck-color-base-hover: var(--hover);
+  --ck-color-base-hover-strong: var(--surface-2);
+  --ck-color-base-selected: var(--primary-soft);
+  --ck-color-base-selected-hover: var(--primary-soft);
+  --ck-color-base-focus-shadow: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ck-color-base-focus-shadow-faded: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ck-color-shadow-drop: color-mix(in srgb, var(--text) 18%, transparent);
+  --ck-color-shadow-drop-active: color-mix(in srgb, var(--text) 24%, transparent);
+  --ck-color-text-accent: var(--primary);
+  --ck-color-toolbar-background: var(--surface);
+  --ck-color-toolbar-border: var(--border);
+  --ck-color-button-default-background: transparent;
+  --ck-color-button-default-hover-background: var(--hover);
+  --ck-color-button-default-active-background: var(--surface-2);
+  --ck-color-button-default-disabled-background: transparent;
+  --ck-color-button-on-background: var(--primary-soft);
+  --ck-color-button-on-hover-background: color-mix(in srgb, var(--primary) 18%, transparent);
+  --ck-color-button-on-active-background: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ck-color-button-on-disabled-background: var(--primary-soft);
+  --ck-color-button-on-color: var(--primary);
+  --ck-color-dropdown-panel-background: var(--surface);
+  --ck-color-dropdown-panel-border: var(--border);
+  --ck-color-list-background: var(--surface);
+  --ck-color-list-button-hover-background: var(--hover);
+  --ck-color-list-button-on-background: var(--primary-soft);
+  --ck-color-list-button-on-background-focus: var(--primary-soft);
+  --ck-color-list-button-on-text: var(--primary);
+  --ck-color-panel-background: var(--surface);
+  --ck-color-panel-border: var(--border);
+  --ck-border-radius: 10px;
 }
 
-.grammar-editor-surface {
+.grammar-editor .ck.ck-toolbar {
+  flex-wrap: wrap;
+  white-space: normal;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px 10px 0 0 !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+.grammar-editor .ck.ck-toolbar > .ck-toolbar__items {
+  flex-wrap: wrap;
+  white-space: normal;
+  row-gap: 2px;
+}
+
+.grammar-editor .ck.ck-toolbar .ck.ck-button,
+.grammar-editor .ck.ck-toolbar .ck.ck-dropdown__button {
+  color: var(--text);
+}
+
+.grammar-editor .ck.ck-editor__main > .ck-editor__editable {
   min-height: 320px;
   max-width: 100%;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
+  padding: 16px 18px !important;
+  border: 1px solid var(--border) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 10px 10px !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  font-family: inherit;
+  font-size: inherit;
   line-height: 1.7;
   overflow-wrap: anywhere;
-  outline: none;
-  cursor: text;
+  box-shadow: none;
 }
 
-.grammar-editor-surface:focus {
-  border-color: var(--primary);
+.grammar-editor .ck.ck-editor__main > .ck-editor__editable.ck-focused {
+  border-color: var(--primary) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
 }
 
-.grammar-editor-surface > *:first-child {
+.grammar-editor .ck-editor__editable > *:first-child {
   margin-top: 0;
 }
 
-.grammar-editor-surface > *:last-child {
+.grammar-editor .ck-editor__editable > *:last-child {
   margin-bottom: 0;
 }
 
-.grammar-editor-surface p {
+.grammar-editor .ck-editor__editable p {
   margin: 0 0 0.7em;
 }
 
-.grammar-editor-surface h1 {
+.grammar-editor .ck-editor__editable h1 {
   margin: 1em 0 0.5em;
   font-size: 1.55rem;
   line-height: 1.3;
 }
 
-.grammar-editor-surface h2 {
+.grammar-editor .ck-editor__editable h2 {
   margin: 1em 0 0.5em;
   font-size: 1.3rem;
   line-height: 1.35;
 }
 
-.grammar-editor-surface h3 {
+.grammar-editor .ck-editor__editable h3 {
   margin: 1em 0 0.5em;
   font-size: 1.12rem;
   line-height: 1.4;
 }
 
-.grammar-editor-surface ul,
-.grammar-editor-surface ol {
+.grammar-editor .ck-editor__editable ul,
+.grammar-editor .ck-editor__editable ol {
   margin: 0 0 0.7em;
   padding-left: 1.6em;
 }
 
-.grammar-editor-surface li {
+.grammar-editor .ck-editor__editable li {
   margin: 0.2em 0;
 }
 
-.grammar-editor-surface li > p {
+.grammar-editor .ck-editor__editable li > p {
   margin: 0;
 }
 
-.grammar-editor-surface blockquote {
+.grammar-editor .ck-editor__editable blockquote {
   margin: 0 0 0.7em;
   padding: 4px 14px;
   border-left: 3px solid var(--primary);
   color: var(--text-muted);
+  font-style: normal;
 }
 
-.grammar-editor-surface pre {
+.grammar-editor .ck-editor__editable pre {
   margin: 0 0 0.7em;
   padding: 12px 14px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
   overflow-x: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
   white-space: pre-wrap;
 }
 
-.grammar-editor-surface code {
+.grammar-editor .ck-editor__editable code {
   padding: 1px 4px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.92em;
 }
 
-.grammar-editor-surface pre code {
+.grammar-editor .ck-editor__editable pre code {
   padding: 0;
   background: transparent;
 }
 
-.grammar-editor-surface hr {
+.grammar-editor .ck-editor__editable hr {
   margin: 1em 0;
   border: 0;
   border-top: 1px solid var(--border);
+}
+
+/* Chế độ chỉ đọc: không toolbar, khung gọn như một khối nội dung. */
+.grammar-editor--readonly .ck.ck-toolbar {
+  display: none !important;
+}
+
+.grammar-editor--readonly .ck.ck-editor__main > .ck-editor__editable {
+  border-top: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  cursor: default;
+}
+
+/* Dropdown (ví dụ chọn cấp tiêu đề) render nổi ngoài khung editor. */
+.ck.ck-dropdown__panel {
+  border-color: var(--border) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+.ck.ck-dropdown__panel .ck.ck-list {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+.ck.ck-dropdown__panel .ck.ck-list__item .ck-button {
+  color: var(--text) !important;
+}
+
+.ck.ck-dropdown__panel .ck.ck-list__item .ck-button:hover:not(.ck-disabled) {
+  background: var(--hover) !important;
+}
+
+.ck.ck-dropdown__panel .ck.ck-list__item .ck-button.ck-on {
+  background: var(--primary-soft) !important;
+  color: var(--primary) !important;
 }
 
 .grammar-editor-empty {
@@ -6975,23 +7057,13 @@ html {
 }
 
 @media (max-width: 575px) {
-  .grammar-editor-toolbar {
-    gap: 4px;
-    padding: 6px;
+  .grammar-editor .ck.ck-toolbar {
+    padding: 4px;
   }
 
-  .grammar-editor-toolbar .btn {
-    padding: 3px 8px;
-    font-size: 0.78rem;
-  }
-
-  .grammar-editor-sep {
-    display: none;
-  }
-
-  .grammar-editor-surface {
+  .grammar-editor .ck.ck-editor__main > .ck-editor__editable {
     min-height: 240px;
-    padding: 12px 14px;
+    padding: 12px 14px !important;
   }
 }
 
