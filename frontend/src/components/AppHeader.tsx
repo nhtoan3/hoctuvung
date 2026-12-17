@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import Popover from '@mui/material/Popover';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
 import { GlobalSearchBar } from './search/GlobalSearchBar';
@@ -29,6 +30,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const headerRef = useRef<HTMLElement | null>(null);
   const { mode, toggleMode } = useThemeMode();
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  const accountOpen = Boolean(accountAnchor);
+  const isUserAdmin = isAdmin || user?.role === 'admin';
+  const roleLabel = isUserAdmin ? 'Admin' : 'Người dùng';
 
   useEffect(() => {
     const element = headerRef.current;
@@ -126,13 +131,64 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             {configured &&
               (user ? (
                 <>
-                  <span className="user-chip" title={user.email || user.username}>
-                    👤 {user.username || 'Tài khoản'}
-                  </span>
-                  {isAdmin && <span className="role-badge">Admin</span>}
-                  <AppButton className="btn" onClick={onSignOut}>
-                    Đăng xuất
+                  <AppButton
+                    type="button"
+                    variant="text"
+                    color="inherit"
+                    className="account-trigger"
+                    onClick={(event) => setAccountAnchor(event.currentTarget)}
+                    aria-haspopup="dialog"
+                    aria-expanded={accountOpen}
+                    aria-controls={accountOpen ? 'account-popover' : undefined}
+                    title="Thông tin tài khoản"
+                  >
+                    <span className="account-trigger-icon" aria-hidden="true">
+                      👤
+                    </span>
+                    <span className="account-trigger-name">
+                      {user.username || 'Tài khoản'}
+                    </span>
                   </AppButton>
+                  <Popover
+                    id="account-popover"
+                    open={accountOpen}
+                    anchorEl={accountAnchor}
+                    onClose={() => setAccountAnchor(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                    slotProps={{ paper: { className: 'account-popover' } }}
+                  >
+                    <div className="account-popover-body" role="dialog" aria-label="Thông tin tài khoản">
+                      <div className="account-popover-row">
+                        <span className="account-popover-label">Email</span>
+                        <span className="account-popover-value">
+                          {user.email || 'Chưa có email'}
+                        </span>
+                      </div>
+                      <div className="account-popover-row">
+                        <span className="account-popover-label">Vai trò</span>
+                        <span
+                          className={`role-badge account-role-badge ${
+                            isUserAdmin ? 'admin' : 'user'
+                          }`}
+                        >
+                          {roleLabel}
+                        </span>
+                      </div>
+                      <AppButton
+                        type="button"
+                        className="btn account-logout-btn"
+                        variant="outlined"
+                        color="inherit"
+                        onClick={() => {
+                          setAccountAnchor(null);
+                          onSignOut();
+                        }}
+                      >
+                        Đăng xuất
+                      </AppButton>
+                    </div>
+                  </Popover>
                 </>
               ) : (
                 <AppButton className="btn btn-primary" onClick={onSignIn}>

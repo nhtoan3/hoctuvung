@@ -2039,6 +2039,96 @@ td {
   letter-spacing: 0.03em;
 }
 
+/* Menu tài khoản trên header: nút icon + tên, popover email/vai trò/đăng xuất */
+.account-trigger.MuiButton-root {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.account-trigger.MuiButton-root:hover {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.account-trigger.MuiButton-root:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.account-trigger-icon {
+  flex: 0 0 auto;
+  line-height: 1;
+}
+
+.account-trigger-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-popover.MuiPaper-root {
+  margin-top: 6px;
+  min-width: 260px;
+  max-width: min(340px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 18%, transparent);
+  overflow: hidden;
+}
+
+.account-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.account-popover-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.account-popover-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.account-popover-value {
+  font-size: 0.86rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.account-role-badge {
+  align-self: flex-start;
+}
+
+.account-logout-btn.MuiButton-root {
+  width: 100%;
+  margin-top: 2px;
+}
+
 .readonly-badge {
   display: inline-flex;
   align-items: center;
@@ -6805,6 +6895,10 @@ html {
   .app-header .brand-logo svg {
     width: 34px;
     height: 34px;
+  }
+
+  .account-trigger.MuiButton-root {
+    max-width: 140px;
   }
 }
 
