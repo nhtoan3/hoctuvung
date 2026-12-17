@@ -243,8 +243,11 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       setTextAnswers({});
       setPhase('playing');
       if (data.questionCount < data.requestedCount) {
+        const hasOrdering = set?.types.includes('ordering') ?? false;
         setNotice(
-          `Kho từ của bạn có ${data.poolSize} từ khác nhau nên phần bài tập có ${data.questionCount} câu thay vì ${data.requestedCount} câu đã chọn.`
+          hasOrdering
+            ? `Bài tập có ${data.questionCount} câu thay vì ${data.requestedCount} câu đã chọn (kho từ có ${data.poolSize} từ khác nhau, hoặc AI chưa soạn đủ câu sắp xếp).`
+            : `Kho từ của bạn có ${data.poolSize} từ khác nhau nên phần bài tập có ${data.questionCount} câu thay vì ${data.requestedCount} câu đã chọn.`
         );
       } else {
         setNotice('');
@@ -275,8 +278,14 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         });
         startPlaying(data, set);
       } catch (err) {
+        const message = errorMessage(err, 'Không tạo được lượt quiz cho bài quiz này.');
+        const needsSql = /quiz_folders|quiz_sets|quiz_set_id|reading_passage|schema cache|does not exist|PGRST/i.test(
+          message
+        );
         setError(
-          `${errorMessage(err, 'Không tạo được lượt quiz cho bài quiz này.')} Nếu đây là lần đầu dùng folder/bài quiz, hãy chạy file supabase-quiz-library.sql trong Supabase SQL Editor.`
+          needsSql
+            ? `${message} Nếu đây là lần đầu dùng folder/bài quiz, hãy chạy file supabase-quiz-library.sql trong Supabase SQL Editor.`
+            : message
         );
       } finally {
         setBusyCreating(false);

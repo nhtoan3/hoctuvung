@@ -296,7 +296,12 @@ function parseOrderingBatch(
 ): { valid: ParsedOrderingItem[]; offenders: string[] } {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawText);
+    parsed = JSON.parse(
+      rawText
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+    );
   } catch {
     return { valid: [], offenders: [] };
   }
@@ -337,7 +342,7 @@ function parseOrderingBatch(
     if (normalizeForJoin(tokens.join('')) !== normalizeForJoin(hanzi)) continue;
 
     const charCount = chineseCharCount(hanzi);
-    if (charCount < 6 || charCount > 24) continue;
+    if (charCount < 4 || charCount > 24) continue;
 
     const outOfScope = findOutOfScopeChars(hanzi, allowedChars);
     if (outOfScope.length > 0) {
@@ -359,14 +364,36 @@ function parseOrderingBatch(
   return { valid, offenders };
 }
 
-function buildOrderingPrompt(targets: QuizPoolWord[], offenders: string[]): string {
+/** Động từ/chữ cơ bản được phép thêm khi biên câu sắp xếp (giúp câu ngắn, tự nhiên). */
+const ORDERING_EXTRA_CHARS = '来去回吃喝看听说做买卖住坐走开写读玩找送带人';
+
+/** Từ nối câu được phép dùng khi AI biên câu sắp xếp (khớp với tập chữ ngữ pháp). */
+const ORDERING_GRAMMAR_WORDS =
+  '我、你、您、他、她、它、我们、你们、他们、她们、它们、自己、这、那、这些、那些、这里、那里、什么、谁、怎么、为什么、哪里、多少、几、吗、呢、吧、的、了、着、过、在、是、不、没有、很、也、都、还、又、就、才、再、只、太、真、更、最、非常、和、跟、与、从、到、对、给、把、被、让、用、因为、所以、但是、可是、如果、那么、然后、后来、已经、正在、会、能、可以、应该、要、想、请、个、只、本、张、里、外、上、下、前、后、中间、一起、一二三四五六七八九十两、来、去、回、吃、喝、看、听、说、做、买、卖、住、坐、走、开、写、读、玩、找、送、带、人';
+
+/** Số từ vựng tối đa liệt kê trong prompt để model biết chữ nào được phép dùng. */
+const MAX_PROMPT_VOCAB_WORDS = 200;
+
+function buildOrderingPrompt(
+  targets: QuizPoolWord[],
+  offenders: string[],
+  pool: QuizPoolWord[]
+): string {
+  const targetKeys = new Set(targets.map((word) => word.hanzi));
+  const extraWords = selectReadingWords(
+    pool.filter((word) => !targetKeys.has(word.hanzi)),
+    MAX_PROMPT_VOCAB_WORDS
+  ).map((word) => word.hanzi);
   const lines = [
     'Bạn là giáo viên tiếng Trung soạn bài tập sắp xếp câu cho người Việt.',
-    'Với MỖI từ đích dưới đây, hãy viết đúng MỘT câu tiếng Trung tự nhiên (6–20 chữ Hán) có chứa NGUYÊN VĂN từ đích đó.',
-    '- Các từ nội dung khác trong câu chỉ được là các từ đích đã liệt kê; được thêm từ ngữ pháp tối thiểu để nối câu (ví dụ: 我、我们、的、了、在、是、不、没有、很、也、都、还、就、和、跟、从、到、对、给、把、被、让、用、因为、所以、但是、如果、那么、然后、已经、正在、会、能、可以、应该、要、想、请、个、只、本、张、里、外、上下、前后、一起). Không thêm danh từ/động từ/tính từ/địa danh/tên riêng mới ngoài danh sách.',
-    '- Nếu không diễn đạt được thì viết câu ngắn đơn giản chỉ với từ đích + từ ngữ pháp, không được bịa từ mới.',
-    '- Tách câu thành 3–7 miếng ghép theo từ/cụm từ tự nhiên (trường `tokens`), KHÔNG tách từng chữ đơn lẻ; nối các miếng lại phải đúng bằng câu (không thêm/bớt chữ, bỏ dấu chấm cuối câu). Tránh hai miếng giống hệt nhau trong cùng câu.',
+    'Với MỖI từ đích dưới đây, hãy viết đúng MỘT câu tiếng Trung tự nhiên, ngắn gọn (4–16 chữ Hán) có chứa NGUYÊN VĂN từ đích đó.',
+    `- Từ nội dung được phép dùng: các từ đích, các từ vựng đã học của học viên (nếu có liệt kê bên dưới), và từ nối câu tối thiểu (${ORDERING_GRAMMAR_WORDS}). TUYỆT ĐỐI không thêm danh từ/động từ/tính từ/địa danh/tên riêng/chữ Hán nào khác ngoài các nguồn này.`,
+    '- Nếu không diễn đạt được tự nhiên, hãy viết câu thật đơn giản chỉ gồm từ đích + từ nối được phép ở trên; tuyệt đối không bịa thêm từ mới.',
+    '- Tách câu thành 3–7 miếng ghép theo từ/cụm từ tự nhiên (trường `tokens`), KHÔNG tách từng chữ đơn lẻ; nối các miếng lại phải đúng bằng câu (không thêm/bớt chữ, bỏ dấu câu cuối câu). Tránh hai miếng giống hệt nhau trong cùng câu.',
     '- Field `meaning` là bản dịch tiếng Việt của cả câu. `target` phải là chữ Hán nguyên văn của từ đích.',
+    ...(extraWords.length > 0
+      ? [`- Từ vựng khác của học viên được phép dùng: ${extraWords.join('、')}`]
+      : []),
     ...(offenders.length > 0
       ? [
           `- Lưu ý: lần sinh trước có các chữ ngoài phạm vi từ vựng: ${offenders.join('')}. Lần này tuyệt đối không dùng các chữ đó.`,
@@ -400,6 +427,7 @@ export async function generateOrderingQuestions(input: {
     Math.min(input.requestedCount, input.pool.length)
   );
   const allowedChars = buildAllowedReadingChars(input.pool);
+  for (const char of ORDERING_EXTRA_CHARS) allowedChars.add(char);
   const byTarget = new Map<string, ParsedOrderingItem>();
   let usedModel = '';
 
@@ -407,13 +435,13 @@ export async function generateOrderingQuestions(input: {
     let pending = targets.slice(start, start + ORDERING_BATCH_SIZE);
     let offenders: string[] = [];
 
-    for (let attempt = 0; attempt < 2 && pending.length > 0; attempt += 1) {
+    for (let attempt = 0; attempt < 3 && pending.length > 0; attempt += 1) {
       let raw = '';
       try {
         const result = await callGeminiText({
-          prompt: buildOrderingPrompt(pending, offenders),
+          prompt: buildOrderingPrompt(pending, offenders, input.pool),
           model: input.model,
-          temperature: attempt === 0 ? 0.7 : 0.5,
+          temperature: attempt === 0 ? 0.7 : attempt === 1 ? 0.5 : 0.35,
           maxOutputTokens: 4096,
           deadlineMs: 60000,
           failureLabel: 'Không biên được câu sắp xếp',
@@ -437,10 +465,10 @@ export async function generateOrderingQuestions(input: {
     .map((word) => byTarget.get(word.hanzi))
     .filter((item): item is ParsedOrderingItem => Boolean(item));
 
-  if (validItems.length < Math.ceil(targets.length * 0.5)) {
+  if (validItems.length === 0) {
     throw new ApiError(
       502,
-      'Không biên được đủ câu sắp xếp từ các từ của bạn. Hãy thử lại sau ít phút, chọn model khác, hoặc giảm số câu.'
+      'Không biên được câu sắp xếp từ các từ của bạn. Hãy thử lại sau ít phút, chọn model khác, hoặc giảm số câu.'
     );
   }
 
