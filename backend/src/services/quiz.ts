@@ -3,12 +3,15 @@ import {
   buildAllowedReadingChars,
   callGeminiText,
   findOutOfScopeChars,
+  gradeReadingAnswers,
 } from './reading.js';
 import {
   Lesson,
   QuizDirection,
   QuizGradeResult,
+  QuizGradeResultItem,
   QuizQuestion,
+  QuizReadingPassage,
   QuizSessionMode,
   QuizTargetWord,
 } from '../types.js';
@@ -29,6 +32,9 @@ const QUIZ_AI_MAX_PER_WINDOW = 6;
 
 /** userId -> các mốc thời gian tạo lượt sắp xếp (AI) gần đây. */
 const quizAiLog = new Map<string, number[]>();
+/** userId -> các mốc thời gian nộp lượt quiz có câu AI chấm (dịch / đọc hiểu). */
+const quizGradingLog = new Map<string, number[]>();
+const QUIZ_GRADING_MAX_PER_WINDOW = 20;
 
 /** Cho phép tối đa 6 lượt quiz sắp xếp bằng AI / 10 phút / tài khoản. */
 export function allowQuizAiGeneration(userId: string): boolean {
@@ -51,6 +57,27 @@ export function allowQuizAiGeneration(userId: string): boolean {
   return true;
 }
 
+/** Cho phép tối đa 20 lượt nộp quiz có AI chấm (dịch / đọc hiểu) / 10 phút / tài khoản. */
+export function allowQuizGrading(userId: string): boolean {
+  const now = Date.now();
+  const recent = (quizGradingLog.get(userId) || []).filter(
+    (time) => now - time < RATE_WINDOW_MS
+  );
+  if (recent.length >= QUIZ_GRADING_MAX_PER_WINDOW) {
+    quizGradingLog.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  quizGradingLog.set(userId, recent);
+
+  if (quizGradingLog.size > 500) {
+    for (const [key, times] of quizGradingLog) {
+      if (times.every((time) => now - time >= RATE_WINDOW_MS)) quizGradingLog.delete(key);
+    }
+  }
+  return true;
+}
+
 export function parseQuizCount(raw: unknown): number {
   const count = Number(raw);
   if (!(QUIZ_COUNTS as readonly number[]).includes(count)) {
@@ -59,7 +86,7 @@ export function parseQuizCount(raw: unknown): number {
   return count;
 }
 
-export function parseQuizMode(raw: unknown): QuizSessionMode {
+export function parseQuizMode(raw: unknown): 'mcq' | 'ordering' {
   const mode = typeof raw === 'string' ? raw.trim() : '';
   if (mode !== 'mcq' && mode !== 'ordering') {
     throw new ApiError(400, 'Hình thức quiz phải là trắc nghiệm hoặc sắp xếp câu.');
@@ -194,6 +221,35 @@ export function buildMcqQuestions(
     });
   }
   return questions;
+}
+
+/**
+ * Sinh câu tự luận dịch Hán ↔ Nghĩa: mỗi câu lấy một từ trong kho, trộn hai
+ * hướng — hiện chữ Hán để gõ nghĩa, hoặc hiện nghĩa để gõ chữ Hán. Server giữ
+ * đáp án chuẩn để AI chấm tương đương nghĩa khi nộp bài.
+ */
+export function buildTranslationQuestions(
+  pool: QuizPoolWord[],
+  requestedCount: number
+): QuizQuestion[] {
+  const targets = shuffle(pool).slice(0, Math.min(requestedCount, pool.length));
+  const baseDirections: QuizDirection[] = targets.map((_, idx) =>
+    idx % 2 === 0 ? 'hanzi-to-meaning' : 'meaning-to-hanzi'
+  );
+  const directions = shuffle(baseDirections);
+  return targets.map((target, idx) => {
+    const direction = directions[idx];
+    return {
+      id: idx + 1,
+      type: 'translation',
+      direction,
+      prompt: direction === 'hanzi-to-meaning' ? target.hanzi : target.meaning,
+      promptPinyin: direction === 'hanzi-to-meaning' ? target.pinyin : undefined,
+      answerHanzi: target.hanzi,
+      answerPinyin: target.pinyin,
+      answerMeaning: target.meaning,
+    };
+  });
 }
 
 function clamp(value: unknown, maxLength: number): string {
@@ -414,6 +470,22 @@ export function toPublicQuizQuestions(questions: QuizQuestion[]): QuizQuestion[]
         options: question.options,
       };
     }
+    if (question.type === 'translation') {
+      return {
+        id: question.id,
+        type: question.type,
+        direction: question.direction,
+        prompt: question.prompt,
+        promptPinyin: question.promptPinyin,
+      };
+    }
+    if (question.type === 'reading') {
+      return {
+        id: question.id,
+        type: question.type,
+        prompt: question.prompt,
+      };
+    }
     return {
       id: question.id,
       type: question.type,
@@ -431,50 +503,234 @@ function sameTokenSequence(actual: string[], expected: string[]): boolean {
   );
 }
 
+/** Chấm tự luận dịch Hán ↔ Nghĩa bằng Gemini, chấp nhận cách diễn đạt tương đương nghĩa. */
+export async function gradeTranslationAnswers(input: {
+  items: {
+    direction: QuizDirection;
+    prompt: string;
+    answerHanzi: string;
+    answerPinyin: string;
+    answerMeaning: string;
+    answer: string;
+  }[];
+  model?: string;
+}): Promise<{ items: { correct: boolean; feedback: string }[]; model: string }> {
+  if (input.items.length === 0) return { items: [], model: '' };
+  const lines = [
+    'Bạn là giáo viên tiếng Trung chấm bài dịch cho người Việt.',
+    'Mỗi mục dưới đây là một câu tự luận: Hán→Nghĩa (hiện chữ Hán, học viên gõ nghĩa tiếng Việt) hoặc Nghĩa→Hán (hiện nghĩa tiếng Việt, học viên gõ chữ Hán).',
+    'Quy tắc chấm:',
+    '- Hán→Nghĩa: đúng nếu câu trả lời tương đương nghĩa của từ (chấp nhận cách diễn đạt khác hoặc thiếu từ phụ nhỏ nếu vẫn đúng ý chính); sai nghĩa là sai.',
+    '- Nghĩa→Hán: đúng nếu chữ Hán học viên gõ có nghĩa tương đương với nghĩa đã cho (chấp nhận từ đồng nghĩa rõ ràng); sai chữ hoặc sai nghĩa là sai.',
+    '- Câu bỏ trống hoặc lạc đề là sai.',
+    '- Feedback ngắn gọn bằng tiếng Việt, nêu vì sao đúng/chưa đúng; nếu sai thì nhắc đáp án chuẩn.',
+    '',
+    'Các câu cần chấm:',
+    ...input.items.map((item, index) => {
+      if (item.direction === 'meaning-to-hanzi') {
+        return `${index}. Kiểu: Nghĩa→Hán | Đề (nghĩa tiếng Việt): ${clamp(item.prompt, 300)} | Đáp án chuẩn (chữ Hán): ${clamp(item.answerHanzi, 200)}${
+          item.answerPinyin ? ` (${clamp(item.answerPinyin, 200)})` : ''
+        } | Học viên: ${clamp(item.answer, 500) || '(bỏ trống)'}`;
+      }
+      return `${index}. Kiểu: Hán→Nghĩa | Đề (chữ Hán): ${clamp(item.prompt, 300)}${
+        item.answerPinyin ? ` (${clamp(item.answerPinyin, 200)})` : ''
+      } | Đáp án chuẩn (nghĩa tiếng Việt): ${clamp(item.answerMeaning, 500)} | Học viên: ${
+        clamp(item.answer, 500) || '(bỏ trống)'
+      }`;
+    }),
+    '',
+    `Trả về DUY NHẤT JSON đúng dạng sau với đúng ${input.items.length} phần tử, index từ 0 đến ${
+      input.items.length - 1
+    }, không thêm chữ nào ngoài JSON:`,
+    '{"results":[{"index":0,"correct":true,"feedback":"nhận xét ngắn bằng tiếng Việt"}]}',
+  ];
+
+  const { raw, model } = await callGeminiText({
+    prompt: lines.join('\n'),
+    model: input.model,
+    temperature: 0.2,
+    maxOutputTokens: Math.min(4096, 500 + input.items.length * 120),
+    failureLabel: 'Không chấm được câu trả lời lúc này',
+  });
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ApiError(502, 'AI trả kết quả chấm không hợp lệ. Thử chấm lại sau ít phút.');
+  }
+  const source = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<
+    string,
+    unknown
+  >;
+  const byIndex = new Map<number, Record<string, unknown>>();
+  if (Array.isArray(source.results)) {
+    for (const item of source.results) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const record = item as Record<string, unknown>;
+      const index = Number(record.index);
+      if (Number.isInteger(index)) byIndex.set(index, record);
+    }
+  }
+  const items = input.items.map((_, index) => {
+    const record = byIndex.get(index);
+    const correct = record?.correct === true;
+    return {
+      correct,
+      feedback:
+        clamp(record?.feedback, 300) ||
+        (correct ? 'Đúng ý chính.' : 'Chưa đúng. Hãy xem lại đáp án chuẩn.'),
+    };
+  });
+  return { items, model };
+}
+
 /**
  * Chấm một lượt quiz từ snapshot trong DB (không tin dữ liệu client gửi):
- * MCQ so index đã chọn với đáp án chuẩn; sắp xếp so chuỗi miếng ghép.
- * Câu bỏ trống tính sai. Trả mảng answers đã chuẩn hoá để lưu cùng detail.
+ * MCQ so index đã chọn; sắp xếp so chuỗi miếng ghép; tự luận dịch và đọc hiểu
+ * do AI chấm tương đương nghĩa. Câu bỏ trống tính sai. Trả mảng answers đã
+ * chuẩn hoá để lưu cùng detail.
  */
-export function gradeQuizQuestions(
+export async function gradeQuizQuestions(
   questions: QuizQuestion[],
   rawAnswers: unknown,
   poolSize: number,
-  model: string
-): { answers: unknown[]; result: QuizGradeResult } {
+  model: string,
+  readingPassage?: QuizReadingPassage | null
+): Promise<{ answers: unknown[]; result: QuizGradeResult }> {
   const input = Array.isArray(rawAnswers) ? rawAnswers : [];
-  const answers: unknown[] = [];
-  const results = questions.map((question, index) => {
+  const answers: unknown[] = questions.map(() => null);
+  const results: QuizGradeResultItem[] = questions.map((_, index) => ({
+    index,
+    correct: false,
+    correctAnswer: null,
+  }));
+
+  const translationIndexes: number[] = [];
+  const readingIndexes: number[] = [];
+
+  questions.forEach((question, index) => {
     const value = input[index];
 
     if (question.type === 'mcq') {
       const actual = typeof value === 'number' ? value : Number(value);
       const chosen = Number.isInteger(actual) ? actual : null;
-      answers.push(chosen);
-      return {
+      answers[index] = chosen;
+      results[index] = {
         index,
         correct: chosen !== null && chosen === question.correctIndex,
         correctAnswer: question.correctIndex ?? null,
       };
+      return;
     }
 
-    const actualTokens = Array.isArray(value)
-      ? value.map((item) => String(item ?? '')).slice(0, MAX_TOKENS + 2)
-      : [];
-    answers.push(actualTokens);
-    const expected = question.tokens || [];
-    return {
-      index,
-      correct: expected.length > 0 && sameTokenSequence(actualTokens, expected),
-      correctAnswer: expected.length > 0 ? expected : null,
-    };
+    if (question.type === 'ordering') {
+      const actualTokens = Array.isArray(value)
+        ? value.map((item) => String(item ?? '')).slice(0, MAX_TOKENS + 2)
+        : [];
+      answers[index] = actualTokens;
+      const expected = question.tokens || [];
+      results[index] = {
+        index,
+        correct: expected.length > 0 && sameTokenSequence(actualTokens, expected),
+        correctAnswer: expected.length > 0 ? expected : null,
+      };
+      return;
+    }
+
+    const text = clamp(value, 500);
+    answers[index] = text;
+    if (question.type === 'translation') translationIndexes.push(index);
+    else if (question.type === 'reading') readingIndexes.push(index);
   });
+
+  let gradingModel = '';
+
+  if (translationIndexes.length > 0) {
+    const items = translationIndexes.map((qIndex) => {
+      const question = questions[qIndex];
+      return {
+        direction: question.direction ?? ('hanzi-to-meaning' as QuizDirection),
+        prompt: question.prompt ?? '',
+        answerHanzi: question.answerHanzi ?? '',
+        answerPinyin: question.answerPinyin ?? '',
+        answerMeaning: question.answerMeaning ?? '',
+        answer: String(answers[qIndex] ?? ''),
+      };
+    });
+    const expectedFor = (item: (typeof items)[number]) =>
+      item.direction === 'meaning-to-hanzi'
+        ? `${item.answerHanzi}${item.answerPinyin ? ` (${item.answerPinyin})` : ''}`.trim()
+        : item.answerMeaning;
+    const anyAnswered = items.some((item) => item.answer.length > 0);
+    if (anyAnswered) {
+      const graded = await gradeTranslationAnswers({
+        items,
+        model: model || undefined,
+      });
+      gradingModel = graded.model || gradingModel;
+      translationIndexes.forEach((qIndex, pos) => {
+        const gradedItem = graded.items[pos];
+        results[qIndex] = {
+          index: qIndex,
+          correct: gradedItem?.correct === true,
+          correctAnswer: expectedFor(items[pos]) || null,
+          feedback: gradedItem?.feedback || '',
+        };
+      });
+    } else {
+      translationIndexes.forEach((qIndex, pos) => {
+        results[qIndex] = {
+          index: qIndex,
+          correct: false,
+          correctAnswer: expectedFor(items[pos]) || null,
+          feedback: 'Bỏ trống.',
+        };
+      });
+    }
+  }
+
+  if (readingIndexes.length > 0) {
+    const readingAnswers = readingIndexes.map((qIndex) => String(answers[qIndex] ?? ''));
+    const anyAnswered = readingAnswers.some((answer) => answer.length > 0);
+    if (anyAnswered) {
+      const graded = await gradeReadingAnswers({
+        title: readingPassage?.title || 'Đoạn văn đọc hiểu',
+        sentences: readingPassage?.sentences || [],
+        questions: readingIndexes.map((qIndex) => ({
+          question: questions[qIndex].prompt ?? '',
+          answer: questions[qIndex].referenceAnswer ?? '',
+        })),
+        answers: readingAnswers,
+        model: model || undefined,
+      });
+      gradingModel = graded.model || gradingModel;
+      readingIndexes.forEach((qIndex, pos) => {
+        const gradedItem = graded.results[pos];
+        results[qIndex] = {
+          index: qIndex,
+          correct: gradedItem?.correct === true,
+          correctAnswer: gradedItem?.correctAnswer ?? questions[qIndex].referenceAnswer ?? null,
+          feedback: gradedItem?.feedback || '',
+        };
+      });
+    } else {
+      readingIndexes.forEach((qIndex) => {
+        results[qIndex] = {
+          index: qIndex,
+          correct: false,
+          correctAnswer: questions[qIndex].referenceAnswer ?? null,
+          feedback: 'Bỏ trống.',
+        };
+      });
+    }
+  }
 
   const score = results.filter((row) => row.correct).length;
   const total = questions.length;
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
   return {
     answers,
-    result: { score, total, percent, results, poolSize, model },
+    result: { score, total, percent, results, poolSize, model: gradingModel || model },
   };
 }

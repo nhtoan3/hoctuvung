@@ -370,10 +370,13 @@ export interface ReadingPassage {
   updatedAt: string;
 }
 
-/** Hình thức của một lượt quiz tổng hợp: trắc nghiệm hoặc sắp xếp câu Hán tự. */
-export type QuizSessionMode = 'mcq' | 'ordering';
+/** Các dạng câu hỏi của một bài quiz tổng hợp. */
+export type QuizQuestionType = 'mcq' | 'ordering' | 'translation' | 'reading';
 
-/** Hướng hỏi của câu trắc nghiệm: hiện Hán tự chọn nghĩa, hoặc hiện nghĩa chọn Hán tự. */
+/** Hình thức của một lượt quiz tổng hợp: một dạng hoặc 'mixed' khi trộn nhiều dạng. */
+export type QuizSessionMode = QuizQuestionType | 'mixed';
+
+/** Hướng hỏi của câu trắc nghiệm/dịch: hiện Hán tự hỏi nghĩa, hoặc hiện nghĩa hỏi Hán tự. */
 export type QuizDirection = 'hanzi-to-meaning' | 'meaning-to-hanzi';
 
 /** Từ đích của một câu sắp xếp (hiện nghĩa gợi ý khi làm, dùng để xem lại). */
@@ -385,11 +388,11 @@ export interface QuizTargetWord {
 
 /**
  * Một câu trong lượt quiz tổng hợp. Lượt chưa nộp không kèm đáp án chuẩn
- * (`correctIndex`, `tokens`, `sentence` bị server ẩn).
+ * (`correctIndex`, `tokens`, `sentence`, `answer*`, `referenceAnswer` bị server ẩn).
  */
 export interface QuizQuestion {
   id: number;
-  type: QuizSessionMode;
+  type: QuizQuestionType;
   direction?: QuizDirection;
   prompt?: string;
   promptPinyin?: string;
@@ -404,13 +407,27 @@ export interface QuizQuestion {
   tokens?: string[];
   pieces?: string[];
   targetWord?: QuizTargetWord;
+  /** Reading: đáp án chuẩn của câu hỏi đọc hiểu (chỉ có khi đã nộp). */
+  referenceAnswer?: string;
 }
 
 /** Kết quả chấm một câu quiz tổng hợp. */
 export interface QuizGradeResultItem {
   index: number;
   correct: boolean;
-  correctAnswer: number | string[] | null;
+  /** MCQ: index đáp án đúng; ordering: mảng miếng ghép; tự luận/đọc hiểu: đáp án chuẩn dạng chữ. */
+  correctAnswer: number | string[] | string | null;
+  /** Tự luận/đọc hiểu: nhận xét ngắn của AI. */
+  feedback?: string;
+}
+
+/** Snapshot đoạn văn đọc hiểu gắn với một lượt quiz (không kèm đáp án câu hỏi). */
+export interface QuizReadingPassage {
+  id: string;
+  title: string;
+  titleMeaning: string;
+  sourceWords: ReadingSourceWord[];
+  sentences: ReadingSentence[];
 }
 
 /** Kết quả chấm toàn bộ lượt quiz tổng hợp. */
@@ -435,6 +452,11 @@ export interface QuizSession {
   score: number | null;
   detail: QuizGradeResult | null;
   model: string;
+  /** Bài quiz nguồn (nếu lượt được tạo từ một bài quiz đã lưu). */
+  quizSetId?: string;
+  quizSetName?: string;
+  /** Đoạn văn đọc hiểu của lượt (khi bài quiz có dạng đọc hiểu). */
+  readingPassage?: QuizReadingPassage | null;
   createdAt: string;
   submittedAt: string | null;
 }
@@ -447,8 +469,29 @@ export interface QuizAttemptSummary {
   questionCount: number;
   score: number | null;
   model: string;
+  quizSetId?: string;
+  quizSetName?: string;
   createdAt: string;
   submittedAt: string | null;
+}
+
+/** Folder chứa các bài quiz tổng hợp của một user. */
+export interface QuizFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** Một bài quiz lưu sẵn cấu hình trong thư viện quiz (thuộc tối đa một folder). */
+export interface QuizSet {
+  id: string;
+  folderId: string | null;
+  name: string;
+  types: QuizQuestionType[];
+  questionCount: number;
+  model: string;
+  createdAt: number;
+  updatedAt?: string;
 }
 
 // ============================================================

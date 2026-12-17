@@ -2,6 +2,13 @@ import { Router } from 'express';
 import { AuthedRequest, requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import {
+  createOrRenameQuizFolder,
+  createOrUpdateQuizSet,
+  getQuizLibrary,
+  removeQuizFolder,
+  removeQuizSet,
+} from '../services/quizLibraryService.js';
+import {
   createQuizSession,
   generateQuizReadingPassage,
   getQuizSession,
@@ -10,6 +17,48 @@ import {
 } from '../services/quizService.js';
 
 export const quizRouter = Router();
+
+quizRouter.get(
+  '/quiz/folders',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await getQuizLibrary(req.authUser!.id));
+  })
+);
+
+quizRouter.post(
+  '/quiz/folders',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({ folder: await createOrRenameQuizFolder(req.authUser!.id, req.body) });
+  })
+);
+
+quizRouter.delete(
+  '/quiz/folders/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    await removeQuizFolder(req.authUser!.id, req.params.id);
+    res.status(204).end();
+  })
+);
+
+quizRouter.post(
+  '/quiz/sets',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({ set: await createOrUpdateQuizSet(req.authUser!.id, req.body) });
+  })
+);
+
+quizRouter.delete(
+  '/quiz/sets/:id',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    await removeQuizSet(req.authUser!.id, req.params.id);
+    res.status(204).end();
+  })
+);
 
 quizRouter.post(
   '/quiz/sessions',

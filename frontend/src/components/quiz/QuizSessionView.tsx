@@ -3,8 +3,11 @@ import {
   AuthUser,
   QuizAttemptSummary,
   QuizQuestion,
+  QuizQuestionType,
+  QuizReadingPassage,
   QuizSession,
   QuizSessionMode,
+  QuizSet,
   ReadingPassage,
 } from '../../types';
 import {
@@ -16,7 +19,7 @@ import {
 } from '../../utils/apiClient';
 import { PassageReader } from '../reading/PassageReader';
 import { AppButton } from '../../ui/AppButton';
-import { AppSelect } from '../../ui/AppSelect';
+import { AppTextField } from '../../ui/AppTextField';
 import {
   loadStoredReadingModel,
   ReadingModelSelect,
@@ -24,14 +27,11 @@ import {
   saveStoredReadingModel,
   useReadingModels,
 } from '../reading/ReadingModelSelect';
+import { QuizLibraryView } from './QuizLibraryView';
+import { QUIZ_TYPE_OPTIONS } from './QuizSetEditorModal';
 
 const QUIZ_COUNTS = [20, 30, 50];
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
-
-const MODE_OPTIONS = [
-  { value: 'mcq', label: '🧠 Trắc nghiệm — trộn hai hướng Hán ↔ Nghĩa' },
-  { value: 'ordering', label: '🧩 Sắp xếp câu Hán tự (AI biên câu)' },
-];
 
 interface QuizSessionViewProps {
   user: AuthUser | null;
@@ -40,7 +40,11 @@ interface QuizSessionViewProps {
 }
 
 function modeLabel(mode: QuizSessionMode): string {
-  return mode === 'ordering' ? 'Sắp xếp câu' : 'Trắc nghiệm';
+  if (mode === 'ordering') return 'Sắp xếp câu';
+  if (mode === 'translation') return 'Tự luận dịch Hán ↔ Nghĩa';
+  if (mode === 'reading') return 'Đoạn văn đọc hiểu';
+  if (mode === 'mixed') return 'Trộn nhiều dạng';
+  return 'Trắc nghiệm';
 }
 
 function formatDate(value: string): string {
@@ -52,27 +56,118 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
+/** Khối đọc đoạn văn đọc hiểu của lượt quiz (ẩn pinyin/nghĩa mặc định để tự luyện). */
+const QuizReadingBlock: React.FC<{
+  passage: QuizReadingPassage;
+  onPlayAudio: (text: string) => void;
+}> = ({ passage, onPlayAudio }) => {
+  const [hidePinyin, setHidePinyin] = useState(true);
+  const [hideMeaning, setHideMeaning] = useState(true);
+  return (
+    <article className="reading-result passage-reader quiz-reading-block">
+      <header className="reading-result-head">
+        <div className="passage-reader-headline">
+          <div className="passage-reader-titlewrap">
+            <h4>📖 {passage.title || 'Đoạn văn đọc hiểu'}</h4>
+            {passage.titleMeaning && (
+              <p
+                className={`reading-title-meaning ${hideMeaning ? 'masked' : ''}`}
+                onClick={() => hideMeaning && setHideMeaning(false)}
+                title={hideMeaning ? 'Bấm để hiện nghĩa tiêu đề' : undefined}
+              >
+                {passage.titleMeaning}
+              </p>
+            )}
+          </div>
+        </div>
+        <p className="reading-result-meta">
+          {passage.sentences.length} câu • đọc kỹ rồi trả lời các câu hỏi đọc hiểu bên dưới
+        </p>
+      </header>
+      <div className="toolbar-card passage-reader-toolbar">
+        <div className="toolbar-group">
+          <AppButton
+            className={`btn ${hidePinyin ? 'active' : ''}`}
+            onClick={() => setHidePinyin((value) => !value)}
+          >
+            {hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}
+          </AppButton>
+          <AppButton
+            className={`btn ${hideMeaning ? 'active' : ''}`}
+            onClick={() => setHideMeaning((value) => !value)}
+          >
+            {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
+          </AppButton>
+        </div>
+      </div>
+      {(hidePinyin || hideMeaning) && (
+        <p className="passage-reveal-hint">
+          Đang ẩn — bấm vào dòng bị che để hiện từng câu khi tự luyện.
+        </p>
+      )}
+      <ol className="reading-sentences">
+        {passage.sentences.map((sentence, index) => (
+          <li className="reading-sentence" key={`${passage.id}-${index}`}>
+            <div className="reading-sentence-main">
+              <p className="reading-hanzi">{sentence.hanzi}</p>
+              {sentence.pinyin && (
+                <p
+                  className={`reading-pinyin ${hidePinyin ? 'masked' : ''}`}
+                  onClick={() => hidePinyin && setHidePinyin(false)}
+                  title={hidePinyin ? 'Bấm để hiện pinyin' : undefined}
+                >
+                  {sentence.pinyin}
+                </p>
+              )}
+              {sentence.meaning && (
+                <p
+                  className={`reading-meaning ${hideMeaning ? 'masked' : ''}`}
+                  onClick={() => hideMeaning && setHideMeaning(false)}
+                  title={hideMeaning ? 'Bấm để hiện nghĩa' : undefined}
+                >
+                  {sentence.meaning}
+                </p>
+              )}
+            </div>
+            <AppButton
+              className="btn reading-play"
+              title="Nghe câu này"
+              aria-label="Nghe câu này"
+              onClick={() => onPlayAudio(sentence.hanzi)}
+            >
+              🔊
+            </AppButton>
+          </li>
+        ))}
+      </ol>
+    </article>
+  );
+};
+
 /**
- * Màn hình quiz tổng hợp: cấu hình số câu/hình thức, làm bài từ toàn bộ
- * bài học của user, nộp để server chấm và lưu lịch sử xem lại.
+ * Màn hình quiz tổng hợp: thư viện folder + bài quiz lưu sẵn cấu hình (giống
+ * "Bài học của tôi"), làm nhanh không lưu, làm bài từ toàn bộ bài học của
+ * user cho 4 dạng câu hỏi, nộp để server chấm và lưu lịch sử xem lại.
  */
 export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   user,
   onRequestLogin,
   onPlayAudio,
 }) => {
-  const [phase, setPhase] = useState<'setup' | 'playing' | 'done'>('setup');
+  const [phase, setPhase] = useState<'idle' | 'playing' | 'done'>('idle');
   const [count, setCount] = useState(20);
-  const [mode, setMode] = useState<QuizSessionMode>('mcq');
+  const [quickTypes, setQuickTypes] = useState<QuizQuestionType[]>(['mcq']);
   const [model, setModel] = useState<string>(() => loadStoredReadingModel());
   const { models, defaultModel } = useReadingModels(Boolean(user));
 
   const [session, setSession] = useState<QuizSession | null>(null);
+  const [activeSet, setActiveSet] = useState<QuizSet | null>(null);
   const [createMeta, setCreateMeta] = useState<{ poolSize: number; requestedCount: number } | null>(
     null
   );
   const [mcqAnswers, setMcqAnswers] = useState<Record<number, number | null>>({});
   const [orderSelections, setOrderSelections] = useState<Record<number, number[]>>({});
+  const [textAnswers, setTextAnswers] = useState<Record<number, string>>({});
   const [history, setHistory] = useState<QuizAttemptSummary[]>([]);
   const [historyError, setHistoryError] = useState('');
 
@@ -97,11 +192,13 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   // Đổi tài khoản/đăng xuất: xoá lượt đang làm và lịch sử của tài khoản cũ.
   useEffect(() => {
     if (user) return;
-    setPhase('setup');
+    setPhase('idle');
     setSession(null);
+    setActiveSet(null);
     setCreateMeta(null);
     setMcqAnswers({});
     setOrderSelections({});
+    setTextAnswers({});
     setHistory([]);
     setHistoryError('');
     setReadingPassage(null);
@@ -140,49 +237,107 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       if (question.type === 'mcq') {
         return sum + (mcqAnswers[question.id] !== undefined && mcqAnswers[question.id] !== null ? 1 : 0);
       }
+      if (question.type === 'translation' || question.type === 'reading') {
+        return sum + ((textAnswers[question.id] || '').trim() ? 1 : 0);
+      }
       const selected = orderSelections[question.id] || [];
       return sum + (selected.length === (question.pieces?.length ?? 0) && selected.length > 0 ? 1 : 0);
     }, 0);
-  }, [session, mcqAnswers, orderSelections]);
+  }, [session, mcqAnswers, orderSelections, textAnswers]);
 
   const resetToSetup = useCallback(() => {
-    setPhase('setup');
+    setPhase('idle');
     setSession(null);
+    setActiveSet(null);
     setCreateMeta(null);
     setMcqAnswers({});
     setOrderSelections({});
+    setTextAnswers({});
     setError('');
     setNotice('');
   }, []);
 
+  const startPlaying = useCallback(
+    (
+      data: {
+        session: QuizSession;
+        poolSize: number;
+        requestedCount: number;
+        questionCount: number;
+      },
+      set: QuizSet | null
+    ) => {
+      setSession(data.session);
+      setActiveSet(set);
+      setCreateMeta({ poolSize: data.poolSize, requestedCount: data.requestedCount });
+      setMcqAnswers({});
+      setOrderSelections({});
+      setTextAnswers({});
+      setPhase('playing');
+      if (data.questionCount < data.requestedCount) {
+        setNotice(
+          `Kho từ của bạn có ${data.poolSize} từ khác nhau nên phần bài tập có ${data.questionCount} câu thay vì ${data.requestedCount} câu đã chọn.`
+        );
+      } else {
+        setNotice('');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
+
+  const quickUsesAi = useMemo(
+    () => quickTypes.some((type) => type === 'ordering' || type === 'reading'),
+    [quickTypes]
+  );
+
   const handleCreate = useCallback(async () => {
     if (!user || busyCreating) return;
+    if (quickTypes.length === 0) {
+      setError('Chọn ít nhất một dạng câu hỏi cho quiz.');
+      return;
+    }
     setBusyCreating(true);
     setError('');
     setNotice('');
     try {
       const data = await createQuizSession({
         count,
-        mode,
-        ...(mode === 'ordering' && model ? { model } : {}),
+        types: quickTypes,
+        ...(quickUsesAi && model ? { model } : {}),
       });
-      setSession(data.session);
-      setCreateMeta({ poolSize: data.poolSize, requestedCount: data.requestedCount });
-      setMcqAnswers({});
-      setOrderSelections({});
-      setPhase('playing');
-      if (data.questionCount < data.requestedCount) {
-        setNotice(
-          `Kho từ của bạn có ${data.poolSize} từ khác nhau nên lượt này gồm ${data.questionCount} câu thay vì ${data.requestedCount} câu đã chọn.`
-        );
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      startPlaying(data, null);
     } catch (err) {
       setError(errorMessage(err, 'Không tạo được lượt quiz. Kiểm tra kết nối API.'));
     } finally {
       setBusyCreating(false);
     }
-  }, [user, busyCreating, count, mode, model]);
+  }, [user, busyCreating, quickTypes, count, quickUsesAi, model, startPlaying]);
+
+  const handleStartSet = useCallback(
+    async (set: QuizSet) => {
+      if (!user || busyCreating) return;
+      setBusyCreating(true);
+      setError('');
+      setNotice('');
+      try {
+        const data = await createQuizSession({
+          quizSetId: set.id,
+          count: set.questionCount,
+          types: set.types,
+          ...(set.model ? { model: set.model } : {}),
+        });
+        startPlaying(data, set);
+      } catch (err) {
+        setError(
+          `${errorMessage(err, 'Không tạo được lượt quiz cho bài quiz này.')} Nếu đây là lần đầu dùng folder/bài quiz, hãy chạy file supabase-quiz-library.sql trong Supabase SQL Editor.`
+        );
+      } finally {
+        setBusyCreating(false);
+      }
+    },
+    [user, busyCreating, startPlaying]
+  );
 
   // Sinh đoạn văn dài (200–300 chữ Hán) từ toàn bộ kho từ của user và đọc ngay tại màn Quiz.
   const handleGenerateReading = useCallback(async () => {
@@ -206,11 +361,24 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     if (!session) return [];
     return session.questions.map((question) => {
       if (question.type === 'mcq') return mcqAnswers[question.id] ?? null;
+      if (question.type === 'translation' || question.type === 'reading') {
+        return (textAnswers[question.id] || '').trim();
+      }
       return (orderSelections[question.id] || [])
         .map((pieceIndex) => question.pieces?.[pieceIndex] ?? '')
         .filter(Boolean);
     });
-  }, [session, mcqAnswers, orderSelections]);
+  }, [session, mcqAnswers, orderSelections, textAnswers]);
+
+  const hasAiGrading = useMemo(
+    () =>
+      Boolean(
+        session?.questions.some(
+          (question) => question.type === 'translation' || question.type === 'reading'
+        )
+      ),
+    [session]
+  );
 
   const handleSubmit = useCallback(async () => {
     if (!session || busySubmitting) return;
@@ -235,6 +403,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     try {
       const full = await fetchQuizSession(summary.id);
       setSession(full);
+      setActiveSet(null);
       setCreateMeta(null);
       setPhase('done');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -258,6 +427,13 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       const current = prev[questionId] || [];
       return { ...prev, [questionId]: current.filter((_, idx) => idx !== position) };
     });
+  };
+
+  const toggleQuickType = (type: QuizQuestionType) => {
+    setQuickTypes((prev) =>
+      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
+    );
+    if (error) setError('');
   };
 
   const renderPlayingQuestion = (question: QuizQuestion, index: number) => {
@@ -300,6 +476,69 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
               </button>
             ))}
           </div>
+        </li>
+      );
+    }
+
+    if (question.type === 'translation') {
+      const isHanziToMeaning = question.direction === 'hanzi-to-meaning';
+      return (
+        <li key={question.id} className="quiz-question-card">
+          <div className="quiz-question-head">
+            <span className="qb-index">Câu {index + 1}</span>
+            <span className="quiz-q-type">
+              ✍️ {isHanziToMeaning ? 'Hán → Nghĩa (gõ nghĩa tiếng Việt)' : 'Nghĩa → Hán (gõ chữ Hán)'}
+            </span>
+            {isHanziToMeaning && question.prompt && (
+              <button
+                type="button"
+                className="quiz-audio-btn"
+                onClick={() => onPlayAudio(question.prompt || '')}
+                aria-label="Nghe câu hỏi"
+                title="Nghe"
+              >
+                🔊
+              </button>
+            )}
+          </div>
+          <p className={`quiz-prompt ${isHanziToMeaning ? 'hanzi-font' : ''}`}>
+            {question.prompt}
+            {question.promptPinyin && <span className="quiz-prompt-pinyin">{question.promptPinyin}</span>}
+          </p>
+          <AppTextField
+            fullWidth
+            value={textAnswers[question.id] || ''}
+            onChange={(e) => {
+              const value = e.target.value;
+              setTextAnswers((prev) => ({ ...prev, [question.id]: value }));
+            }}
+            placeholder={
+              isHanziToMeaning ? 'Nhập nghĩa tiếng Việt của từ…' : 'Nhập chữ Hán…'
+            }
+            slotProps={{ htmlInput: { maxLength: 300, 'aria-label': `Câu trả lời câu ${index + 1}` } }}
+          />
+        </li>
+      );
+    }
+
+    if (question.type === 'reading') {
+      return (
+        <li key={question.id} className="quiz-question-card">
+          <div className="quiz-question-head">
+            <span className="qb-index">Câu {index + 1}</span>
+            <span className="quiz-q-type">📖 Đọc hiểu — trả lời bằng tiếng Trung</span>
+          </div>
+          <p className="quiz-prompt hanzi-font">{question.prompt}</p>
+          <AppTextField
+            fullWidth
+            value={textAnswers[question.id] || ''}
+            onChange={(e) => {
+              const value = e.target.value;
+              setTextAnswers((prev) => ({ ...prev, [question.id]: value }));
+            }}
+            placeholder="Nhập câu trả lời bằng tiếng Trung (chữ Hán)…"
+            slotProps={{ htmlInput: { maxLength: 500, 'aria-label': `Câu trả lời câu ${index + 1}` } }}
+          />
         </li>
       );
     }
@@ -420,6 +659,96 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       );
     }
 
+    if (question.type === 'translation') {
+      const userText = typeof userAnswer === 'string' ? userAnswer : '';
+      const isHanziToMeaning = question.direction !== 'meaning-to-hanzi';
+      const expected = isHanziToMeaning
+        ? question.answerMeaning || (typeof result?.correctAnswer === 'string' ? result.correctAnswer : '')
+        : `${question.answerHanzi || ''}${question.answerPinyin ? ` (${question.answerPinyin})` : ''}`;
+      return (
+        <li
+          key={question.id}
+          className={`quiz-question-card ${result ? (result.correct ? 'is-correct' : 'is-wrong') : ''}`}
+        >
+          <div className="quiz-question-head">
+            <span className="qb-index">Câu {index + 1}</span>
+            <span className="quiz-q-type">
+              ✍️ {isHanziToMeaning ? 'Hán → Nghĩa' : 'Nghĩa → Hán'}
+            </span>
+            {badge}
+            {question.answerHanzi && (
+              <button
+                type="button"
+                className="quiz-audio-btn"
+                onClick={() => onPlayAudio(question.answerHanzi || '')}
+                aria-label="Nghe đáp án"
+                title="Nghe"
+              >
+                🔊
+              </button>
+            )}
+          </div>
+          <p className={`quiz-prompt ${isHanziToMeaning ? 'hanzi-font' : ''}`}>
+            {question.prompt}
+            {question.promptPinyin && (
+              <span className="quiz-prompt-pinyin">{question.promptPinyin}</span>
+            )}
+          </p>
+          <div className="quiz-text-answer">
+            Bạn trả lời:{' '}
+            <strong className={isHanziToMeaning ? '' : 'hanzi-font'}>
+              {userText || '(bỏ trống)'}
+            </strong>
+          </div>
+          {result?.feedback && <p className="quiz-feedback">💬 {result.feedback}</p>}
+          <div className="quiz-review-note">
+            <span>
+              Đáp án đúng: <strong className={isHanziToMeaning ? '' : 'hanzi-font'}>{expected}</strong>
+              {isHanziToMeaning && question.answerHanzi ? (
+                <>
+                  {' '}
+                  — <span className="hanzi-font">{question.answerHanzi}</span>
+                  {question.answerPinyin ? ` (${question.answerPinyin})` : ''}
+                </>
+              ) : null}
+            </span>
+          </div>
+        </li>
+      );
+    }
+
+    if (question.type === 'reading') {
+      const userText = typeof userAnswer === 'string' ? userAnswer : '';
+      const expected =
+        (typeof result?.correctAnswer === 'string' ? result.correctAnswer : '') ||
+        question.referenceAnswer ||
+        '';
+      return (
+        <li
+          key={question.id}
+          className={`quiz-question-card ${result ? (result.correct ? 'is-correct' : 'is-wrong') : ''}`}
+        >
+          <div className="quiz-question-head">
+            <span className="qb-index">Câu {index + 1}</span>
+            <span className="quiz-q-type">📖 Đọc hiểu</span>
+            {badge}
+          </div>
+          <p className="quiz-prompt hanzi-font">{question.prompt}</p>
+          <div className="quiz-text-answer">
+            Bạn trả lời: <strong className="hanzi-font">{userText || '(bỏ trống)'}</strong>
+          </div>
+          {result?.feedback && <p className="quiz-feedback">💬 {result.feedback}</p>}
+          {expected && (
+            <div className="quiz-review-note">
+              <span>
+                Đáp án đúng: <strong className="hanzi-font">{expected}</strong>
+              </span>
+            </div>
+          )}
+        </li>
+      );
+    }
+
     const userTokens = Array.isArray(userAnswer) ? userAnswer.map((value) => String(value ?? '')) : [];
     return (
       <li
@@ -474,9 +803,9 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       <div className="empty-state-card quiz-login-card">
         <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>🎯 Quiz tổng hợp</h2>
         <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-          Đăng nhập để làm quiz trắc nghiệm và sắp xếp câu từ toàn bộ từ vựng trong các bài học của
-          bạn, tạo đoạn văn luyện đọc dài 200–300 chữ từ toàn bộ kho từ, đồng thời lưu lịch sử và
-          điểm mỗi lượt.
+          Đăng nhập để tạo folder quiz và bài quiz chọn dạng câu hỏi (trắc nghiệm từ vựng, sắp xếp
+          câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa) từ toàn bộ từ vựng trong các bài học của
+          bạn, đồng thời lưu lịch sử và điểm mỗi lượt.
         </p>
         <AppButton className="btn btn-primary" onClick={onRequestLogin}>
           👤 Đăng nhập
@@ -491,7 +820,9 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     return (
       <section className="quiz-session-view">
         <div className="quiz-play-head">
-          <h2>🎯 {modeLabel(session.mode)} — {total} câu</h2>
+          <h2>
+            🎯 {session.quizSetName || modeLabel(session.mode)} — {total} câu
+          </h2>
           <span>
             Đã trả lời {answeredCount}/{total} câu
           </span>
@@ -509,6 +840,9 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
             {error}
           </div>
         )}
+        {session.readingPassage && (
+          <QuizReadingBlock passage={session.readingPassage} onPlayAudio={onPlayAudio} />
+        )}
         <ol className="quiz-question-list">
           {session.questions.map((question, index) => renderPlayingQuestion(question, index))}
         </ol>
@@ -522,7 +856,11 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
             onClick={handleSubmit}
             disabled={busySubmitting}
           >
-            {busySubmitting ? '⏳ Đang chấm…' : `✅ Nộp bài (${answeredCount}/${total})`}
+            {busySubmitting
+              ? hasAiGrading
+                ? '⏳ Đang chấm bằng AI (có thể mất vài giây)…'
+                : '⏳ Đang chấm…'
+              : `✅ Nộp bài (${answeredCount}/${total})`}
           </AppButton>
         </div>
       </section>
@@ -551,12 +889,27 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
                 : 'Hãy ôn lại các từ sai bên dưới rồi thử lượt mới.'}
           </p>
           <p className="quiz-result-meta">
+            {session.quizSetName ? `${session.quizSetName} • ` : ''}
             {modeLabel(session.mode)} • {session.requestedCount} câu đã chọn
             {session.model ? ` • 🤖 ${session.model}` : ''} • {formatDate(session.submittedAt || session.createdAt)}
           </p>
           <div className="quiz-actions">
-            <AppButton type="button" className="btn btn-primary" onClick={resetToSetup}>
-              🎯 Làm lượt mới
+            {activeSet && (
+              <AppButton
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void handleStartSet(activeSet)}
+                disabled={busyCreating}
+              >
+                {busyCreating ? '⏳ Đang tạo lượt mới…' : '🔁 Làm lượt mới bài này'}
+              </AppButton>
+            )}
+            <AppButton
+              type="button"
+              className={activeSet ? 'btn' : 'btn btn-primary'}
+              onClick={resetToSetup}
+            >
+              ← Về thư viện quiz
             </AppButton>
           </div>
         </div>
@@ -564,6 +917,9 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
           <div className="auth-message error" role="alert">
             {error}
           </div>
+        )}
+        {session.readingPassage && (
+          <QuizReadingBlock passage={session.readingPassage} onPlayAudio={onPlayAudio} />
         )}
         <ol className="quiz-question-list">
           {session.questions.map((question, index) => renderReviewQuestion(question, index))}
@@ -574,14 +930,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
 
   return (
     <section className="quiz-session-view">
-      <div className="quiz-head">
-        <h1>🎯 Quiz tổng hợp</h1>
-        <p className="subtitle">
-          Ôn tập từ toàn bộ bài học của bạn: chọn số câu và hình thức, làm xong nộp bài để xem điểm
-          và lưu vào lịch sử — hoặc tạo ngay đoạn văn luyện đọc dài 200–300 chữ từ toàn bộ kho từ
-          ở thẻ bên dưới.
-        </p>
-      </div>
+      <QuizLibraryView user={user} busyStarting={busyCreating} onStartSet={handleStartSet} />
 
       {error && (
         <div className="auth-message error" role="alert">
@@ -590,6 +939,12 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       )}
 
       <div className="quiz-setup-card">
+        <h3 style={{ color: 'var(--primary)', marginBottom: 6 }}>⚡ Làm nhanh không cần lưu</h3>
+        <p className="quiz-hint">
+          Chọn dạng câu hỏi và số câu rồi bắt đầu ngay — lượt làm vẫn lưu lịch sử nhưng không tạo
+          bài quiz lưu sẵn trong folder.
+        </p>
+
         <div className="quiz-setup-row">
           <span className="quiz-setup-label">Số câu:</span>
           <div className="quiz-count-row" role="group" aria-label="Chọn số câu">
@@ -608,19 +963,34 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
           </div>
         </div>
 
-        <div className="quiz-setup-row">
-          <span className="quiz-setup-label">Hình thức:</span>
-          <AppSelect
-            className="quiz-mode-control"
-            value={mode}
-            options={MODE_OPTIONS}
-            onChange={(value) => setMode(value as QuizSessionMode)}
-            disabled={busyCreating}
-            aria-label="Chọn hình thức quiz"
-          />
+        <div className="quiz-setup-row" style={{ alignItems: 'flex-start' }}>
+          <span className="quiz-setup-label">Dạng câu hỏi:</span>
+          <div className="quiz-type-options quiz-type-options-compact">
+            {QUIZ_TYPE_OPTIONS.map((option) => {
+              const checked = quickTypes.includes(option.value);
+              return (
+                <label
+                  key={option.value}
+                  className={`quiz-type-option ${checked ? 'is-checked' : ''}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={busyCreating}
+                    onChange={() => toggleQuickType(option.value)}
+                  />
+                  <span className="quiz-type-option-body">
+                    <strong>
+                      {option.icon} {option.label}
+                    </strong>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
         </div>
 
-        {mode === 'ordering' && (
+        {quickUsesAi && (
           <div className="quiz-setup-row">
             <ReadingModelSelect
               value={model}
@@ -633,21 +1003,23 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         )}
 
         <p className="quiz-hint">
-          {mode === 'mcq'
-            ? 'Trắc nghiệm trộn hai hướng: thấy chữ Hán chọn nghĩa tiếng Việt, và thấy nghĩa chọn chữ Hán. Đáp án đúng luôn lấy từ các bài của bạn.'
-            : 'AI biên một câu tự nhiên quanh mỗi từ được chọn (chỉ dùng từ trong bài của bạn), xáo các miếng ghép để bạn xếp lại thành câu. Lượt 50 câu có thể mất một lúc khi tạo.'}
+          {quickTypes.length === 0
+            ? 'Chọn ít nhất một dạng câu hỏi để bắt đầu.'
+            : quickTypes.includes('reading')
+              ? 'Các dạng không phải đọc hiểu chia đều số câu đã chọn; đọc hiểu luôn là 1 đoạn văn 200–300 chữ Hán kèm câu hỏi trả lời bằng tiếng Trung (AI chấm) cộng thêm. Tự luận dịch dùng AI chấm tương đương nghĩa.'
+              : 'Sắp xếp câu do AI biên quanh từng từ trong bài của bạn; tự luận dịch để bạn gõ câu trả lời và AI chấm tương đương nghĩa. Các dạng được chia đều số câu đã chọn.'}
         </p>
 
         <AppButton
           type="button"
           className="btn btn-primary"
           onClick={handleCreate}
-          disabled={busyCreating}
+          disabled={busyCreating || quickTypes.length === 0}
         >
           {busyCreating ? '⏳ Đang tạo lượt quiz…' : '🚀 Bắt đầu làm quiz'}
         </AppButton>
-        {busyCreating && mode === 'ordering' && (
-          <span className="quiz-hint">AI đang biên các câu sắp xếp từ các từ của bạn…</span>
+        {busyCreating && (quickTypes.includes('ordering') || quickTypes.includes('reading')) && (
+          <span className="quiz-hint">AI đang soạn câu hỏi từ các từ của bạn…</span>
         )}
       </div>
 
@@ -719,8 +1091,9 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
               onClick={() => handleReview(item)}
             >
               <span className="quiz-history-main">
-                <strong>{modeLabel(item.mode)}</strong>
+                <strong>{item.quizSetName || modeLabel(item.mode)}</strong>
                 <span>
+                  {item.quizSetName ? `${modeLabel(item.mode)} • ` : ''}
                   {item.questionCount} câu • {formatDate(item.submittedAt || item.createdAt)}
                   {item.model ? ` • ${item.model}` : ''}
                 </span>

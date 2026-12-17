@@ -317,10 +317,13 @@ export interface ChatMessage {
   content: string;
 }
 
-/** Hình thức của một lượt quiz tổng hợp: trắc nghiệm hoặc sắp xếp câu Hán tự. */
-export type QuizSessionMode = 'mcq' | 'ordering';
+/** Các dạng câu hỏi của một bài quiz tổng hợp. */
+export type QuizQuestionType = 'mcq' | 'ordering' | 'translation' | 'reading';
 
-/** Hướng hỏi của câu trắc nghiệm: hiện Hán tự chọn nghĩa, hoặc hiện nghĩa chọn Hán tự. */
+/** Hình thức lưu trên lượt quiz: một dạng hoặc 'mixed' khi bài quiz trộn nhiều dạng. */
+export type QuizSessionMode = QuizQuestionType | 'mixed';
+
+/** Hướng hỏi của câu trắc nghiệm/dịch: hiện Hán tự hỏi nghĩa, hoặc hiện nghĩa hỏi Hán tự. */
 export type QuizDirection = 'hanzi-to-meaning' | 'meaning-to-hanzi';
 
 /** Từ đích của một câu sắp xếp (để hiện nghĩa gợi ý và xem lại). */
@@ -336,28 +339,28 @@ export interface QuizTargetWord {
  */
 export interface QuizQuestion {
   id: number;
-  type: QuizSessionMode;
-  /** MCQ: chiều hỏi (trộn hai hướng trong cùng lượt). */
+  type: QuizQuestionType;
+  /** MCQ/translation: chiều hỏi (trộn hai hướng trong cùng lượt). */
   direction?: QuizDirection;
-  /** MCQ: nội dung hiển thị để chọn (Hán tự hoặc nghĩa tiếng Việt). */
+  /** MCQ/translation/reading: nội dung hiển thị (Hán tự, nghĩa hoặc câu hỏi đọc hiểu). */
   prompt?: string;
-  /** MCQ hướng Hán→Nghĩa: pinyin của từ cần chọn nghĩa. */
+  /** MCQ/translation hướng Hán→Nghĩa: pinyin của chữ Hán cần chọn/dịch. */
   promptPinyin?: string;
   /** MCQ: 4 lựa chọn hiển thị (nghĩa nếu hỏi Hán→Nghĩa, Hán tự nếu hỏi Nghĩa→Hán). */
   options?: string[];
   /** MCQ: index đáp án đúng trong `options` (chỉ server giữ khi chưa nộp). */
   correctIndex?: number;
-  /** MCQ: Hán tự của đáp án (phục vụ xem lại). */
+  /** MCQ/translation: Hán tự của đáp án (ẩn với translation khi chưa nộp). */
   answerHanzi?: string;
-  /** MCQ: pinyin của đáp án (phục vụ xem lại). */
+  /** MCQ/translation: pinyin của đáp án. */
   answerPinyin?: string;
-  /** MCQ: nghĩa tiếng Việt của đáp án (phục vụ xem lại). */
+  /** MCQ/translation: nghĩa tiếng Việt của đáp án. */
   answerMeaning?: string;
   /** Ordering: câu Hán tự đúng (AI biên quanh từ đích). */
   sentence?: string;
   /** Ordering: pinyin của cả câu. */
   pinyin?: string;
-  /** Ordering: nghĩa tiếng Việt của cả câu. */
+  /** Ordering/reading passage: nghĩa tiếng Việt của cả câu. */
   meaning?: string;
   /** Ordering: các miếng ghép theo thứ tự đúng (chỉ server giữ khi chưa nộp). */
   tokens?: string[];
@@ -365,14 +368,27 @@ export interface QuizQuestion {
   pieces?: string[];
   /** Ordering: từ đích và nghĩa của từ đích (gợi ý khi làm bài). */
   targetWord?: QuizTargetWord;
+  /** Reading: đáp án chuẩn của câu hỏi đọc hiểu (chỉ server giữ khi chưa nộp). */
+  referenceAnswer?: string;
 }
 
 /** Kết quả chấm một câu quiz tổng hợp. */
 export interface QuizGradeResultItem {
   index: number;
   correct: boolean;
-  /** MCQ: index đáp án đúng; ordering: các miếng ghép đúng theo thứ tự. */
-  correctAnswer: number | string[] | null;
+  /** MCQ: index đáp án đúng; ordering: các miếng ghép đúng; translation/reading: đáp án chuẩn dạng chữ. */
+  correctAnswer: number | string[] | string | null;
+  /** Translation/reading: nhận xét ngắn của AI. */
+  feedback?: string;
+}
+
+/** Snapshot đoạn văn đọc hiểu gắn với một lượt quiz (không lưu đáp án câu hỏi ở đây). */
+export interface QuizReadingPassage {
+  id: string;
+  title: string;
+  titleMeaning: string;
+  sourceWords: ReadingSourceWord[];
+  sentences: ReadingSentence[];
 }
 
 /** Kết quả chấm toàn bộ lượt quiz tổng hợp. */
@@ -384,7 +400,7 @@ export interface QuizGradeResult {
   results: QuizGradeResultItem[];
   /** Số từ khác nhau trong kho từ của user tại thời điểm tạo lượt. */
   poolSize: number;
-  /** Model Gemini thực tế khi lượt có phần sắp xếp ('' nếu trắc nghiệm thuần). */
+  /** Model Gemini thực tế khi lượt có phần dùng AI ('' nếu thuần trắc nghiệm). */
   model: string;
 }
 
@@ -402,8 +418,13 @@ export interface QuizSession {
   /** Điểm phần trăm; null khi chưa nộp. */
   score: number | null;
   detail: QuizGradeResult | null;
-  /** Model Gemini thực tế khi có phần sắp xếp ('' nếu trắc nghiệm thuần). */
+  /** Model Gemini thực tế khi có phần dùng AI ('' nếu thuần trắc nghiệm). */
   model: string;
+  /** Bài quiz nguồn (nếu lượt được tạo từ một bài quiz đã lưu). */
+  quizSetId?: string;
+  quizSetName?: string;
+  /** Đoạn văn đọc hiểu của lượt (chỉ có khi bài quiz chọn dạng đọc hiểu). */
+  readingPassage?: QuizReadingPassage | null;
   createdAt: string;
   submittedAt: string | null;
 }
@@ -416,8 +437,29 @@ export interface QuizAttemptSummary {
   questionCount: number;
   score: number | null;
   model: string;
+  quizSetId?: string;
+  quizSetName?: string;
   createdAt: string;
   submittedAt: string | null;
+}
+
+/** Folder chứa các bài quiz tổng hợp của một user. */
+export interface QuizFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** Một bài quiz lưu sẵn trong thư viện quiz (thuộc tối đa một folder). */
+export interface QuizSet {
+  id: string;
+  folderId: string | null;
+  name: string;
+  types: QuizQuestionType[];
+  questionCount: number;
+  model: string;
+  createdAt: number;
+  updatedAt?: string;
 }
 
 // ============================================================

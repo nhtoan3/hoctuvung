@@ -13,9 +13,11 @@ import {
   ManagedUser,
   ParsedRadicalRow,
   QuizAttemptSummary,
+  QuizFolder,
   QuizGradeResult,
+  QuizQuestionType,
+  QuizSet,
   QuizSession,
-  QuizSessionMode,
   Radical,
   ReadingGradeResult,
   ReadingModelOption,
@@ -360,9 +362,11 @@ export async function fetchDialogueAttempts(
 
 export interface CreateQuizSessionInput {
   count: number;
-  mode: QuizSessionMode;
-  /** Chỉ dùng khi mode = 'ordering'; trống = model mặc định máy chủ. */
+  types: QuizQuestionType[];
+  /** Chỉ dùng khi có dạng cần AI (sắp xếp / đọc hiểu); trống = model mặc định máy chủ. */
   model?: string;
+  /** Có id bài quiz thì server lấy cấu hình đã lưu của bài quiz thay cho count/types/model. */
+  quizSetId?: string;
 }
 
 export interface CreateQuizSessionResult {
@@ -380,11 +384,57 @@ export async function createQuizSession(
   return request<CreateQuizSessionResult>('/api/quiz/sessions', {
     method: 'POST',
     body: jsonBody({
-      count: input.count,
-      mode: input.mode,
+      ...(input.quizSetId
+        ? { quizSetId: input.quizSetId }
+        : { count: input.count, types: input.types }),
       ...(input.model ? { model: input.model } : {}),
     }),
   });
+}
+
+// ============================================================
+// Thư viện quiz tổng hợp — folder + bài quiz lưu sẵn cấu hình
+// ============================================================
+
+export async function fetchQuizLibrary(): Promise<{ folders: QuizFolder[]; sets: QuizSet[] }> {
+  const data = await request<{ folders: QuizFolder[]; sets: QuizSet[] }>('/api/quiz/folders');
+  return { folders: data.folders || [], sets: data.sets || [] };
+}
+
+/** Tạo folder quiz mới (không id) hoặc đổi tên folder quiz (có id). */
+export async function saveQuizFolder(input: {
+  id?: string;
+  name: string;
+}): Promise<QuizFolder> {
+  const data = await request<{ folder: QuizFolder }>('/api/quiz/folders', {
+    method: 'POST',
+    body: jsonBody(input),
+  });
+  return data.folder;
+}
+
+export async function deleteQuizFolder(id: string): Promise<void> {
+  await request<void>(`/api/quiz/folders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Tạo mới (không id) hoặc cập nhật bài quiz lưu sẵn. */
+export async function saveQuizSet(input: {
+  id?: string;
+  folderId: string | null;
+  name: string;
+  types: QuizQuestionType[];
+  questionCount: number;
+  model: string;
+}): Promise<QuizSet> {
+  const data = await request<{ set: QuizSet }>('/api/quiz/sets', {
+    method: 'POST',
+    body: jsonBody(input),
+  });
+  return data.set;
+}
+
+export async function deleteQuizSet(id: string): Promise<void> {
+  await request<void>(`/api/quiz/sets/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** Nộp bài để server chấm từ snapshot đã lưu và lưu điểm vào lịch sử. */
