@@ -3,6 +3,7 @@ import { QuizQuestionType, QuizSet } from '../../types';
 import { AppButton } from '../../ui/AppButton';
 import { AppDialog } from '../../ui/AppDialog';
 import { AppTextField } from '../../ui/AppTextField';
+import { LoadingOverlay } from '../LoadingOverlay';
 import {
   loadStoredReadingModel,
   ReadingModelSelect,
@@ -159,6 +160,7 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
       role="dialog"
       labelledBy="quiz-set-editor-title"
     >
+      <LoadingOverlay show={submitting} label="Đang lưu bài quiz…" />
       <div className="modal-header">
         <div>
           <h2

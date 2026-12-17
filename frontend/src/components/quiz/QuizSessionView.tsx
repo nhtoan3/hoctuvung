@@ -16,6 +16,7 @@ import {
 } from '../../utils/apiClient';
 import { AppButton } from '../../ui/AppButton';
 import { AppTextField } from '../../ui/AppTextField';
+import { LoadingOverlay } from '../LoadingOverlay';
 import { QuizLibraryView } from './QuizLibraryView';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -155,6 +156,11 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   const [historyError, setHistoryError] = useState('');
 
   const [busyCreating, setBusyCreating] = useState(false);
+  const [startingInfo, setStartingInfo] = useState<{
+    name: string;
+    model: string;
+    usesAi: boolean;
+  } | null>(null);
   const [busySubmitting, setBusySubmitting] = useState(false);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -251,6 +257,12 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   const handleStartSet = useCallback(
     async (set: QuizSet) => {
       if (!user || busyCreating) return;
+      const usesAi = set.types.some((type) => type === 'ordering' || type === 'reading');
+      setStartingInfo({
+        name: set.name,
+        model: set.model || 'AI mặc định',
+        usesAi,
+      });
       setBusyCreating(true);
       setError('');
       setNotice('');
@@ -268,6 +280,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         );
       } finally {
         setBusyCreating(false);
+        setStartingInfo(null);
       }
     },
     [user, busyCreating, startPlaying]
@@ -728,6 +741,14 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     const progress = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
     return (
       <section className="quiz-session-view">
+        <LoadingOverlay
+          show={busySubmitting}
+          label={
+            hasAiGrading
+              ? `🤖 ${session.model || 'AI mặc định'} đang chấm bài…`
+              : 'Đang chấm bài…'
+          }
+        />
         <div className="quiz-play-head">
           <h2>
             🎯 {session.quizSetName || modeLabel(session.mode)} — {total} câu
@@ -783,6 +804,14 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     const total = detail?.total ?? session.questionCount;
     return (
       <section className="quiz-session-view">
+        <LoadingOverlay
+          show={busyCreating}
+          label={
+            startingInfo?.usesAi
+              ? `🤖 ${startingInfo.model} đang soạn câu hỏi${startingInfo.name ? ` cho “${startingInfo.name}”` : ''}…`
+              : 'Đang tạo lượt quiz…'
+          }
+        />
         <div className="quiz-result-card">
           <div className="quiz-result-score">
             <span className="quiz-result-pct">{percent}%</span>
@@ -839,6 +868,14 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
 
   return (
     <section className="quiz-session-view">
+      <LoadingOverlay
+        show={busyCreating}
+        label={
+          startingInfo?.usesAi
+            ? `🤖 ${startingInfo.model} đang soạn câu hỏi${startingInfo.name ? ` cho “${startingInfo.name}”` : ''}…`
+            : 'Đang tạo lượt quiz…'
+        }
+      />
       <QuizLibraryView user={user} busyStarting={busyCreating} onStartSet={handleStartSet} />
 
       {error && (
