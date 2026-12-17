@@ -1,7 +1,7 @@
-import { GEMINI_API_KEY } from './config.js';
-import { ApiError } from './errors.js';
+import { GEMINI_API_KEY } from '../config.js';
+import { ApiError } from '../errors.js';
 import { callGeminiText } from './reading.js';
-import { ChatMessage } from './types.js';
+import { ChatMessage } from '../types.js';
 
 /**
  * Chat AI toàn cục (đợt 1): hỏi đáp chung với vai trợ lý học tiếng Trung.

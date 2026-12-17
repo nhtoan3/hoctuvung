@@ -1,11 +1,11 @@
-import { ApiError } from './errors.js';
+import { ApiError } from '../errors.js';
 import type {
   GrammarDoc,
   GrammarDocNode,
   GrammarMark,
   GrammarMarkType,
   GrammarNodeType,
-} from './types.js';
+} from '../types.js';
 
 /**
  * Document ngữ pháp (TipTap/ProseMirror JSON) — chuẩn hoá an toàn ở server.

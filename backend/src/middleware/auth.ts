@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextFunction, Request, Response } from 'express';
-import { AUTH_SECRET, AUTH_TOKEN_TTL_SECONDS } from './config.js';
-import { ApiError } from './errors.js';
-import { AuthUser, UserRole } from './types.js';
+import { AUTH_SECRET, AUTH_TOKEN_TTL_SECONDS } from '../config.js';
+import { ApiError } from '../errors.js';
+import { AuthUser, UserRole } from '../types.js';
 
 interface TokenPayload {
   sub: string;

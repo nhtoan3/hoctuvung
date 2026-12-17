@@ -1,6 +1,6 @@
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
-import { apiRouter } from './routes.js';
+import { apiRouter } from './controllers/index.js';
 import { ApiError } from './errors.js';
 import {
   AUTH_SECRET,

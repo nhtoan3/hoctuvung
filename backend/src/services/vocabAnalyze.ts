@@ -1,7 +1,7 @@
-import { GEMINI_API_KEY } from './config.js';
-import { ApiError } from './errors.js';
+import { GEMINI_API_KEY } from '../config.js';
+import { ApiError } from '../errors.js';
 import { callGeminiText } from './reading.js';
-import { Radical, VocabAnalysisResult } from './types.js';
+import { Radical, VocabAnalysisResult } from '../types.js';
 
 /**
  * Phân tích từ vựng bằng AI khi user thêm từ vào bài học: sinh pinyin đúng

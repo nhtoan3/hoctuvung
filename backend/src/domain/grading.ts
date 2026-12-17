@@ -2,7 +2,7 @@ import {
   AttemptResult,
   DialogueQuestion,
   QuestionGradeResult,
-} from './types.js';
+} from '../types.js';
 
 /** Chuẩn hoá chuỗi để so khớp: trim, lowercase, bỏ khoảng trắng & dấu câu. */
 function normalizeText(value: unknown): string {

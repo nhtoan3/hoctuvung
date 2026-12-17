@@ -7,8 +7,8 @@ import {
   MAIL_FROM,
   OTP_TTL_SECONDS,
   TWO_FACTOR_ENABLED,
-} from './config.js';
-import { ApiError } from './errors.js';
+} from '../config.js';
+import { ApiError } from '../errors.js';
 
 let transporter: Transporter | null = null;
 

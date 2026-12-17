@@ -1,4 +1,4 @@
-import { ApiError } from './errors.js';
+import { ApiError } from '../errors.js';
 import {
   buildAllowedReadingChars,
   callGeminiText,
@@ -11,7 +11,7 @@ import {
   QuizQuestion,
   QuizSessionMode,
   QuizTargetWord,
-} from './types.js';
+} from '../types.js';
 
 /** Số câu được chọn cho một lượt quiz tổng hợp. */
 export const QUIZ_COUNTS = [20, 30, 50] as const;

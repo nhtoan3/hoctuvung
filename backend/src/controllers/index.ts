@@ -1,0 +1,30 @@
+import { Router } from 'express';
+import { adminRouter } from './adminController.js';
+import { authRouter } from './authController.js';
+import { chatRouter } from './chatController.js';
+import { dialogueRouter } from './dialogueController.js';
+import { folderRouter } from './folderController.js';
+import { healthRouter } from './healthController.js';
+import { lessonRouter } from './lessonController.js';
+import { quizRouter } from './quizController.js';
+import { radicalRouter } from './radicalController.js';
+import { readingRouter } from './readingController.js';
+import { searchRouter } from './searchController.js';
+import { userRouter } from './userController.js';
+import { vocabRouter } from './vocabController.js';
+
+export const apiRouter = Router();
+
+apiRouter.use(healthRouter);
+apiRouter.use(userRouter);
+apiRouter.use(authRouter);
+apiRouter.use(lessonRouter);
+apiRouter.use(dialogueRouter);
+apiRouter.use(readingRouter);
+apiRouter.use(searchRouter);
+apiRouter.use(quizRouter);
+apiRouter.use(vocabRouter);
+apiRouter.use(chatRouter);
+apiRouter.use(folderRouter);
+apiRouter.use(radicalRouter);
+apiRouter.use(adminRouter);

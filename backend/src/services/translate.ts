@@ -1,5 +1,5 @@
-import { GEMINI_API_KEY, GEMINI_MODEL } from './config.js';
-import { ApiError } from './errors.js';
+import { GEMINI_API_KEY, GEMINI_MODEL } from '../config.js';
+import { ApiError } from '../errors.js';
 
 /** Số dòng tối đa mỗi lần dịch để tránh lạm dụng / quá tải. */
 export const MAX_TRANSLATE_LINES = 200;

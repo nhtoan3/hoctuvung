@@ -1,11 +1,11 @@
-import { GEMINI_API_KEY, GEMINI_MODEL } from './config.js';
-import { ApiError } from './errors.js';
+import { GEMINI_API_KEY, GEMINI_MODEL } from '../config.js';
+import { ApiError } from '../errors.js';
 import {
   ReadingGradeResult,
   ReadingQuestion,
   ReadingSentence,
   ReadingSourceWord,
-} from './types.js';
+} from '../types.js';
 
 /** Số từ tối thiểu / tối đa mỗi lần sinh đoạn văn. */
 export const MIN_READING_ITEMS = 3;
@@ -88,6 +88,15 @@ export function listReadingModels(): { models: FreeGeminiModel[]; defaultModel: 
 export function isAllowedReadingModel(model: string): boolean {
   const id = model.trim();
   return Boolean(id) && (id === GEMINI_MODEL || FREE_GEMINI_MODELS.some((m) => m.id === id));
+}
+
+/** Model AI người dùng chọn (bỏ trống = mặc định máy chủ); chỉ chấp nhận model free trong danh sách. */
+export function parseReadingModel(raw: unknown): string {
+  const model = (typeof raw === 'string' ? raw : '').trim();
+  if (model && !isAllowedReadingModel(model)) {
+    throw new ApiError(400, 'Model AI không hợp lệ. Hãy chọn một model trong danh sách.');
+  }
+  return model;
 }
 
 /**

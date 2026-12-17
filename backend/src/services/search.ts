@@ -8,15 +8,17 @@
  * giới hạn từng nhóm. Khách chỉ nhận nội dung công khai.
  */
 
-import { ApiError } from './errors.js';
+import { ApiError } from '../errors.js';
+import { fetchLessonFolders } from '../repositories/folderRepository.js';
 import {
-  fetchLessonFolders,
-  fetchMyReadingPassages,
   fetchOwnLessons,
   fetchPublicLessons,
-  fetchPublicReadingPassages,
   fetchSharedLessons,
-} from './supabase.js';
+} from '../repositories/lessonRepository.js';
+import {
+  fetchMyReadingPassages,
+  fetchPublicReadingPassages,
+} from '../repositories/readingRepository.js';
 import {
   GlobalSearchResult,
   Lesson,
@@ -27,7 +29,7 @@ import {
   SearchLessonHit,
   SearchPassageHit,
   SearchWordHit,
-} from './types.js';
+} from '../types.js';
 
 /** Số ký tự tối đa của từ khoá (tính cả chữ Hán). */
 export const MAX_SEARCH_QUERY = 100;

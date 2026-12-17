@@ -1,13 +1,13 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { authSecret } from './auth.js';
+import { authSecret } from '../middleware/auth.js';
 import {
   OTP_MAX_SENDS_PER_WINDOW,
   OTP_SEND_WINDOW_SECONDS,
   OTP_TTL_SECONDS,
-} from './config.js';
-import { ApiError } from './errors.js';
-import { issueOtpCode, registerReissue, registerStart, registerVerify, verifyOtpCode } from './supabase.js';
-import { AuthUser } from './types.js';
+} from '../config.js';
+import { ApiError } from '../errors.js';
+import { issueOtpCode, registerReissue, registerStart, registerVerify, verifyOtpCode } from '../repositories/authRepository.js';
+import { AuthUser } from '../types.js';
 
 const CODE_LENGTH = 6;
 
