@@ -9,8 +9,52 @@ export interface VocabItem {
   status: VocabStatus;
 }
 
-/** Loại bài học: danh sách từ vựng hoặc bài khoá hội thoại. */
-export type LessonKind = 'vocab' | 'dialogue';
+/** Loại bài học: danh sách từ vựng, bài khoá hội thoại hoặc ghi chú ngữ pháp. */
+export type LessonKind = 'vocab' | 'dialogue' | 'note';
+
+/** Mark định dạng được phép trong document ngữ pháp (whitelist, khớp backend). */
+export type GrammarMarkType = 'bold' | 'italic' | 'underline' | 'strike' | 'code';
+
+/** Node được phép trong document ngữ pháp (whitelist, khớp backend). */
+export type GrammarNodeType =
+  | 'doc'
+  | 'paragraph'
+  | 'text'
+  | 'heading'
+  | 'bulletList'
+  | 'orderedList'
+  | 'listItem'
+  | 'blockquote'
+  | 'codeBlock'
+  | 'horizontalRule'
+  | 'hardBreak';
+
+/** Mark trong document ngữ pháp; attrs bị bỏ trống. */
+export interface GrammarMark {
+  type: GrammarMarkType;
+}
+
+/** Một node của document ngữ pháp (JSON kiểu TipTap/ProseMirror, đã whitelist). */
+export interface GrammarDocNode {
+  type: GrammarNodeType;
+  /** Chỉ `heading` giữ `level` (1–3). */
+  attrs?: { level?: 1 | 2 | 3 };
+  content?: GrammarDocNode[];
+  text?: string;
+  marks?: GrammarMark[];
+}
+
+/** Document ngữ pháp: node gốc luôn là `doc`. */
+export interface GrammarDoc {
+  type: 'doc';
+  content: GrammarDocNode[];
+}
+
+/** Document ngữ pháp rỗng: một đoạn văn trống. */
+export const EMPTY_GRAMMAR_DOC: GrammarDoc = {
+  type: 'doc',
+  content: [{ type: 'paragraph' }],
+};
 
 /** Một lượt nói trong bài hội thoại. */
 export interface DialogueTurn {
@@ -63,6 +107,10 @@ export interface Lesson {
   kind?: LessonKind;
   /** Chỉ có với bài kind = 'dialogue'. */
   dialogue?: DialogueContent | null;
+  /** Nội dung văn bản thuần của bài kind = 'note' (server sinh từ noteDoc). */
+  noteText?: string;
+  /** Document rich text của bài kind = 'note'. */
+  noteDoc?: GrammarDoc;
   /** id của chủ bài học trong public.login_users. */
   ownerId?: string;
   isPublic?: boolean;
@@ -156,6 +204,7 @@ export type AppTab =
   | 'dialogue'
   | 'dialogueEdit'
   | 'dialogueQuestions'
+  | 'note'
   | 'reading';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
 

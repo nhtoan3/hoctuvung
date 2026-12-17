@@ -289,10 +289,21 @@ export async function updateLessonSharing(
   );
 }
 
+/**
+ * Bỏ văn bản thuần dẫn xuất khỏi payload bài ngữ pháp — server luôn tự sinh
+ * `noteText` từ `noteDoc` nên client không gửi.
+ */
+function lessonForWire(lesson: Lesson): Lesson {
+  if (lesson.kind !== 'note') return lesson;
+  const rest: Lesson = { ...lesson };
+  delete rest.noteText;
+  return rest;
+}
+
 export async function upsertLesson(lesson: Lesson): Promise<void> {
   await request<{ lesson: Lesson }>(`/api/lessons/${encodeURIComponent(lesson.id)}`, {
     method: 'PUT',
-    body: jsonBody(lesson),
+    body: jsonBody(lessonForWire(lesson)),
   });
 }
 
@@ -304,7 +315,7 @@ export async function syncAllLessons(lessons: Lesson[]): Promise<void> {
   if (lessons.length === 0) return;
   await request<{ lessons: Lesson[] }>('/api/lessons/sync', {
     method: 'POST',
-    body: jsonBody({ lessons }),
+    body: jsonBody({ lessons: lessons.map(lessonForWire) }),
   });
 }
 

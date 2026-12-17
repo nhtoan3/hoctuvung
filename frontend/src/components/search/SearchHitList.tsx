@@ -56,10 +56,12 @@ export const SearchHitList: React.FC<SearchHitListProps> = ({ result, query, onN
       onClick={() => go(lessonPath(hit))}
     >
       <span className="search-hit-title">
-        {hit.kind === 'dialogue' ? '💬' : '📚'} {hit.name}
+        {hit.kind === 'note' ? '📝' : hit.kind === 'dialogue' ? '💬' : '📚'} {hit.name}
       </span>
       <span className="search-hit-meta">
-        {hit.kind === 'dialogue' ? 'Hội thoại' : 'Từ vựng'} • {hit.itemCount} mục
+        {hit.kind === 'note'
+          ? 'Ngữ pháp'
+          : `${hit.kind === 'dialogue' ? 'Hội thoại' : 'Từ vựng'} • ${hit.itemCount} mục`}
         {hit.authorName ? ` • 👤 ${hit.authorName}` : ''}
         {hit.isPublic ? ' • Công khai' : ''}
       </span>

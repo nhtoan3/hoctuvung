@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ApiError } from './errors.js';
+import { emptyGrammarDoc, grammarDocToText, normalizeGrammarDoc } from './grammarDoc.js';
 import { AuthedRequest, optionalAuth, requireAdmin, requireAuth, signToken } from './auth.js';
 import {
   GEMINI_API_KEY,
@@ -203,8 +204,12 @@ function normalizeDialogueInput(raw: unknown): DialogueContent | null {
   };
 }
 
+/** Độ dài tối đa nội dung bài ngữ pháp (ký tự). */
+const MAX_NOTE_TEXT_LENGTH = 200_000;
+
 function normalizeKindInput(raw: unknown): LessonKind {
-  return raw === 'dialogue' ? 'dialogue' : 'vocab';
+  if (raw === 'dialogue' || raw === 'note') return raw;
+  return 'vocab';
 }
 
 function parseLesson(body: unknown, userId: string): Lesson {
@@ -214,13 +219,17 @@ function parseLesson(body: unknown, userId: string): Lesson {
   if (!id) throw new ApiError(400, 'Bài học thiếu id.');
   if (!name) throw new ApiError(400, 'Tên bài học không được để trống.');
   const kind = normalizeKindInput(source.kind);
+  const noteDoc = kind === 'note' ? normalizeGrammarDoc(source.noteDoc) : emptyGrammarDoc();
   return {
     id,
     name,
     createdAt: Number(source.createdAt) || Date.now(),
-    items: normalizeItemsInput(source.items),
+    items: kind === 'note' ? [] : normalizeItemsInput(source.items),
     kind,
     dialogue: kind === 'dialogue' ? normalizeDialogueInput(source.dialogue) : null,
+    noteDoc,
+    // Văn bản thuần luôn do server sinh từ document, client không gửi.
+    noteText: kind === 'note' ? grammarDocToText(noteDoc).slice(0, MAX_NOTE_TEXT_LENGTH) : '',
     isPublic: Boolean(source.isPublic),
     ownerId: userId,
   };
@@ -651,7 +660,7 @@ async function generatePassageFromSources(
 
   for (const source of sources) {
     const lesson = await fetchLessonForViewer(source.ownerId, source.lessonId, userId);
-    if (lesson.kind === 'dialogue') {
+    if (lesson.kind !== 'vocab') {
       throw new ApiError(400, 'Chỉ tạo đoạn văn được từ bài học từ vựng.');
     }
     sourceRefs.push({
@@ -1038,7 +1047,7 @@ apiRouter.post(
 
     const promptWords = selectReadingWords(pool, MAX_QUIZ_READING_WORDS);
     const sourceRefs = selectedLessons
-      .filter((lesson) => lesson.kind !== 'dialogue')
+      .filter((lesson) => lesson.kind === 'vocab')
       .map((lesson) => ({
         ownerId: userId,
         lessonId: lesson.id,

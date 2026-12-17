@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { ApiError } from './errors.js';
 import { SUPABASE_CONFIGURED, SUPABASE_KEY, SUPABASE_URL } from './config.js';
+import { emptyGrammarDoc, normalizeStoredGrammarDoc } from './grammarDoc.js';
 import {
   AdminOverview,
   AdminReportRow,
@@ -201,6 +202,8 @@ interface LessonRow {
   is_public: boolean;
   kind?: string | null;
   dialogue?: unknown;
+  note_text?: string | null;
+  note_doc?: unknown;
 }
 
 const DIALOGUE_QUESTION_TYPES: DialogueQuestionType[] = [
@@ -267,7 +270,8 @@ function normalizeDialogue(raw: unknown): DialogueContent | null {
 }
 
 function normalizeKind(value: unknown): LessonKind {
-  return value === 'dialogue' ? 'dialogue' : 'vocab';
+  if (value === 'dialogue' || value === 'note') return value;
+  return 'vocab';
 }
 
 
@@ -295,13 +299,16 @@ function rowToLesson(
   sharedWith: string[] = [],
   authorName = ''
 ): Lesson {
+  const kind = normalizeKind(row.kind);
   return {
     id: String(row.id),
     name: String(row.name),
     createdAt: Number(row.created_at) || Date.now(),
     items: normalizeItems(row.items, resetStatus),
-    kind: normalizeKind(row.kind),
+    kind,
     dialogue: normalizeDialogue(row.dialogue),
+    noteText: typeof row.note_text === 'string' ? row.note_text : '',
+    noteDoc: kind === 'note' ? normalizeStoredGrammarDoc(row.note_doc) : undefined,
     ownerId: String(row.user_id),
     isPublic: Boolean(row.is_public),
     sharedWith,
@@ -309,7 +316,8 @@ function rowToLesson(
   };
 }
 
-const LESSON_COLUMNS = 'user_id, id, name, created_at, items, is_public, kind, dialogue';
+const LESSON_COLUMNS =
+  'user_id, id, name, created_at, items, is_public, kind, dialogue, note_text, note_doc';
 
 /** null = chưa thử, false = Supabase chưa cài `lesson_authors()`. */
 let lessonAuthorsAvailable: boolean | null = null;
@@ -1263,6 +1271,8 @@ function lessonToRow(lesson: Lesson, userId: string) {
     items: lesson.items,
     kind,
     dialogue: kind === 'dialogue' ? lesson.dialogue ?? null : null,
+    note_text: kind === 'note' ? lesson.noteText ?? '' : '',
+    note_doc: kind === 'note' ? lesson.noteDoc ?? emptyGrammarDoc() : emptyGrammarDoc(),
     is_public: Boolean(lesson.isPublic),
     updated_at: new Date().toISOString(),
   };

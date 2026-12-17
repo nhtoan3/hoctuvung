@@ -75,7 +75,11 @@ export const PassageMultiLessonDialog: React.FC<PassageMultiLessonDialogProps> =
   const selectedModel = resolveValidReadingModel(modelProp ?? internalModel, readingModels);
 
   const vocabLessons = useMemo(
-    () => lessons.filter((lesson) => lesson.kind !== 'dialogue' && (lesson.items?.length || 0) > 0),
+    () =>
+      lessons.filter(
+        (lesson) =>
+          (lesson.kind ?? 'vocab') === 'vocab' && (lesson.items?.length || 0) > 0
+      ),
     [lessons]
   );
 

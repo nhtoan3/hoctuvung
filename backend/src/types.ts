@@ -17,7 +17,45 @@ export interface VocabAnalysisResult {
   radicals: string;
 }
 
-export type LessonKind = 'vocab' | 'dialogue';
+export type LessonKind = 'vocab' | 'dialogue' | 'note';
+
+/** Mark định dạng được phép trong document ngữ pháp (whitelist). */
+export type GrammarMarkType = 'bold' | 'italic' | 'underline' | 'strike' | 'code';
+
+/** Node được phép trong document ngữ pháp (whitelist). */
+export type GrammarNodeType =
+  | 'doc'
+  | 'paragraph'
+  | 'text'
+  | 'heading'
+  | 'bulletList'
+  | 'orderedList'
+  | 'listItem'
+  | 'blockquote'
+  | 'codeBlock'
+  | 'horizontalRule'
+  | 'hardBreak';
+
+/** Mark trong document ngữ pháp; attrs luôn bị bỏ trống. */
+export interface GrammarMark {
+  type: GrammarMarkType;
+}
+
+/** Một node của document ngữ pháp (JSON kiểu TipTap/ProseMirror, đã whitelist). */
+export interface GrammarDocNode {
+  type: GrammarNodeType;
+  /** Chỉ `heading` giữ `level` (1–3); mọi attr khác bị loại bỏ. */
+  attrs?: { level?: 1 | 2 | 3 };
+  content?: GrammarDocNode[];
+  text?: string;
+  marks?: GrammarMark[];
+}
+
+/** Document ngữ pháp: node gốc luôn là `doc`. */
+export interface GrammarDoc {
+  type: 'doc';
+  content: GrammarDocNode[];
+}
 
 export interface DialogueTurn {
   id: number;
@@ -64,6 +102,10 @@ export interface Lesson {
   /** Mặc định 'vocab' khi dữ liệu cũ không có. */
   kind?: LessonKind;
   dialogue?: DialogueContent | null;
+  /** Nội dung văn bản thuần của bài kind = 'note' (server sinh từ noteDoc). */
+  noteText?: string;
+  /** Document rich text của bài kind = 'note'. */
+  noteDoc?: GrammarDoc;
   ownerId?: string;
   isPublic?: boolean;
   /** id các tài khoản được chia sẻ riêng (không gồm chủ bài). */

@@ -96,7 +96,7 @@ export function buildQuizPool(lessons: Lesson[]): QuizPoolWord[] {
   const seen = new Set<string>();
   const pool: QuizPoolWord[] = [];
   for (const lesson of lessons) {
-    if (lesson.kind === 'dialogue') continue;
+    if (lesson.kind !== 'vocab' && lesson.kind !== undefined) continue;
     for (const item of lesson.items || []) {
       const hanzi = String(item.hanzi ?? '').trim();
       const meaning = String(item.meaning ?? '').trim();

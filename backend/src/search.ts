@@ -176,7 +176,7 @@ function lessonHits(lessons: Lesson[], query: string, queryCompact: string, view
         ownerId,
         lessonId: lesson.id,
         name: lesson.name,
-        kind: lesson.kind === 'dialogue' ? 'dialogue' : 'vocab',
+        kind: lesson.kind === 'dialogue' || lesson.kind === 'note' ? lesson.kind : 'vocab',
         itemCount: lesson.items.length,
         isPublic: Boolean(lesson.isPublic),
         authorName: lesson.authorName || '',

@@ -4,8 +4,8 @@ import { AppDialog } from '../ui/AppDialog';
 import { AppSelect } from '../ui/AppSelect';
 import { AppTextField } from '../ui/AppTextField';
 
-/** Loại bài tạo mới từ popup: từ vựng, hội thoại hoặc đoạn văn luyện đọc. */
-export type CreateLessonKind = 'vocab' | 'dialogue' | 'reading';
+/** Loại bài tạo mới từ popup: từ vựng, hội thoại, ghi chú ngữ pháp hoặc đoạn văn luyện đọc. */
+export type CreateLessonKind = 'vocab' | 'dialogue' | 'note' | 'reading';
 
 interface CreateLessonModalProps {
   isOpen: boolean;
@@ -22,6 +22,7 @@ interface CreateLessonModalProps {
 const KIND_OPTIONS = [
   { value: 'vocab', label: '🔤 Từ vựng — bảng từ, flashcard, trắc nghiệm' },
   { value: 'dialogue', label: '💬 Hội thoại — lượt nói, nghe và câu hỏi' },
+  { value: 'note', label: '📝 Ngữ pháp — trình soạn thảo lý thuyết ngữ pháp' },
   { value: 'reading', label: '📖 Đoạn văn luyện đọc — AI sinh từ toàn bộ bài của tôi' },
 ];
 

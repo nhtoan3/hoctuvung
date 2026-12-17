@@ -44,7 +44,11 @@ const LessonWidget: React.FC<LessonWidgetProps> = ({ lesson, kind, isOwn = false
       <span className="lesson-widget-body">
         <span className="lesson-widget-title">{lesson.name}</span>
         <span className="lesson-widget-meta">
-          {lesson.kind === 'dialogue' ? (
+          {lesson.kind === 'note' ? (
+            <>
+              📝 <strong>Ngữ pháp</strong> •{' '}
+            </>
+          ) : lesson.kind === 'dialogue' ? (
             <>
               <strong>💬 {lesson.dialogue?.turns.length ?? 0}</strong> lượt •{' '}
             </>

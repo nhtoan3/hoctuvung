@@ -43,10 +43,12 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
 }) => {
   const items = lesson.items || [];
   const isDialogue = lesson.kind === 'dialogue';
+  const isNote = lesson.kind === 'note';
   const turns = lesson.dialogue?.turns || [];
   const dialogueSamples = turns.slice(0, 2);
   // Hiển thị tối đa 2 từ bất kỳ để người dùng nhận ra nội dung bài.
   const samples = items.slice(0, 2);
+  const noteExcerpt = (lesson.noteText || '').trim().slice(0, 240);
   const shareNote = lesson.isPublic
     ? 'Công khai'
     : (lesson.sharedWith?.length ?? 0) > 0
@@ -62,12 +64,16 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
     >
       <span className="my-lesson-widget-head">
         <span className="lesson-widget-icon" aria-hidden="true">
-          {isDialogue ? '💬' : '📖'}
+          {isNote ? '📝' : isDialogue ? '💬' : '📖'}
         </span>
         <span className="my-lesson-widget-heading">
           <span className="lesson-widget-title">{lesson.name}</span>
           <span className="lesson-widget-meta">
-            {isDialogue ? (
+            {isNote ? (
+              <>
+                <strong>Ngữ pháp</strong> • trình soạn thảo lý thuyết
+              </>
+            ) : isDialogue ? (
               <>
                 <strong>{turns.length}</strong> lượt hội thoại
               </>
@@ -88,7 +94,15 @@ export const MyLessonWidget: React.FC<MyLessonWidgetProps> = ({
         <span aria-hidden="true">👤</span> Người tạo: {ownerName}
       </span>
 
-      {isDialogue ? (
+      {isNote ? (
+        noteExcerpt ? (
+          <span className="my-lesson-samples">
+            <span className="my-lesson-sample my-lesson-note-sample">{noteExcerpt}</span>
+          </span>
+        ) : (
+          <span className="my-lesson-empty">Chưa có nội dung ngữ pháp</span>
+        )
+      ) : isDialogue ? (
         dialogueSamples.length > 0 ? (
           <span className="my-lesson-samples">
             {dialogueSamples.map((turn) => (
