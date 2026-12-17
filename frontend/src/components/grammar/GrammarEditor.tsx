@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
   BlockQuote,
@@ -20,18 +20,17 @@ import 'ckeditor5/ckeditor5.css';
 import viTranslations from 'ckeditor5/translations/vi.js';
 import { EMPTY_GRAMMAR_DOC, GrammarDoc, GrammarDocNode } from '../../types';
 import { grammarDocToHtml, htmlToGrammarDoc } from '../../utils/grammarHtml';
+import { AppButton } from '../../ui/AppButton';
 
 /** Giới hạn độ dài JSON của document (ký tự), khớp backend/src/domain/grammarDoc.ts. */
 export const MAX_GRAMMAR_DOC_CHARS = 100_000;
-/** Thời gian gom thay đổi trước khi lưu tự động (ms). */
-const AUTOSAVE_DELAY_MS = 600;
 
 interface GrammarEditorProps {
   /** Document đang lưu; component chỉ đọc một lần lúc mount (đổi bài dùng `key`). */
   doc: GrammarDoc | undefined;
   /** Không phải chủ bài / đang ở màn đọc → chỉ xem, không có toolbar. */
   readOnly: boolean;
-  /** Gọi khi nội dung cần lưu (sau debounce hoặc khi blur/rời bài). */
+  /** Gọi khi người dùng bấm nút Lưu. */
   onChange: (next: GrammarDoc) => void;
 }
 
@@ -134,8 +133,8 @@ function countText(nodes: GrammarDocNode[] | undefined): number {
  *
  * - Dữ liệu lưu vẫn là document JSON `GrammarDoc` (không lưu HTML thô) → an toàn XSS;
  *   frontend chuyển HTML ↔ JSON qua `grammarHtml.ts`, server vẫn là lớp whitelist/clamp cuối.
- * - Chủ bài: toolbar định dạng + tự động lưu sau 600ms (không có nút Lưu),
- *   flush ngay khi rời ô (blur) hoặc rời bài (unmount).
+ * - Chủ bài: toolbar định dạng + nút Lưu thủ công (không tự động lưu);
+ *   nội dung chỉ được gửi lên khi bấm nút Lưu.
  * - Khách/người không phải chủ: chỉ đọc (disabled), không toolbar.
  */
 export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onChange }) => {
@@ -148,11 +147,12 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
 
   const [textLength, setTextLength] = useState(() => countText(initial.doc.content));
   const [tooLarge, setTooLarge] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [editorError, setEditorError] = useState(false);
 
-  const timerRef = useRef<number | null>(null);
-  /** Document chờ lưu; null khi không có thay đổi chưa lưu. */
-  const pendingRef = useRef<GrammarDoc | null>(null);
+  /** Document hợp lệ mới nhất trong editor, chờ người dùng bấm Lưu. */
+  const latestRef = useRef<GrammarDoc | null>(null);
   /** JSON của document cuối cùng đã đồng bộ với cha. */
   const committedRef = useRef(JSON.stringify(initial.doc));
 
@@ -160,26 +160,19 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
   readOnlyRef.current = readOnly;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  const flushRef = useRef<() => void>(() => {});
 
-  const flush = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    const pending = pendingRef.current;
-    pendingRef.current = null;
-    if (readOnlyRef.current || !pending) return;
-    const json = JSON.stringify(pending);
-    if (json === committedRef.current) return;
-    if (json.length > MAX_GRAMMAR_DOC_CHARS) return;
+  const handleSave = useCallback(() => {
+    if (readOnlyRef.current) return;
+    const next = latestRef.current;
+    if (!next) return;
+    const json = JSON.stringify(next);
+    if (json.length > MAX_GRAMMAR_DOC_CHARS || json === committedRef.current) return;
     committedRef.current = json;
-    onChangeRef.current(pending);
+    latestRef.current = null;
+    setDirty(false);
+    setSavedNotice(true);
+    onChangeRef.current(next);
   }, []);
-  flushRef.current = flush;
-
-  // Rời bài khi còn thay đổi chưa kịp lưu: flush lần cuối.
-  useEffect(() => () => flushRef.current(), []);
 
   const isEmpty = textLength === 0;
 
@@ -190,8 +183,8 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
     >
       {!readOnly && (
         <p className="grammar-editor-hint">
-          📝 Trình soạn thảo lý thuyết ngữ pháp — nội dung tự động lưu sau khi bạn ngừng gõ
-          (không cần bấm Lưu).
+          📝 Trình soạn thảo lý thuyết ngữ pháp — bấm nút Lưu để lưu nội dung (không tự động
+          lưu).
         </p>
       )}
 
@@ -213,26 +206,13 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
               const next = htmlToGrammarDoc(editor.getData());
               setTextLength(countText(next.content));
 
-              const over = JSON.stringify(next).length > MAX_GRAMMAR_DOC_CHARS;
+              const json = JSON.stringify(next);
+              const over = json.length > MAX_GRAMMAR_DOC_CHARS;
               setTooLarge(over);
-              if (over) {
-                // Vượt giới hạn: dừng autosave, giữ nội dung trong editor để user xoá bớt.
-                pendingRef.current = null;
-                if (timerRef.current !== null) {
-                  window.clearTimeout(timerRef.current);
-                  timerRef.current = null;
-                }
-                return;
-              }
-
-              pendingRef.current = next;
-              if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-              timerRef.current = window.setTimeout(() => {
-                timerRef.current = null;
-                flushRef.current();
-              }, AUTOSAVE_DELAY_MS);
+              latestRef.current = next;
+              setDirty(!over && json !== committedRef.current);
+              setSavedNotice(false);
             }}
-            onBlur={() => flushRef.current()}
             onError={(error) => {
               console.error('CKEditor error:', error);
               setEditorError(true);
@@ -250,13 +230,32 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
       {!readOnly && (
         <div className="grammar-editor-meta">
           <span>{textLength.toLocaleString('vi-VN')} ký tự</span>
-          {tooLarge && (
-            <span className="grammar-editor-warning" role="alert">
-              ⚠️ Nội dung quá lớn (tối đa{' '}
-              {MAX_GRAMMAR_DOC_CHARS.toLocaleString('vi-VN')} ký tự) — chưa tự lưu, hãy xoá bớt
-              nội dung.
-            </span>
-          )}
+          <div className="grammar-editor-actions">
+            {tooLarge && (
+              <span className="grammar-editor-warning" role="alert">
+                ⚠️ Nội dung quá lớn (tối đa{' '}
+                {MAX_GRAMMAR_DOC_CHARS.toLocaleString('vi-VN')} ký tự) — chưa thể lưu, hãy xoá bớt
+                nội dung.
+              </span>
+            )}
+            {!tooLarge && savedNotice && (
+              <span className="grammar-editor-saved" role="status">
+                ✓ Đã lưu
+              </span>
+            )}
+            {!tooLarge && !savedNotice && dirty && (
+              <span className="grammar-editor-unsaved">Có thay đổi chưa lưu</span>
+            )}
+            <AppButton
+              className="btn btn-primary grammar-editor-save"
+              type="button"
+              size="small"
+              onClick={handleSave}
+              disabled={!dirty || tooLarge}
+            >
+              💾 Lưu
+            </AppButton>
+          </div>
         </div>
       )}
     </section>

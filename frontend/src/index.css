@@ -7051,6 +7051,31 @@ html {
   color: var(--text-muted);
 }
 
+.grammar-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.grammar-editor-save.btn {
+  min-width: 82px;
+  padding: 4px 12px;
+  font-size: 0.82rem;
+}
+
+.grammar-editor-saved {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.grammar-editor-unsaved {
+  color: var(--warning, #b26a00);
+  font-weight: 600;
+}
+
 .grammar-editor-warning {
   color: var(--danger);
   font-weight: 600;
@@ -7064,6 +7089,11 @@ html {
   .grammar-editor .ck.ck-editor__main > .ck-editor__editable {
     min-height: 240px;
     padding: 12px 14px !important;
+  }
+
+  .grammar-editor-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 
