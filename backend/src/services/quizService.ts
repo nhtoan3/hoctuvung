@@ -4,7 +4,11 @@ import {
   assertOwnLessonFolder,
 } from '../repositories/folderRepository.js';
 import { fetchOwnLessons } from '../repositories/lessonRepository.js';
-import { fetchQuizSetForUser, normalizeQuizSetTypes } from '../repositories/quizLibraryRepository.js';
+import {
+  fetchQuizSetForUser,
+  normalizeQuizSetTypes,
+  saveQuizSetSnapshot,
+} from '../repositories/quizLibraryRepository.js';
 import {
   fetchQuizAttempts,
   fetchQuizSessionForUser,
@@ -29,10 +33,8 @@ import {
   buildTranslationQuestions,
   generateOrderingQuestions,
   gradeQuizQuestions,
-  MAX_QUIZ_READING_WORDS,
   parseQuizCount,
   parseQuizMode,
-  selectReadingWords,
   toPublicQuizQuestions,
 } from './quiz.js';
 import {
@@ -79,7 +81,8 @@ async function generateQuizReadingPart(
   if (!allowReadingGeneration(userId)) {
     throw new ApiError(429, 'Bạn tạo quiz quá nhanh, thử lại sau ít phút.');
   }
-  const promptWords = selectReadingWords(pool, MAX_QUIZ_READING_WORDS);
+  // Đưa toàn bộ từ vựng các bài của user vào prompt (không lấy mẫu/cắt bớt).
+  const promptWords = pool;
   const sourceRefs = lessons
     .filter((lesson) => lesson.kind === 'vocab')
     .map((lesson) => ({
@@ -125,36 +128,30 @@ async function generateQuizReadingPart(
   return { readingPassage, questions, model: generated.model };
 }
 
-export async function createQuizSession(userId: string, rawBody: unknown) {
-  const body = asBody(rawBody);
-  const quizSetId = str(body.quizSetId).trim();
+export interface GeneratedQuizContent {
+  questions: QuizQuestion[];
+  readingPassage: QuizReadingPassage | null;
+  model: string;
+  poolSize: number;
+  mode: QuizSessionMode;
+  types: QuizQuestionType[];
+  requestedCount: number;
+}
 
-  let typesSource: unknown = body.types;
-  let countSource: unknown = body.count ?? body.questionCount;
-  let modelSource: unknown = body.model;
-  let quizSetName = '';
-  if (quizSetId) {
-    const set = await fetchQuizSetForUser(userId, quizSetId);
-    if (!set) throw new ApiError(404, 'Không tìm thấy bài quiz của bạn.');
-    typesSource = set.types;
-    countSource = set.questionCount;
-    modelSource = set.model;
-    quizSetName = set.name;
+/**
+ * Soạn toàn bộ câu hỏi cho một cấu hình quiz từ kho từ vựng các bài vocab của
+ * chính user (dùng chung cho lúc lưu bài quiz và lúc tạo lượt legacy).
+ */
+export async function generateQuizContentForUser(
+  userId: string,
+  input: { types: QuizQuestionType[]; count: number; model?: string }
+): Promise<GeneratedQuizContent> {
+  const types = QUIZ_TYPE_ORDER.filter((type) => input.types.includes(type));
+  if (types.length === 0) {
+    throw new ApiError(400, 'Chọn ít nhất một dạng câu hỏi cho bài quiz.');
   }
-
-  const count = parseQuizCount(countSource);
-  const model = parseReadingModel(modelSource) || undefined;
-
-  let types: QuizQuestionType[];
-  if (quizSetId || typesSource !== undefined) {
-    types = normalizeQuizSetTypes(typesSource);
-    if (types.length === 0) {
-      throw new ApiError(400, 'Chọn ít nhất một dạng câu hỏi cho bài quiz.');
-    }
-  } else {
-    types = [parseQuizMode(body.mode)];
-  }
-  types = QUIZ_TYPE_ORDER.filter((type) => types.includes(type));
+  const count = input.count;
+  const model = parseReadingModel(input.model) || undefined;
 
   const lessons = await fetchOwnLessons(userId);
   const pool = buildQuizPool(lessons);
@@ -202,21 +199,100 @@ export async function createQuizSession(userId: string, rawBody: unknown) {
   }
 
   const mode: QuizSessionMode = types.length > 1 ? 'mixed' : types[0];
+  return {
+    questions,
+    readingPassage,
+    model: usedModel,
+    poolSize: pool.length,
+    mode,
+    types,
+    requestedCount: count,
+  };
+}
+
+export async function createQuizSession(userId: string, rawBody: unknown) {
+  const body = asBody(rawBody);
+  const quizSetId = str(body.quizSetId).trim();
+
+  // Bài quiz đã lưu sẵn cấu hình: dùng bộ câu hỏi đã soạn trong DB (chỉ soạn
+  // bổ sung một lần nếu là bài quiz cũ chưa có snapshot).
+  if (quizSetId) {
+    const set = await fetchQuizSetForUser(userId, quizSetId);
+    if (!set) throw new ApiError(404, 'Không tìm thấy bài quiz của bạn.');
+
+    let questions = set.questions;
+    let readingPassage = set.readingPassage;
+    let generatedModel = set.generatedModel;
+    let poolSize = set.poolSize;
+    if (questions.length === 0) {
+      const generated = await generateQuizContentForUser(userId, {
+        types: set.types,
+        count: set.questionCount,
+        model: set.model,
+      });
+      questions = generated.questions;
+      readingPassage = generated.readingPassage;
+      generatedModel = generated.model;
+      poolSize = generated.poolSize;
+      await saveQuizSetSnapshot(userId, quizSetId, {
+        questions,
+        readingPassage,
+        generatedModel,
+        generatedAt: new Date().toISOString(),
+        poolSize,
+      });
+    }
+
+    const mode: QuizSessionMode = set.types.length > 1 ? 'mixed' : set.types[0];
+    const session = await saveQuizSession({
+      userId,
+      mode,
+      requestedCount: set.questionCount,
+      questions,
+      model: generatedModel,
+      quizSetId,
+      quizSetName: set.name,
+      readingPassage,
+    });
+    return {
+      session: toClientQuizSession(session),
+      model: generatedModel,
+      poolSize: poolSize || questions.length,
+      questionCount: questions.length,
+      requestedCount: set.questionCount,
+    };
+  }
+
+  // Tương thích API cũ: gọi tạo lượt trực tiếp không qua bài quiz đã lưu.
+  const count = parseQuizCount(body.count ?? body.questionCount);
+  let types: QuizQuestionType[];
+  if (body.types !== undefined) {
+    types = normalizeQuizSetTypes(body.types);
+    if (types.length === 0) {
+      throw new ApiError(400, 'Chọn ít nhất một dạng câu hỏi cho bài quiz.');
+    }
+  } else {
+    types = [parseQuizMode(body.mode)];
+  }
+  const generated = await generateQuizContentForUser(userId, {
+    types,
+    count,
+    model: str(body.model),
+  });
   const session = await saveQuizSession({
     userId,
-    mode,
-    requestedCount: count,
-    questions,
-    model: usedModel,
-    ...(quizSetId ? { quizSetId, quizSetName } : {}),
-    readingPassage,
+    mode: generated.mode,
+    requestedCount: generated.requestedCount,
+    questions: generated.questions,
+    model: generated.model,
+    readingPassage: generated.readingPassage,
   });
   return {
     session: toClientQuizSession(session),
-    model: usedModel,
-    poolSize: pool.length,
-    questionCount: questions.length,
-    requestedCount: count,
+    model: generated.model,
+    poolSize: generated.poolSize,
+    questionCount: generated.questions.length,
+    requestedCount: generated.requestedCount,
   };
 }
 
@@ -309,7 +385,7 @@ export async function generateQuizReadingPassage(userId: string, rawBody: unknow
     throw new ApiError(429, 'Bạn tạo đoạn văn quá nhanh, thử lại sau ít phút.');
   }
 
-  const promptWords = selectReadingWords(pool, MAX_QUIZ_READING_WORDS);
+  const promptWords = pool;
   const sourceRefs = selectedLessons
     .filter((lesson) => lesson.kind === 'vocab')
     .map((lesson) => ({

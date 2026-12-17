@@ -65,7 +65,13 @@ const QuizSetWidget: React.FC<{
         </span>
 
         <span className="my-lesson-widget-author">
-          <span aria-hidden="true">▶</span> Bấm để làm lượt mới{set.model ? ` • 🤖 ${set.model}` : ''}
+          {set.hasQuestions ? (
+            <>
+              <span aria-hidden="true">▶</span> Bấm để làm{set.model ? ` • 🤖 ${set.model}` : ''}
+            </>
+          ) : (
+            <>⏳ Chưa soạn câu hỏi — bấm để AI soạn lần đầu</>
+          )}
         </span>
       </button>
       <div className="quiz-set-card-actions">
@@ -85,9 +91,9 @@ const QuizSetWidget: React.FC<{
 };
 
 /**
- * Thư viện quiz tổng hợp kiểu "Bài học của tôi": folder quiz + bài quiz lưu
- * sẵn cấu hình (tên, các dạng câu hỏi, số câu, model AI). Bấm bài quiz sẽ tạo
- * một lượt làm mới ở màn hình cha.
+ * Thư viện quiz tổng hợp kiểu "Bài học của tôi": folder quiz + bài quiz đã
+ * soạn sẵn bộ câu hỏi (cấu hình + snapshot lưu trong bảng quiz_sets). Bấm bài
+ * quiz sẽ tạo một lượt làm mới từ bộ câu hỏi đã lưu ở màn hình cha.
  */
 export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
   user,
@@ -278,7 +284,7 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
               <h1>📁 {activeFolder.name}</h1>
               <p className="subtitle">
                 {(setsByFolder.get(activeFolder.id) || []).length} bài quiz trong folder này. Bấm một
-                bài quiz để bắt đầu lượt làm mới.
+                bài quiz để làm ngay.
               </p>
             </div>
             <div className="my-lessons-actions">
@@ -312,8 +318,9 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
           {error && (
             <div className="info-banner warn">
               <span>
-                ⚠️ Không tải được thư viện quiz: {error}. Nếu đây là lần đầu dùng folder quiz, hãy
-                chạy file <code>supabase-quiz-library.sql</code> trong Supabase SQL Editor.
+                ⚠️ Không tải được thư viện quiz: {error}. Nếu đây là lần đầu dùng folder/bài quiz, hãy
+                chạy các file <code>supabase-quiz-library.sql</code> và{' '}
+                <code>supabase-quiz-set-questions.sql</code> trong Supabase SQL Editor.
               </span>
             </div>
           )}
@@ -324,7 +331,8 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
             <div className="empty-state-card">
               <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Folder trống</h2>
               <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-                Tạo bài quiz trong folder này để chọn các dạng câu hỏi và bắt đầu ôn tập.
+                Tạo bài quiz trong folder này để chọn các dạng câu hỏi; AI sẽ soạn sẵn câu hỏi khi
+                bạn lưu để lần sau bấm vào làm ngay.
               </p>
               <AppButton
                 type="button"
@@ -345,8 +353,8 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
               <h1>🎯 Quiz tổng hợp</h1>
               <p className="subtitle">
                 {folders.length > 0 || sets.length > 0
-                  ? `Bạn có ${folders.length} folder và ${sets.length} bài quiz. Tạo folder → tạo bài quiz → chọn dạng câu hỏi, bấm vào bài quiz để làm lượt mới.`
-                  : 'Tạo folder quiz và các bài quiz lưu sẵn cấu hình: chọn dạng câu hỏi (trắc nghiệm, sắp xếp câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa), số câu và model AI.'}
+                  ? `Bạn có ${folders.length} folder và ${sets.length} bài quiz. Tạo folder → tạo bài quiz → chọn dạng câu hỏi, bấm lưu để AI soạn sẵn câu hỏi; lần sau chỉ cần bấm vào bài quiz để làm.`
+                  : 'Tạo folder quiz và các bài quiz: chọn dạng câu hỏi (trắc nghiệm, sắp xếp câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa), số câu và model AI. Khi lưu, AI soạn sẵn toàn bộ câu hỏi và lưu lại để lần sau bấm vào là làm được ngay.'}
               </p>
             </div>
             <div className="my-lessons-actions">
@@ -371,8 +379,9 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
           {error && (
             <div className="info-banner warn">
               <span>
-                ⚠️ Không tải được thư viện quiz: {error}. Nếu đây là lần đầu dùng folder quiz, hãy
-                chạy file <code>supabase-quiz-library.sql</code> trong Supabase SQL Editor.
+                ⚠️ Không tải được thư viện quiz: {error}. Nếu đây là lần đầu dùng folder/bài quiz, hãy
+                chạy các file <code>supabase-quiz-library.sql</code> và{' '}
+                <code>supabase-quiz-set-questions.sql</code> trong Supabase SQL Editor.
               </span>
             </div>
           )}
@@ -389,7 +398,7 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
               <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Chưa có bài quiz nào</h2>
               <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
                 Tạo folder quiz để sắp xếp, rồi tạo bài quiz đầu tiên bên trong (hoặc tạo bài quiz
-                chưa xếp folder).
+                chưa xếp folder). AI sẽ soạn sẵn câu hỏi khi bạn lưu bài quiz.
               </p>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                 <AppButton type="button" className="btn btn-primary" onClick={openCreateFolder}>

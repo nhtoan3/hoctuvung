@@ -159,7 +159,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   const [startingInfo, setStartingInfo] = useState<{
     name: string;
     model: string;
-    usesAi: boolean;
+    generatingAi: boolean;
   } | null>(null);
   const [busySubmitting, setBusySubmitting] = useState(false);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
@@ -261,10 +261,12 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     async (set: QuizSet) => {
       if (!user || busyCreating) return;
       const usesAi = set.types.some((type) => type === 'ordering' || type === 'reading');
+      // Bài quiz đã lưu sẵn bộ câu hỏi thì chỉ mở ra làm, không gọi AI soạn lại.
+      const needsGeneration = !set.hasQuestions;
       setStartingInfo({
         name: set.name,
         model: set.model || 'AI mặc định',
-        usesAi,
+        generatingAi: needsGeneration && usesAi,
       });
       setBusyCreating(true);
       setError('');
@@ -284,7 +286,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         );
         setError(
           needsSql
-            ? `${message} Nếu đây là lần đầu dùng folder/bài quiz, hãy chạy file supabase-quiz-library.sql trong Supabase SQL Editor.`
+            ? `${message} Hãy kiểm tra đã chạy các file supabase-quiz-library.sql và supabase-quiz-set-questions.sql trong Supabase SQL Editor chưa.`
             : message
         );
       } finally {
@@ -816,9 +818,11 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
         <LoadingOverlay
           show={busyCreating}
           label={
-            startingInfo?.usesAi
+            startingInfo?.generatingAi
               ? `🤖 ${startingInfo.model} đang soạn câu hỏi${startingInfo.name ? ` cho “${startingInfo.name}”` : ''}…`
-              : 'Đang tạo lượt quiz…'
+              : startingInfo?.name
+                ? `Đang mở bài quiz “${startingInfo.name}”…`
+                : 'Đang chuẩn bị bài làm…'
           }
         />
         <div className="quiz-result-card">
@@ -880,9 +884,11 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
       <LoadingOverlay
         show={busyCreating}
         label={
-          startingInfo?.usesAi
+          startingInfo?.generatingAi
             ? `🤖 ${startingInfo.model} đang soạn câu hỏi${startingInfo.name ? ` cho “${startingInfo.name}”` : ''}…`
-            : 'Đang tạo lượt quiz…'
+            : startingInfo?.name
+              ? `Đang mở bài quiz “${startingInfo.name}”…`
+              : 'Đang chuẩn bị bài làm…'
         }
       />
       <QuizLibraryView user={user} busyStarting={busyCreating} onStartSet={handleStartSet} />

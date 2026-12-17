@@ -160,7 +160,14 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
       role="dialog"
       labelledBy="quiz-set-editor-title"
     >
-      <LoadingOverlay show={submitting} label="Đang lưu bài quiz…" />
+      <LoadingOverlay
+        show={submitting}
+        label={
+          usesAi
+            ? `🤖 ${model || 'AI mặc định'} đang phân tích và soạn câu hỏi cho bài quiz…`
+            : 'Đang tạo câu hỏi và lưu bài quiz…'
+        }
+      />
       <div className="modal-header">
         <div>
           <h2
@@ -171,10 +178,10 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
           </h2>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
             {initial
-              ? 'Thay đổi cấu hình; lượt làm mới sẽ dùng cấu hình này.'
+              ? 'Đổi tên/folder giữ nguyên bộ câu hỏi đã soạn; đổi dạng câu hỏi, số câu hoặc model AI sẽ soạn lại bộ câu hỏi.'
               : folderName
-                ? `Bài quiz mới sẽ nằm trong folder “${folderName}”.`
-                : 'Bài quiz mới sẽ nằm ở mục “Bài quiz chưa xếp folder” (có thể đưa vào folder sau).'}
+                ? `Bài quiz mới sẽ nằm trong folder “${folderName}”. Khi lưu, hệ thống soạn sẵn toàn bộ câu hỏi và lưu lại để lần sau bấm vào là làm được ngay.`
+                : 'Bài quiz mới sẽ nằm ở mục “Bài quiz chưa xếp folder” (có thể đưa vào folder sau). Khi lưu, hệ thống soạn sẵn toàn bộ câu hỏi và lưu lại để lần sau bấm vào là làm được ngay.'}
           </p>
         </div>
         <button
@@ -283,7 +290,13 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
               Hủy
             </AppButton>
             <AppButton type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? '⏳ Đang lưu…' : initial ? '💾 Lưu thay đổi' : '➕ Tạo bài quiz'}
+              {submitting
+                ? usesAi
+                  ? '⏳ AI đang soạn câu hỏi…'
+                  : '⏳ Đang tạo câu hỏi…'
+                : initial
+                  ? '💾 Lưu thay đổi'
+                  : '💾 Lưu & soạn câu hỏi'}
             </AppButton>
           </div>
         </div>

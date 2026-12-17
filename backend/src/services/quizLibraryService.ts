@@ -5,11 +5,14 @@ import {
   deleteQuizFolder,
   deleteQuizSet,
   fetchQuizLibrary,
+  fetchQuizSetForUser,
   normalizeQuizSetTypes,
   saveQuizFolder,
   saveQuizSet,
+  type QuizSetSnapshot,
 } from '../repositories/quizLibraryRepository.js';
 import { parseQuizCount } from './quiz.js';
+import { generateQuizContentForUser } from './quizService.js';
 import { parseReadingModel } from './reading.js';
 
 export function getQuizLibrary(userId: string) {
@@ -51,6 +54,36 @@ export async function createOrUpdateQuizSet(userId: string, rawBody: unknown) {
   const folderId =
     rawFolderId === null || rawFolderId === undefined ? '' : str(rawFolderId).trim();
 
+  const existing = id ? await fetchQuizSetForUser(userId, id) : null;
+  if (id && !existing) {
+    throw new ApiError(404, 'Không tìm thấy bài quiz của bạn.');
+  }
+
+  // Chỉ giữ bộ câu hỏi cũ khi không đổi cấu hình sinh câu hỏi (đổi tên/folder).
+  const configUnchanged =
+    Boolean(existing) &&
+    existing!.questions.length > 0 &&
+    existing!.questionCount === questionCount &&
+    existing!.model === model &&
+    existing!.types.length === types.length &&
+    types.every((type) => existing!.types.includes(type));
+
+  let snapshot: QuizSetSnapshot | undefined;
+  if (!configUnchanged) {
+    const generated = await generateQuizContentForUser(userId, {
+      types,
+      count: questionCount,
+      model,
+    });
+    snapshot = {
+      questions: generated.questions,
+      readingPassage: generated.readingPassage,
+      generatedModel: generated.model,
+      generatedAt: new Date().toISOString(),
+      poolSize: generated.poolSize,
+    };
+  }
+
   return saveQuizSet(userId, {
     id: id || undefined,
     folderId: folderId || null,
@@ -58,6 +91,7 @@ export async function createOrUpdateQuizSet(userId: string, rawBody: unknown) {
     types,
     questionCount,
     model,
+    ...(snapshot ? { snapshot } : {}),
   });
 }
 

@@ -18,8 +18,6 @@ import {
 
 /** Số câu được chọn cho một lượt quiz tổng hợp. */
 export const QUIZ_COUNTS = [20, 30, 50] as const;
-/** Số từ tối đa đưa vào prompt khi sinh đoạn văn dài từ toàn bộ kho của user. */
-export const MAX_QUIZ_READING_WORDS = 300;
 
 /** Số câu sắp xếp AI biên trong một lần gọi Gemini. */
 const ORDERING_BATCH_SIZE = 10;
@@ -116,8 +114,10 @@ function normalizeMeaningKey(value: string): string {
 }
 
 /**
- * Gom kho từ từ các bài của chính user: chỉ bài từ vựng (bỏ bài hội thoại),
- * bỏ từ thiếu chữ Hán/nghĩa, dedupe theo hanzi đã trim (giữ bản đầu).
+ * Gom toàn bộ kho từ từ các bài từ vựng của chính user trong bảng `lessons`:
+ * chỉ bài từ vựng (bỏ bài hội thoại/ngữ pháp), bỏ từ thiếu chữ Hán/nghĩa,
+ * chỉ gộp các dòng trùng hoàn toàn cả chữ Hán lẫn nghĩa (cùng chữ Hán khác
+ * nghĩa vẫn giữ đủ).
  */
 export function buildQuizPool(lessons: Lesson[]): QuizPoolWord[] {
   const seen = new Set<string>();
@@ -127,26 +127,24 @@ export function buildQuizPool(lessons: Lesson[]): QuizPoolWord[] {
     for (const item of lesson.items || []) {
       const hanzi = String(item.hanzi ?? '').trim();
       const meaning = String(item.meaning ?? '').trim();
-      if (!hanzi || !meaning || seen.has(hanzi)) continue;
-      seen.add(hanzi);
+      if (!hanzi || !meaning) continue;
+      const key = `${hanzi}\u0000${meaning.toLowerCase().replace(/\s+/g, ' ')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       pool.push({ hanzi, pinyin: String(item.pinyin ?? '').trim(), meaning });
     }
   }
   return pool;
 }
 
-/**
- * Chọn tối đa `limit` từ cho prompt sinh đoạn văn: kho không vượt limit thì
- * lấy tất cả; lớn hơn thì chọn đều khắp kho theo bước nhảy để phủ nhiều bài
- * thay vì chỉ lấy các từ đầu danh sách.
- */
-export function selectReadingWords(pool: QuizPoolWord[], limit: number): QuizPoolWord[] {
-  if (limit <= 0) return [];
-  if (pool.length <= limit) return [...pool];
-  const step = pool.length / limit;
-  const result: QuizPoolWord[] = [];
-  for (let index = 0; index < limit; index += 1) {
-    result.push(pool[Math.floor(index * step)]);
+/** Danh sách chữ Hán không trùng lặp theo thứ tự xuất hiện. */
+function uniqueHanzi(words: QuizPoolWord[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const word of words) {
+    if (!word.hanzi || seen.has(word.hanzi)) continue;
+    seen.add(word.hanzi);
+    result.push(word.hanzi);
   }
   return result;
 }
@@ -371,19 +369,13 @@ const ORDERING_EXTRA_CHARS = '来去回吃喝看听说做买卖住坐走开写�
 const ORDERING_GRAMMAR_WORDS =
   '我、你、您、他、她、它、我们、你们、他们、她们、它们、自己、这、那、这些、那些、这里、那里、什么、谁、怎么、为什么、哪里、多少、几、吗、呢、吧、的、了、着、过、在、是、不、没有、很、也、都、还、又、就、才、再、只、太、真、更、最、非常、和、跟、与、从、到、对、给、把、被、让、用、因为、所以、但是、可是、如果、那么、然后、后来、已经、正在、会、能、可以、应该、要、想、请、个、只、本、张、里、外、上、下、前、后、中间、一起、一二三四五六七八九十两、来、去、回、吃、喝、看、听、说、做、买、卖、住、坐、走、开、写、读、玩、找、送、带、人';
 
-/** Số từ vựng tối đa liệt kê trong prompt để model biết chữ nào được phép dùng. */
-const MAX_PROMPT_VOCAB_WORDS = 200;
-
 function buildOrderingPrompt(
   targets: QuizPoolWord[],
   offenders: string[],
   pool: QuizPoolWord[]
 ): string {
   const targetKeys = new Set(targets.map((word) => word.hanzi));
-  const extraWords = selectReadingWords(
-    pool.filter((word) => !targetKeys.has(word.hanzi)),
-    MAX_PROMPT_VOCAB_WORDS
-  ).map((word) => word.hanzi);
+  const extraWords = uniqueHanzi(pool.filter((word) => !targetKeys.has(word.hanzi)));
   const lines = [
     'Bạn là giáo viên tiếng Trung soạn bài tập sắp xếp câu cho người Việt.',
     'Với MỖI từ đích dưới đây, hãy viết đúng MỘT câu tiếng Trung tự nhiên, ngắn gọn (4–16 chữ Hán) có chứa NGUYÊN VĂN từ đích đó.',
@@ -422,10 +414,15 @@ export async function generateOrderingQuestions(input: {
   requestedCount: number;
   model?: string;
 }): Promise<{ questions: QuizQuestion[]; model: string }> {
-  const targets = shuffle(input.pool).slice(
-    0,
-    Math.min(input.requestedCount, input.pool.length)
-  );
+  // Chọn từ đích phủ đều toàn bộ kho từ (mỗi chữ Hán tối đa một câu).
+  const targets: QuizPoolWord[] = [];
+  const seenTargets = new Set<string>();
+  for (const word of shuffle(input.pool)) {
+    if (seenTargets.has(word.hanzi)) continue;
+    seenTargets.add(word.hanzi);
+    targets.push(word);
+    if (targets.length >= input.requestedCount) break;
+  }
   const allowedChars = buildAllowedReadingChars(input.pool);
   for (const char of ORDERING_EXTRA_CHARS) allowedChars.add(char);
   const byTarget = new Map<string, ParsedOrderingItem>();

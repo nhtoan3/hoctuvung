@@ -458,6 +458,12 @@ export interface QuizSet {
   types: QuizQuestionType[];
   questionCount: number;
   model: string;
+  /** true khi bộ câu hỏi đã được soạn sẵn và lưu trong bảng quiz_sets. */
+  hasQuestions: boolean;
+  /** Số câu hỏi thực tế đã soạn sẵn (0 khi chưa soạn). */
+  generatedQuestionCount: number;
+  /** Thời điểm soạn xong bộ câu hỏi (nếu đã soạn). */
+  generatedAt?: string;
   createdAt: number;
   updatedAt?: string;
 }

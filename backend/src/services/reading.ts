@@ -19,8 +19,7 @@ const GEMINI_TIMEOUT_MS = 30000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_PER_WINDOW = 8;
 const MAX_SENTENCES = 20;
-/** Chế độ đoạn dài (tạo từ Quiz tổng hợp): tối đa 300 từ nguồn trong prompt và 300 chữ Hán thân đoạn. */
-export const MAX_LONG_READING_WORDS = 300;
+/** Chế độ đoạn dài (tạo từ Quiz tổng hợp): tối đa 300 chữ Hán thân đoạn; prompt dùng toàn bộ từ nguồn. */
 export const MAX_LONG_READING_CHARS = 300;
 /** Tổng thời gian tối đa cho cả chuỗi model dự phòng trong một lần sinh. */
 const GENERATION_DEADLINE_MS = 90000;
@@ -411,13 +410,13 @@ export async function generateReadingPassage(input: {
    */
   context?: string;
   /**
-   * Đoạn dài kiểu Quiz tổng hợp: thân đoạn khoảng 200–300 chữ Hán (tối đa 300),
-   * prompt nhận tối đa MAX_LONG_READING_WORDS từ.
+   * Đoạn dài kiểu Quiz tổng hợp: thân đoạn khoảng 200–300 chữ Hán (tối đa 300);
+   * prompt nhận toàn bộ từ nguồn (không lấy mẫu/cắt bớt).
    */
   longForm?: boolean;
   /**
-   * Kho từ đầy đủ của user để hậu kiểm phạm vi (khi `words` chỉ là phần chọn
-   * mẫu trong prompt của đoạn dài). Bỏ trống thì phạm vi theo đúng `words`.
+   * Kho từ đầy đủ của user để hậu kiểm phạm vi (ví dụ gồm cả các từ không có
+   * trong danh sách nguồn). Bỏ trống thì phạm vi theo đúng `words`.
    */
   scopeWords?: ReadingSourceWord[];
 }): Promise<{
@@ -436,10 +435,7 @@ export async function generateReadingPassage(input: {
     );
   }
 
-  const words = input.words.slice(
-    0,
-    input.longForm ? MAX_LONG_READING_WORDS : MAX_READING_ITEMS
-  );
+  const words = input.longForm ? input.words : input.words.slice(0, MAX_READING_ITEMS);
   const lessonName = clamp(input.lessonName, 120).replace(/\s+/g, ' ') || 'Bài học';
   const context =
     clamp(input.context ?? '', MAX_READING_CONTEXT_LENGTH).replace(/\s+/g, ' ').trim();

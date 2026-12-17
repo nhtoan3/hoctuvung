@@ -94,7 +94,7 @@ function normalizeReadingSentences(raw: unknown): ReadingSentence[] {
 function normalizeReadingWords(raw: unknown): ReadingSourceWord[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .slice(0, 300)
+    .slice(0, 1000)
     .map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
       const source = item as Record<string, unknown>;
@@ -109,7 +109,10 @@ function normalizeReadingWords(raw: unknown): ReadingSourceWord[] {
     .filter((item): item is ReadingSourceWord => item !== null);
 }
 
-function normalizeQuizReadingPassage(raw: unknown): QuizReadingPassage | null {
+/** Số câu tối đa của một lượt/bài quiz (50 câu + 5 câu đọc hiểu cộng thêm). */
+export const MAX_QUIZ_QUESTIONS = 60;
+
+export function normalizeQuizReadingPassage(raw: unknown): QuizReadingPassage | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const source = raw as Record<string, unknown>;
   const sentences = normalizeReadingSentences(source.sentences);
@@ -123,10 +126,10 @@ function normalizeQuizReadingPassage(raw: unknown): QuizReadingPassage | null {
   };
 }
 
-function normalizeQuizQuestions(raw: unknown): QuizQuestion[] {
+export function normalizeQuizQuestions(raw: unknown): QuizQuestion[] {
   if (!Array.isArray(raw)) return [];
   const questions: QuizQuestion[] = [];
-  for (const [idx, item] of raw.slice(0, 50).entries()) {
+  for (const [idx, item] of raw.slice(0, MAX_QUIZ_QUESTIONS).entries()) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const source = item as Record<string, unknown>;
     const type = normalizeQuestionType(source.type);
@@ -198,7 +201,7 @@ function normalizeQuizDetail(raw: unknown): QuizGradeResult | null {
     score: Number(detail.score) || 0,
     total: Number(detail.total) || 0,
     percent: Number(detail.percent) || 0,
-    results: (detail.results as Record<string, unknown>[]).slice(0, 50).map((item, idx) => {
+    results: (detail.results as Record<string, unknown>[]).slice(0, MAX_QUIZ_QUESTIONS).map((item, idx) => {
       const rawAnswer = item.correctAnswer;
       const feedback = String(item.feedback ?? '').trim().slice(0, 500);
       return {
@@ -228,7 +231,7 @@ function rowToQuizSession(row: QuizAttemptRow): QuizSession {
     requestedCount: Number(row.requested_count) || questions.length,
     questionCount: questions.length,
     questions,
-    answers: Array.isArray(row.answers) ? (row.answers as unknown[]).slice(0, 50) : null,
+    answers: Array.isArray(row.answers) ? (row.answers as unknown[]).slice(0, MAX_QUIZ_QUESTIONS) : null,
     score: row.score === null || row.score === undefined ? null : Number(row.score),
     detail: normalizeQuizDetail(row.detail),
     model: String(row.model || ''),
