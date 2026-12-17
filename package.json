@@ -11,7 +11,12 @@
     "build:frontend": "npm --prefix frontend run build",
     "build:backend": "npm --prefix backend run build",
     "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
-    "start": "npm --prefix backend run start"
+    "preview": "npm --prefix frontend run preview",
+    "start": "npm --prefix backend run start",
+    "start:backend": "npm --prefix backend run start",
+    "start:frontend": "npm --prefix frontend run preview",
+    "start:all": "concurrently -n api,web -c cyan,green \"npm:start:backend\" \"npm:start:frontend\"",
+    "local": "npm run build && npm run start:all"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
