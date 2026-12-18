@@ -210,11 +210,9 @@ export function buildMcqQuestions(
       type: 'mcq',
       direction,
       prompt: direction === 'hanzi-to-meaning' ? target.hanzi : target.meaning,
-      promptPinyin: direction === 'hanzi-to-meaning' ? target.pinyin : undefined,
       options: optionRows.map((row) => row.value),
       correctIndex: optionRows.findIndex((row) => row.correct),
       answerHanzi: target.hanzi,
-      answerPinyin: target.pinyin,
       answerMeaning: target.meaning,
     });
   }
@@ -491,7 +489,6 @@ export function toPublicQuizQuestions(questions: QuizQuestion[]): QuizQuestion[]
         type: question.type,
         direction: question.direction,
         prompt: question.prompt,
-        promptPinyin: question.promptPinyin,
         options: question.options,
       };
     }

@@ -395,10 +395,12 @@ export interface QuizQuestion {
   type: QuizQuestionType;
   direction?: QuizDirection;
   prompt?: string;
+  /** Translation (và mcq cũ trong snapshot): pinyin của chữ Hán cần chọn/dịch. */
   promptPinyin?: string;
   options?: string[];
   correctIndex?: number;
   answerHanzi?: string;
+  /** Translation (và mcq cũ trong snapshot): pinyin của đáp án. */
   answerPinyin?: string;
   answerMeaning?: string;
   sentence?: string;

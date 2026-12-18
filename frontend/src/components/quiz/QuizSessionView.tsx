@@ -44,93 +44,41 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-/** Khối đọc đoạn văn đọc hiểu của lượt quiz (ẩn pinyin/nghĩa mặc định để tự luyện). */
+/** Khối đoạn văn đọc hiểu của lượt quiz: chỉ hiện chữ Hán, không pinyin/không dịch nghĩa. */
 const QuizReadingBlock: React.FC<{
   passage: QuizReadingPassage;
   onPlayAudio: (text: string) => void;
-}> = ({ passage, onPlayAudio }) => {
-  const [hidePinyin, setHidePinyin] = useState(true);
-  const [hideMeaning, setHideMeaning] = useState(true);
-  return (
-    <article className="reading-result passage-reader quiz-reading-block">
-      <header className="reading-result-head">
-        <div className="passage-reader-headline">
-          <div className="passage-reader-titlewrap">
-            <h4>📖 {passage.title || 'Đoạn văn đọc hiểu'}</h4>
-            {passage.titleMeaning && (
-              <p
-                className={`reading-title-meaning ${hideMeaning ? 'masked' : ''}`}
-                onClick={() => hideMeaning && setHideMeaning(false)}
-                title={hideMeaning ? 'Bấm để hiện nghĩa tiêu đề' : undefined}
-              >
-                {passage.titleMeaning}
-              </p>
-            )}
-          </div>
-        </div>
-        <p className="reading-result-meta">
-          {passage.sentences.length} câu • đọc kỹ rồi trả lời các câu hỏi đọc hiểu bên dưới
-        </p>
-      </header>
-      <div className="toolbar-card passage-reader-toolbar">
-        <div className="toolbar-group">
-          <AppButton
-            className={`btn ${hidePinyin ? 'active' : ''}`}
-            onClick={() => setHidePinyin((value) => !value)}
-          >
-            {hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}
-          </AppButton>
-          <AppButton
-            className={`btn ${hideMeaning ? 'active' : ''}`}
-            onClick={() => setHideMeaning((value) => !value)}
-          >
-            {hideMeaning ? 'Hiện Nghĩa' : 'Ẩn Nghĩa'}
-          </AppButton>
+}> = ({ passage, onPlayAudio }) => (
+  <article className="reading-result passage-reader quiz-reading-block">
+    <header className="reading-result-head">
+      <div className="passage-reader-headline">
+        <div className="passage-reader-titlewrap">
+          <h4>📖 {passage.title || 'Đoạn văn đọc hiểu'}</h4>
         </div>
       </div>
-      {(hidePinyin || hideMeaning) && (
-        <p className="passage-reveal-hint">
-          Đang ẩn — bấm vào dòng bị che để hiện từng câu khi tự luyện.
-        </p>
-      )}
-      <ol className="reading-sentences">
-        {passage.sentences.map((sentence, index) => (
-          <li className="reading-sentence" key={`${passage.id}-${index}`}>
-            <div className="reading-sentence-main">
-              <p className="reading-hanzi">{sentence.hanzi}</p>
-              {sentence.pinyin && (
-                <p
-                  className={`reading-pinyin ${hidePinyin ? 'masked' : ''}`}
-                  onClick={() => hidePinyin && setHidePinyin(false)}
-                  title={hidePinyin ? 'Bấm để hiện pinyin' : undefined}
-                >
-                  {sentence.pinyin}
-                </p>
-              )}
-              {sentence.meaning && (
-                <p
-                  className={`reading-meaning ${hideMeaning ? 'masked' : ''}`}
-                  onClick={() => hideMeaning && setHideMeaning(false)}
-                  title={hideMeaning ? 'Bấm để hiện nghĩa' : undefined}
-                >
-                  {sentence.meaning}
-                </p>
-              )}
-            </div>
-            <AppButton
-              className="btn reading-play"
-              title="Nghe câu này"
-              aria-label="Nghe câu này"
-              onClick={() => onPlayAudio(sentence.hanzi)}
-            >
-              🔊
-            </AppButton>
-          </li>
-        ))}
-      </ol>
-    </article>
-  );
-};
+      <p className="reading-result-meta">
+        {passage.sentences.length} câu • đọc kỹ rồi trả lời các câu hỏi đọc hiểu bên dưới
+      </p>
+    </header>
+    <ol className="reading-sentences">
+      {passage.sentences.map((sentence, index) => (
+        <li className="reading-sentence" key={`${passage.id}-${index}`}>
+          <div className="reading-sentence-main">
+            <p className="reading-hanzi">{sentence.hanzi}</p>
+          </div>
+          <AppButton
+            className="btn reading-play"
+            title="Nghe câu này"
+            aria-label="Nghe câu này"
+            onClick={() => onPlayAudio(sentence.hanzi)}
+          >
+            🔊
+          </AppButton>
+        </li>
+      ))}
+    </ol>
+  </article>
+);
 
 /**
  * Màn hình quiz tổng hợp: thư viện folder + bài quiz lưu sẵn cấu hình (giống
@@ -392,10 +340,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
               </button>
             )}
           </div>
-          <p className="quiz-prompt">
-            {question.prompt}
-            {question.promptPinyin && <span className="quiz-prompt-pinyin">{question.promptPinyin}</span>}
-          </p>
+          <p className="quiz-prompt">{question.prompt}</p>
           <div className="quiz-options">
             {(question.options || []).map((option, optionIndex) => (
               <button
@@ -547,12 +492,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
             </span>
             {badge}
           </div>
-          <p className="quiz-prompt">
-            {question.prompt}
-            {question.promptPinyin && (
-              <span className="quiz-prompt-pinyin">{question.promptPinyin}</span>
-            )}
-          </p>
+          <p className="quiz-prompt">{question.prompt}</p>
           <div className="quiz-options">
             {(question.options || []).map((option, optionIndex) => {
               const classes = [
@@ -574,7 +514,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
           <div className="quiz-review-note">
             <span>
               Đáp án đúng: <strong>{question.answerHanzi}</strong>
-              {question.answerPinyin ? ` (${question.answerPinyin})` : ''} — {question.answerMeaning}
+              {question.answerMeaning ? ` — ${question.answerMeaning}` : ''}
             </span>
             {question.answerHanzi && (
               <button
@@ -731,6 +671,58 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     );
   };
 
+  /**
+   * Gom đoạn văn đọc hiểu và toàn bộ câu hỏi `reading` thành một khối liền nhau
+   * (đặt tại vị trí câu reading đầu tiên), các câu dạng khác giữ nguyên thứ tự gốc.
+   */
+  const renderQuestionBlocks = (
+    renderQuestion: (question: QuizQuestion, index: number) => React.ReactNode
+  ) => {
+    if (!session) return null;
+    const firstReadingIndex = session.questions.findIndex(
+      (question) => question.type === 'reading'
+    );
+    const readingItems = session.questions
+      .map((question, index) => ({ question, index }))
+      .filter(({ question }) => question.type === 'reading')
+      .map(({ question, index }) => renderQuestion(question, index));
+    const readingBlock =
+      session.readingPassage || readingItems.length > 0 ? (
+        <section key="quiz-reading-unit" className="quiz-reading-unit">
+          {session.readingPassage && (
+            <QuizReadingBlock passage={session.readingPassage} onPlayAudio={onPlayAudio} />
+          )}
+          {readingItems.length > 0 && <ol className="quiz-question-list">{readingItems}</ol>}
+        </section>
+      ) : null;
+
+    const blocks: React.ReactNode[] = [];
+    let pending: React.ReactNode[] = [];
+    const flushPending = () => {
+      if (pending.length === 0) return;
+      blocks.push(
+        <ol key={`quiz-question-list-${blocks.length}`} className="quiz-question-list">
+          {pending}
+        </ol>
+      );
+      pending = [];
+    };
+
+    if (firstReadingIndex === -1 && readingBlock) blocks.push(readingBlock);
+    session.questions.forEach((question, index) => {
+      if (question.type === 'reading') {
+        if (index === firstReadingIndex && readingBlock) {
+          flushPending();
+          blocks.push(readingBlock);
+        }
+        return;
+      }
+      pending.push(renderQuestion(question, index));
+    });
+    flushPending();
+    return blocks;
+  };
+
   if (!user) {
     return (
       <div className="empty-state-card quiz-login-card">
@@ -781,12 +773,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
             {error}
           </div>
         )}
-        {session.readingPassage && (
-          <QuizReadingBlock passage={session.readingPassage} onPlayAudio={onPlayAudio} />
-        )}
-        <ol className="quiz-question-list">
-          {session.questions.map((question, index) => renderPlayingQuestion(question, index))}
-        </ol>
+        {renderQuestionBlocks(renderPlayingQuestion)}
         <div className="quiz-actions">
           <AppButton type="button" className="btn" onClick={resetToSetup} disabled={busySubmitting}>
             ↩ Bỏ lượt này
@@ -869,12 +856,7 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
             {error}
           </div>
         )}
-        {session.readingPassage && (
-          <QuizReadingBlock passage={session.readingPassage} onPlayAudio={onPlayAudio} />
-        )}
-        <ol className="quiz-question-list">
-          {session.questions.map((question, index) => renderReviewQuestion(question, index))}
-        </ol>
+        {renderQuestionBlocks(renderReviewQuestion)}
       </section>
     );
   }

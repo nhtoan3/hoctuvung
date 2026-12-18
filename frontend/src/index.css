@@ -7345,6 +7345,16 @@ html {
   margin: 0 0 16px;
 }
 
+.quiz-reading-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.quiz-reading-unit .quiz-reading-block {
+  margin-bottom: 0;
+}
+
 .quiz-text-answer {
   margin: 8px 0;
   padding: 8px 12px;

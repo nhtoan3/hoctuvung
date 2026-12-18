@@ -344,7 +344,7 @@ export interface QuizQuestion {
   direction?: QuizDirection;
   /** MCQ/translation/reading: nội dung hiển thị (Hán tự, nghĩa hoặc câu hỏi đọc hiểu). */
   prompt?: string;
-  /** MCQ/translation hướng Hán→Nghĩa: pinyin của chữ Hán cần chọn/dịch. */
+  /** Translation (và mcq cũ trong snapshot): pinyin của chữ Hán cần chọn/dịch. */
   promptPinyin?: string;
   /** MCQ: 4 lựa chọn hiển thị (nghĩa nếu hỏi Hán→Nghĩa, Hán tự nếu hỏi Nghĩa→Hán). */
   options?: string[];
@@ -352,7 +352,7 @@ export interface QuizQuestion {
   correctIndex?: number;
   /** MCQ/translation: Hán tự của đáp án (ẩn với translation khi chưa nộp). */
   answerHanzi?: string;
-  /** MCQ/translation: pinyin của đáp án. */
+  /** Translation (và mcq cũ trong snapshot): pinyin của đáp án. */
   answerPinyin?: string;
   /** MCQ/translation: nghĩa tiếng Việt của đáp án. */
   answerMeaning?: string;
