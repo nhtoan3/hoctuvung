@@ -2,7 +2,7 @@
 # Deploy: Render Dashboard -> New -> Blueprint -> chọn repo này.
 #
 # Sau khi tạo:
-#   1. Điền SUPABASE_URL và SUPABASE_ANON_KEY cho service tuvung-api.
+#   1. Điền SUPABASE_DB_URL (Session pooler cổng 5432) cho service tuvung-api.
 #   2. AUTH_SECRET được Render tự sinh.
 #   3. Frontend tự nhận URL backend qua fromService.
 services:
@@ -17,15 +17,13 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
-      # @supabase/supabase-js cần WebSocket gốc của Node 22+.
+      # Node 22+.
       - key: NODE_VERSION
         value: 22.22.0
       - key: NODE_ENV
         value: production
-      # Khóa Supabase chỉ nằm ở server, không lộ ra trình duyệt.
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_ANON_KEY
+      # Postgres Supabase qua Session pooler (cổng 5432) — chỉ nằm ở server.
+      - key: SUPABASE_DB_URL
         sync: false
       # Render tự sinh chuỗi ngẫu nhiên để ký token đăng nhập.
       - key: AUTH_SECRET

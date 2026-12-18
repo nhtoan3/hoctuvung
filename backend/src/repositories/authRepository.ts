@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import { AuthUser } from '../types.js';
-import { client, firstRow } from './client.js';
+import { one, query, toApiError } from './client.js';
 
 // Auth — public.login_users qua RPC login_user / register_user
 interface LoginUserRow {
@@ -19,16 +19,18 @@ function rowToAuthUser(row: LoginUserRow): AuthUser {
   };
 }
 
-
 export async function loginUser(username: string, password: string): Promise<AuthUser> {
-  const { data, error } = await client().rpc('login_user', {
-    p_username: username,
-    p_password: password,
-  });
-  if (error) throw new ApiError(400, error.message);
-  const row = firstRow<LoginUserRow>(data);
-  if (!row) throw new ApiError(401, 'Sai tên đăng nhập hoặc mật khẩu.');
-  return rowToAuthUser(row);
+  try {
+    const rows = await query<LoginUserRow>(
+      'select id, username, email, role from public.login_user($1::text, $2::text)',
+      [username, password]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(401, 'Sai tên đăng nhập hoặc mật khẩu.');
+    return rowToAuthUser(row);
+  } catch (error) {
+    throw toApiError(error, 400);
+  }
 }
 
 export async function registerUser(
@@ -36,15 +38,17 @@ export async function registerUser(
   password: string,
   email: string
 ): Promise<AuthUser> {
-  const { data, error } = await client().rpc('register_user', {
-    p_username: username,
-    p_password: password,
-    p_email: email || null,
-  });
-  if (error) throw new ApiError(400, error.message);
-  const row = firstRow<LoginUserRow>(data);
-  if (!row) throw new ApiError(500, 'Không tạo được tài khoản.');
-  return rowToAuthUser(row);
+  try {
+    const rows = await query<LoginUserRow>(
+      'select id, username, email, role from public.register_user($1::text, $2::text, $3::text)',
+      [username, password, email || null]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không tạo được tài khoản.');
+    return rowToAuthUser(row);
+  } catch (error) {
+    throw toApiError(error, 400);
+  }
 }
 
 export async function issueOtpCode(params: {
@@ -53,14 +57,14 @@ export async function issueOtpCode(params: {
   codeHash: string;
   ttlSeconds: number;
 }): Promise<void> {
-  const { error } = await client().rpc('auth_otp_issue', {
-    p_id: params.id,
-    p_user_id: params.userId,
-    p_code_hash: params.codeHash,
-    p_purpose: 'login',
-    p_ttl_seconds: params.ttlSeconds,
-  });
-  if (error) throw new ApiError(500, error.message);
+  try {
+    await query(
+      'select public.auth_otp_issue($1::uuid, $2::uuid, $3::text, $4::text, $5::int)',
+      [params.id, params.userId, params.codeHash, 'login', params.ttlSeconds]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 export interface OtpVerifyResult {
@@ -69,20 +73,22 @@ export interface OtpVerifyResult {
 }
 
 export async function verifyOtpCode(id: string, codeHash: string): Promise<OtpVerifyResult> {
-  const { data, error } = await client().rpc('auth_otp_verify', {
-    p_id: id,
-    p_code_hash: codeHash,
-  });
-  if (error) throw new ApiError(500, error.message);
+  try {
+    const rows = await query<LoginUserRow & { status?: string }>(
+      'select status, id, username, email, role from public.auth_otp_verify($1::uuid, $2::text)',
+      [id, codeHash]
+    );
+    const row = one(rows);
+    if (!row) return { status: 'missing', user: null };
 
-  const row = firstRow(data) as (LoginUserRow & { status?: string }) | null;
-  if (!row) return { status: 'missing', user: null };
-
-  const status = String(row.status || 'missing');
-  return {
-    status,
-    user: status === 'ok' ? rowToAuthUser(row) : null,
-  };
+    const status = String(row.status || 'missing');
+    return {
+      status,
+      user: status === 'ok' ? rowToAuthUser(row) : null,
+    };
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 export async function registerStart(params: {
@@ -93,15 +99,14 @@ export async function registerStart(params: {
   codeHash: string;
   ttlSeconds: number;
 }): Promise<void> {
-  const { error } = await client().rpc('register_start', {
-    p_id: params.id,
-    p_username: params.username,
-    p_email: params.email,
-    p_password: params.password,
-    p_code_hash: params.codeHash,
-    p_ttl_seconds: params.ttlSeconds,
-  });
-  if (error) throw new ApiError(400, error.message);
+  try {
+    await query(
+      'select public.register_start($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::int)',
+      [params.id, params.username, params.email, params.password, params.codeHash, params.ttlSeconds]
+    );
+  } catch (error) {
+    throw toApiError(error, 400);
+  }
 }
 
 export async function registerReissue(params: {
@@ -109,27 +114,32 @@ export async function registerReissue(params: {
   codeHash: string;
   ttlSeconds: number;
 }): Promise<void> {
-  const { error } = await client().rpc('register_reissue', {
-    p_id: params.id,
-    p_code_hash: params.codeHash,
-    p_ttl_seconds: params.ttlSeconds,
-  });
-  if (error) throw new ApiError(400, error.message);
+  try {
+    await query('select public.register_reissue($1::uuid, $2::text, $3::int)', [
+      params.id,
+      params.codeHash,
+      params.ttlSeconds,
+    ]);
+  } catch (error) {
+    throw toApiError(error, 400);
+  }
 }
 
 export async function registerVerify(id: string, codeHash: string): Promise<OtpVerifyResult> {
-  const { data, error } = await client().rpc('register_verify', {
-    p_id: id,
-    p_code_hash: codeHash,
-  });
-  if (error) throw new ApiError(500, error.message);
+  try {
+    const rows = await query<LoginUserRow & { status?: string }>(
+      'select status, id, username, email, role from public.register_verify($1::uuid, $2::text)',
+      [id, codeHash]
+    );
+    const row = one(rows);
+    if (!row) return { status: 'missing', user: null };
 
-  const row = firstRow(data) as (LoginUserRow & { status?: string }) | null;
-  if (!row) return { status: 'missing', user: null };
-
-  const status = String(row.status || 'missing');
-  return {
-    status,
-    user: status === 'ok' ? rowToAuthUser(row) : null,
-  };
+    const status = String(row.status || 'missing');
+    return {
+      status,
+      user: status === 'ok' ? rowToAuthUser(row) : null,
+    };
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }

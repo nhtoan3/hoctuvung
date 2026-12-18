@@ -10,7 +10,14 @@ import {
   ReadingSentence,
   ReadingSourceWord,
 } from '../types.js';
-import { client } from './client.js';
+import {
+  jsonb,
+  one,
+  pgErrorMessage,
+  pgErrorCode,
+  query,
+  toApiError,
+} from './client.js';
 
 // ============================================================
 // Quiz tổng hợp (quiz_attempts)
@@ -38,15 +45,14 @@ const LEGACY_QUIZ_COLUMNS =
 const QUIZ_COLUMNS = `${LEGACY_QUIZ_COLUMNS}, quiz_set_id, quiz_set_name, reading_passage`;
 
 /** Lỗi do chưa chạy `supabase-quiz-library.sql` (thiếu cột mới/cột cũ chưa có). */
-function isMissingLibraryColumnError(
-  error: { code?: string; message?: string } | null
-): boolean {
+function isMissingLibraryColumnError(error: unknown): boolean {
   if (!error) return false;
-  const message = String(error.message || '');
-  if (error.code !== '42703' && error.code !== 'PGRST204' && error.code !== '42P01') {
+  const code = pgErrorCode(error);
+  const message = pgErrorMessage(error);
+  if (code !== '42703' && code !== 'PGRST204' && code !== '42P01') {
     if (!/column|schema cache/i.test(message)) return false;
   }
-  return /quiz_set_id|quiz_set_name|reading_passage/i.test(message) || error.code === '42703';
+  return /quiz_set_id|quiz_set_name|reading_passage/i.test(message) || code === '42703';
 }
 
 const QUIZ_MODES: readonly QuizSessionMode[] = [
@@ -269,36 +275,80 @@ export async function saveQuizSession(input: {
   quizSetName?: string;
   readingPassage?: QuizReadingPassage | null;
 }): Promise<QuizSession> {
-  const payload: Record<string, unknown> = {
-    user_id: input.userId,
-    mode: input.mode,
-    direction: 'mix',
-    requested_count: input.requestedCount,
-    questions: input.questions,
-    answers: null,
-    score: null,
-    detail: {},
-    model: input.model,
-    submitted_at: null,
+  const insertAttempt = async (columns: string, includeLibraryColumns: boolean) => {
+    const cols = [
+      'user_id',
+      'mode',
+      'direction',
+      'requested_count',
+      'questions',
+      'answers',
+      'score',
+      'detail',
+      'model',
+      'submitted_at',
+    ];
+    const casts: (string | null)[] = [
+      'uuid',
+      'text',
+      'text',
+      'int',
+      'jsonb',
+      'jsonb',
+      'numeric',
+      null,
+      'text',
+      'timestamptz',
+    ];
+    const params: unknown[] = [
+      input.userId,
+      input.mode,
+      'mix',
+      input.requestedCount,
+      jsonb(input.questions),
+      null,
+      null,
+      jsonb({}),
+      input.model,
+      null,
+    ];
+    const push = (col: string, cast: string | null, value: unknown) => {
+      cols.push(col);
+      casts.push(cast);
+      params.push(value);
+    };
+    if (includeLibraryColumns) {
+      if (input.quizSetId) push('quiz_set_id', 'text', input.quizSetId);
+      if (input.quizSetName) push('quiz_set_name', 'text', input.quizSetName);
+      if (input.readingPassage) push('reading_passage', 'jsonb', jsonb(input.readingPassage));
+    }
+    const placeholders = cols.map((_, idx) => {
+      const cast = casts[idx];
+      return `$${idx + 1}${cast ? `::${cast}` : ''}`;
+    });
+    return query<QuizAttemptRow>(
+      `insert into public.quiz_attempts (${cols.join(', ')})
+       values (${placeholders.join(', ')})
+       returning ${columns}`,
+      params
+    );
   };
-  if (input.quizSetId) payload.quiz_set_id = input.quizSetId;
-  if (input.quizSetName) payload.quiz_set_name = input.quizSetName;
-  if (input.readingPassage) payload.reading_passage = input.readingPassage;
 
-  const attemptInsert = (columns: string, body: Record<string, unknown>) =>
-    client().from('quiz_attempts').insert(body).select(columns).single();
-
-  let { data, error } = await attemptInsert(QUIZ_COLUMNS, payload);
-  if (error && isMissingLibraryColumnError(error)) {
+  let rows: QuizAttemptRow[];
+  try {
+    rows = await insertAttempt(QUIZ_COLUMNS, true);
+  } catch (error) {
+    if (!isMissingLibraryColumnError(error)) throw toApiError(error, 500);
     // Chưa chạy SQL thư viện: vẫn lưu được lượt quiz kiểu cũ.
-    const legacyPayload = { ...payload };
-    delete legacyPayload.quiz_set_id;
-    delete legacyPayload.quiz_set_name;
-    delete legacyPayload.reading_passage;
-    ({ data, error } = await attemptInsert(LEGACY_QUIZ_COLUMNS, legacyPayload));
+    try {
+      rows = await insertAttempt(LEGACY_QUIZ_COLUMNS, false);
+    } catch (legacyError) {
+      throw toApiError(legacyError, 500);
+    }
   }
-  if (error) throw new ApiError(500, error.message);
-  return rowToQuizSession(data as unknown as QuizAttemptRow);
+  const row = one(rows);
+  if (!row) throw new ApiError(500, 'Không lưu được lượt quiz.');
+  return rowToQuizSession(row);
 }
 
 /** Đọc một lượt quiz của chính user; lượt của người khác trả null (route báo 404). */
@@ -306,39 +356,50 @@ export async function fetchQuizSessionForUser(
   sessionId: string,
   userId: string
 ): Promise<QuizSession | null> {
-  const query = (columns: string) =>
-    client()
-      .from('quiz_attempts')
-      .select(columns)
-      .eq('id', sessionId)
-      .eq('user_id', userId)
-      .maybeSingle();
+  const selectAttempt = (columns: string) =>
+    query<QuizAttemptRow>(
+      `select ${columns} from public.quiz_attempts
+       where id = $1::uuid and user_id = $2::uuid limit 1`,
+      [sessionId, userId]
+    );
 
-  let { data, error } = await query(QUIZ_COLUMNS);
-  if (error && isMissingLibraryColumnError(error)) {
-    ({ data, error } = await query(LEGACY_QUIZ_COLUMNS));
+  let rows: QuizAttemptRow[];
+  try {
+    rows = await selectAttempt(QUIZ_COLUMNS);
+  } catch (error) {
+    if (!isMissingLibraryColumnError(error)) throw toApiError(error, 500);
+    try {
+      rows = await selectAttempt(LEGACY_QUIZ_COLUMNS);
+    } catch (legacyError) {
+      throw toApiError(legacyError, 500);
+    }
   }
-  if (error) throw new ApiError(500, error.message);
-  return data ? rowToQuizSession(data as unknown as QuizAttemptRow) : null;
+  const row = one(rows);
+  return row ? rowToQuizSession(row) : null;
 }
 
 /** Lịch sử các lượt đã nộp của user (metadata nhẹ, mới nộp trước). */
 export async function fetchQuizAttempts(userId: string): Promise<QuizAttemptSummary[]> {
-  const query = (columns: string) =>
-    client()
-      .from('quiz_attempts')
-      .select(columns)
-      .eq('user_id', userId)
-      .not('submitted_at', 'is', null)
-      .order('submitted_at', { ascending: false })
-      .limit(50);
+  const selectAttempts = (columns: string) =>
+    query<QuizAttemptRow>(
+      `select ${columns} from public.quiz_attempts
+       where user_id = $1::uuid and submitted_at is not null
+       order by submitted_at desc limit 50`,
+      [userId]
+    );
 
-  let { data, error } = await query(QUIZ_COLUMNS);
-  if (error && isMissingLibraryColumnError(error)) {
-    ({ data, error } = await query(LEGACY_QUIZ_COLUMNS));
+  let rows: QuizAttemptRow[];
+  try {
+    rows = await selectAttempts(QUIZ_COLUMNS);
+  } catch (error) {
+    if (!isMissingLibraryColumnError(error)) throw toApiError(error, 500);
+    try {
+      rows = await selectAttempts(LEGACY_QUIZ_COLUMNS);
+    } catch (legacyError) {
+      throw toApiError(legacyError, 500);
+    }
   }
-  if (error) throw new ApiError(500, error.message);
-  return ((data || []) as unknown as QuizAttemptRow[]).map(rowToQuizSummary);
+  return rows.map(rowToQuizSummary);
 }
 
 /**
@@ -352,25 +413,33 @@ export async function submitQuizSession(input: {
   score: number;
   detail: QuizGradeResult;
 }): Promise<QuizSession | null> {
-  const update = (columns: string) =>
-    client()
-      .from('quiz_attempts')
-      .update({
-        answers: input.answers,
-        score: input.score,
-        detail: input.detail,
-        submitted_at: new Date().toISOString(),
-      })
-      .eq('id', input.sessionId)
-      .eq('user_id', input.userId)
-      .is('score', null)
-      .select(columns)
-      .maybeSingle();
+  const updateAttempt = (columns: string) =>
+    query<QuizAttemptRow>(
+      `update public.quiz_attempts
+       set answers = $3::jsonb, score = $4::numeric, detail = $5::jsonb, submitted_at = $6::timestamptz
+       where id = $1::uuid and user_id = $2::uuid and score is null
+       returning ${columns}`,
+      [
+        input.sessionId,
+        input.userId,
+        jsonb(input.answers),
+        input.score,
+        jsonb(input.detail),
+        new Date().toISOString(),
+      ]
+    );
 
-  let { data, error } = await update(QUIZ_COLUMNS);
-  if (error && isMissingLibraryColumnError(error)) {
-    ({ data, error } = await update(LEGACY_QUIZ_COLUMNS));
+  let rows: QuizAttemptRow[];
+  try {
+    rows = await updateAttempt(QUIZ_COLUMNS);
+  } catch (error) {
+    if (!isMissingLibraryColumnError(error)) throw toApiError(error, 500);
+    try {
+      rows = await updateAttempt(LEGACY_QUIZ_COLUMNS);
+    } catch (legacyError) {
+      throw toApiError(legacyError, 500);
+    }
   }
-  if (error) throw new ApiError(500, error.message);
-  return data ? rowToQuizSession(data as unknown as QuizAttemptRow) : null;
+  const row = one(rows);
+  return row ? rowToQuizSession(row) : null;
 }

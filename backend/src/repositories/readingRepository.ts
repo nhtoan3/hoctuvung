@@ -8,7 +8,7 @@ import {
   ReadingSourceRef,
   ReadingSourceWord,
 } from '../types.js';
-import { client } from './client.js';
+import { jsonb, one, query, toApiError, withTransaction } from './client.js';
 import { fetchAuthorNames } from './userRepository.js';
 
 // ============================================================
@@ -108,28 +108,35 @@ function rowToReadingPassage(row: ReadingPassageRow): ReadingPassage {
 
 /** Map passage_id -> danh sách user được chia sẻ (để gắn sharedWith cho chủ). */
 async function fetchPassageSharesByCreator(userId: string): Promise<Map<string, string[]>> {
-  const { data: ownRows, error: ownError } = await client()
-    .from('reading_passages')
-    .select('id')
-    .eq('user_id', userId);
-  if (ownError) throw new ApiError(500, ownError.message);
-  const ownIds = ((ownRows || []) as { id: string }[]).map((row) => String(row.id));
+  let ownIds: string[];
+  try {
+    const ownRows = await query<{ id: string }>(
+      'select id from public.reading_passages where user_id = $1::uuid',
+      [userId]
+    );
+    ownIds = ownRows.map((row) => String(row.id));
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   if (ownIds.length === 0) return new Map();
 
-  const { data, error } = await client()
-    .from('reading_passage_shares')
-    .select('passage_id, shared_with_user_id')
-    .in('passage_id', ownIds);
-  if (error) throw new ApiError(500, error.message);
-
-  const shares = new Map<string, string[]>();
-  for (const row of (data || []) as { passage_id: string; shared_with_user_id: string }[]) {
-    const key = String(row.passage_id);
-    const list = shares.get(key) || [];
-    list.push(String(row.shared_with_user_id));
-    shares.set(key, list);
+  try {
+    const rows = await query<{ passage_id: string; shared_with_user_id: string }>(
+      `select passage_id, shared_with_user_id from public.reading_passage_shares
+       where passage_id = any($1::uuid[])`,
+      [ownIds]
+    );
+    const shares = new Map<string, string[]>();
+    for (const row of rows) {
+      const key = String(row.passage_id);
+      const list = shares.get(key) || [];
+      list.push(String(row.shared_with_user_id));
+      shares.set(key, list);
+    }
+    return shares;
+  } catch (error) {
+    throw toApiError(error, 500);
   }
-  return shares;
 }
 
 /** Lưu một đoạn văn luyện đọc do user tạo từ một hoặc nhiều bài nguồn. */
@@ -156,24 +163,30 @@ export async function saveReadingPassage(input: {
   const title = input.title.trim() || input.titleMeaning.trim() || 'Đoạn văn luyện đọc';
 
   // owner_id/lesson_id giữ bài nguồn đầu tiên (tương thích route theo bài cũ).
-  const { data, error } = await client()
-    .from('reading_passages')
-    .insert({
-      user_id: input.userId,
-      owner_id: refs[0].ownerId,
-      lesson_id: refs[0].lessonId,
-      source_refs: refs,
-      title,
-      title_meaning: input.titleMeaning,
-      source_words: input.sourceWords,
-      sentences: input.sentences,
-      questions: input.questions || [],
-      is_public: false,
-    })
-    .select(READING_COLUMNS)
-    .single();
-  if (error) throw new ApiError(500, error.message);
-  return { ...rowToReadingPassage(data as ReadingPassageRow), sharedWith: [] };
+  try {
+    const rows = await query<ReadingPassageRow>(
+      `insert into public.reading_passages
+         (user_id, owner_id, lesson_id, source_refs, title, title_meaning, source_words, sentences, questions, is_public)
+       values ($1::uuid, $2::uuid, $3::text, $4::jsonb, $5::text, $6::text, $7::jsonb, $8::jsonb, $9::jsonb, false)
+       returning ${READING_COLUMNS}`,
+      [
+        input.userId,
+        refs[0].ownerId,
+        refs[0].lessonId,
+        jsonb(refs),
+        title,
+        input.titleMeaning,
+        jsonb(input.sourceWords),
+        jsonb(input.sentences),
+        jsonb(input.questions || []),
+      ]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không lưu được đoạn văn.');
+    return { ...rowToReadingPassage(row), sharedWith: [] };
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /** Lịch sử đoạn văn của chính user từ một bài học (route cũ theo bài). */
@@ -182,17 +195,19 @@ export async function fetchReadingPassages(
   ownerId: string,
   lessonId: string
 ): Promise<ReadingPassage[]> {
-  const { data, error } = await client()
-    .from('reading_passages')
-    .select(READING_COLUMNS)
-    .eq('user_id', userId)
-    .eq('owner_id', ownerId)
-    .eq('lesson_id', lessonId)
-    .order('created_at', { ascending: false })
-    .limit(20);
-  if (error) throw new ApiError(500, error.message);
+  let rows: ReadingPassageRow[];
+  try {
+    rows = await query<ReadingPassageRow>(
+      `select ${READING_COLUMNS} from public.reading_passages
+       where user_id = $1::uuid and owner_id = $2::uuid and lesson_id = $3::text
+       order by created_at desc limit 20`,
+      [userId, ownerId, lessonId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   const shares = await fetchPassageSharesByCreator(userId);
-  return ((data || []) as ReadingPassageRow[]).map((row) => ({
+  return rows.map((row) => ({
     ...rowToReadingPassage(row),
     sharedWith: shares.get(String(row.id)) || [],
   }));
@@ -200,35 +215,46 @@ export async function fetchReadingPassages(
 
 /** Mọi đoạn văn của user + đoạn người khác chia sẻ riêng cho user. */
 export async function fetchMyReadingPassages(viewerId: string): Promise<ReadingPassage[]> {
-  const { data, error } = await client()
-    .from('reading_passages')
-    .select(READING_COLUMNS)
-    .eq('user_id', viewerId)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error) throw new ApiError(500, error.message);
-  const own = ((data || []) as ReadingPassageRow[]).map(rowToReadingPassage);
+  let ownRows: ReadingPassageRow[];
+  try {
+    ownRows = await query<ReadingPassageRow>(
+      `select ${READING_COLUMNS} from public.reading_passages
+       where user_id = $1::uuid order by created_at desc limit 50`,
+      [viewerId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
+  const own = ownRows.map(rowToReadingPassage);
   const ownIds = new Set(own.map((passage) => passage.id));
 
-  const { data: shareRows, error: shareError } = await client()
-    .from('reading_passage_shares')
-    .select('passage_id')
-    .eq('shared_with_user_id', viewerId);
-  if (shareError) throw new ApiError(500, shareError.message);
-  const sharedIds = [...new Set(((shareRows || []) as { passage_id: string }[]).map((r) => String(r.passage_id)))].filter(
+  let shareRows: { passage_id: string }[];
+  try {
+    shareRows = await query<{ passage_id: string }>(
+      'select passage_id from public.reading_passage_shares where shared_with_user_id = $1::uuid',
+      [viewerId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
+  const sharedIds = [...new Set(shareRows.map((r) => String(r.passage_id)))].filter(
     (id) => !ownIds.has(id)
   );
 
   let shared: ReadingPassage[] = [];
   if (sharedIds.length > 0) {
-    const { data: sharedData, error: sharedDataError } = await client()
-      .from('reading_passages')
-      .select(READING_COLUMNS)
-      .in('id', sharedIds)
-      .order('created_at', { ascending: false });
-    if (sharedDataError) throw new ApiError(500, sharedDataError.message);
+    let sharedRows: ReadingPassageRow[];
+    try {
+      sharedRows = await query<ReadingPassageRow>(
+        `select ${READING_COLUMNS} from public.reading_passages
+         where id = any($1::uuid[]) order by created_at desc`,
+        [sharedIds]
+      );
+    } catch (error) {
+      throw toApiError(error, 500);
+    }
     const authors = await fetchAuthorNames(viewerId);
-    shared = ((sharedData || []) as ReadingPassageRow[]).map((row) => {
+    shared = sharedRows.map((row) => {
       const passage = rowToReadingPassage(row);
       return { ...passage, authorName: authors.get(passage.userId) || '' };
     });
@@ -244,14 +270,22 @@ export async function fetchMyReadingPassages(viewerId: string): Promise<ReadingP
 
 /** Đoạn văn công khai mới nhất cho Trang chủ (không lộ sharedWith). */
 export async function fetchPublicReadingPassages(viewerId?: string): Promise<ReadingPassage[]> {
-  let query = client()
-    .from('reading_passages')
-    .select(READING_COLUMNS)
-    .eq('is_public', true);
-  if (viewerId) query = query.neq('user_id', viewerId);
-  const { data, error } = await query.order('created_at', { ascending: false }).limit(20);
-  if (error) throw new ApiError(500, error.message);
-  const rows = (data || []) as ReadingPassageRow[];
+  let rows: ReadingPassageRow[];
+  try {
+    rows = viewerId
+      ? await query<ReadingPassageRow>(
+          `select ${READING_COLUMNS} from public.reading_passages
+           where is_public = true and user_id <> $1::uuid
+           order by created_at desc limit 20`,
+          [viewerId]
+        )
+      : await query<ReadingPassageRow>(
+          `select ${READING_COLUMNS} from public.reading_passages
+           where is_public = true order by created_at desc limit 20`
+        );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   const authors = rows.length > 0 ? await fetchAuthorNames(viewerId) : new Map<string, string>();
   return rows.map((row) => {
     const passage = rowToReadingPassage(row);
@@ -267,15 +301,19 @@ export async function fetchReadingPassageForViewer(
   passageId: string,
   viewerId?: string
 ): Promise<ReadingPassage> {
-  const { data, error } = await client()
-    .from('reading_passages')
-    .select(READING_COLUMNS)
-    .eq('id', passageId)
-    .maybeSingle();
-  if (error) throw new ApiError(500, error.message);
-  if (!data) throw new ApiError(404, 'Không tìm thấy đoạn văn.');
+  let row: ReadingPassageRow | null;
+  try {
+    const rows = await query<ReadingPassageRow>(
+      `select ${READING_COLUMNS} from public.reading_passages where id = $1::uuid limit 1`,
+      [passageId]
+    );
+    row = one(rows);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
+  if (!row) throw new ApiError(404, 'Không tìm thấy đoạn văn.');
 
-  const passage = rowToReadingPassage(data as ReadingPassageRow);
+  const passage = rowToReadingPassage(row);
   const isOwner = Boolean(viewerId) && passage.userId === viewerId;
   if (isOwner) {
     const shares = await fetchPassageSharesByCreator(viewerId!);
@@ -283,13 +321,17 @@ export async function fetchReadingPassageForViewer(
   }
   if (!passage.isPublic) {
     if (!viewerId) throw new ApiError(403, 'Bạn không có quyền xem đoạn văn này.');
-    const { data: share, error: shareError } = await client()
-      .from('reading_passage_shares')
-      .select('shared_with_user_id')
-      .eq('passage_id', passageId)
-      .eq('shared_with_user_id', viewerId)
-      .maybeSingle();
-    if (shareError) throw new ApiError(500, shareError.message);
+    let share: { shared_with_user_id: string } | null;
+    try {
+      const shareRows = await query<{ shared_with_user_id: string }>(
+        `select shared_with_user_id from public.reading_passage_shares
+         where passage_id = $1::uuid and shared_with_user_id = $2::uuid limit 1`,
+        [passageId, viewerId]
+      );
+      share = one(shareRows);
+    } catch (error) {
+      throw toApiError(error, 500);
+    }
     if (!share) throw new ApiError(403, 'Bạn không có quyền xem đoạn văn này.');
   }
 
@@ -307,54 +349,51 @@ export async function updateReadingPassageSharing(
   isPublic: boolean,
   sharedWith: string[]
 ): Promise<void> {
-  const { data, error } = await client()
-    .from('reading_passages')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('id', passageId)
-    .maybeSingle();
-  if (error) throw new ApiError(500, error.message);
-  if (!data) throw new ApiError(404, 'Không tìm thấy đoạn văn của bạn.');
+  try {
+    await withTransaction(async (run) => {
+      const found = await run(
+        'select id from public.reading_passages where user_id = $1::uuid and id = $2::uuid limit 1',
+        [userId, passageId]
+      );
+      if (!found[0]) throw new ApiError(404, 'Không tìm thấy đoạn văn của bạn.');
 
-  const { error: updateError } = await client()
-    .from('reading_passages')
-    .update({ is_public: isPublic, updated_at: new Date().toISOString() })
-    .eq('user_id', userId)
-    .eq('id', passageId);
-  if (updateError) throw new ApiError(500, updateError.message);
+      await run(
+        `update public.reading_passages set is_public = $3::boolean, updated_at = $4::timestamptz
+         where user_id = $1::uuid and id = $2::uuid`,
+        [userId, passageId, isPublic, new Date().toISOString()]
+      );
+      await run('delete from public.reading_passage_shares where passage_id = $1::uuid', [
+        passageId,
+      ]);
+      if (isPublic) return;
 
-  const { error: clearError } = await client()
-    .from('reading_passage_shares')
-    .delete()
-    .eq('passage_id', passageId);
-  if (clearError) throw new ApiError(500, clearError.message);
+      const recipients = [...new Set(sharedWith)]
+        .map((id) => String(id || '').trim())
+        .filter((id) => id !== '' && id !== userId);
+      if (recipients.length === 0) return;
 
-  if (isPublic) return;
-
-  const recipients = [...new Set(sharedWith)]
-    .map((id) => String(id || '').trim())
-    .filter((id) => id !== '' && id !== userId);
-  if (recipients.length === 0) return;
-
-  const { error: insertError } = await client().from('reading_passage_shares').insert(
-    recipients.map((recipient) => ({
-      passage_id: passageId,
-      shared_with_user_id: recipient,
-    }))
-  );
-  if (insertError) throw new ApiError(500, insertError.message);
+      await run(
+        `insert into public.reading_passage_shares (passage_id, shared_with_user_id)
+         select $1::uuid, recipient from unnest($2::uuid[]) as recipient`,
+        [passageId, recipients]
+      );
+    });
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /** Xoá một đoạn văn của chính user. */
 export async function deleteReadingPassage(userId: string, id: string): Promise<boolean> {
-  const { data, error } = await client()
-    .from('reading_passages')
-    .delete()
-    .eq('user_id', userId)
-    .eq('id', id)
-    .select('id');
-  if (error) throw new ApiError(500, error.message);
-  return Array.isArray(data) && data.length > 0;
+  try {
+    const rows = await query<{ id: string }>(
+      'delete from public.reading_passages where user_id = $1::uuid and id = $2::uuid returning id',
+      [userId, id]
+    );
+    return rows.length > 0;
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 // ============================================================
@@ -413,19 +452,26 @@ export async function saveReadingPassageAttempt(input: {
   answers: string[];
   detail: ReadingGradeResult;
 }): Promise<ReadingPassageAttempt> {
-  const { data, error } = await client()
-    .from('reading_passage_attempts')
-    .insert({
-      passage_id: input.passageId,
-      user_id: input.userId,
-      score: input.score,
-      answers: input.answers,
-      detail: input.detail,
-    })
-    .select(READING_ATTEMPT_COLUMNS)
-    .single();
-  if (error) throw new ApiError(500, error.message);
-  return rowToReadingPassageAttempt(data as ReadingPassageAttemptRow);
+  try {
+    const rows = await query<ReadingPassageAttemptRow>(
+      `insert into public.reading_passage_attempts
+         (passage_id, user_id, score, answers, detail)
+       values ($1::uuid, $2::uuid, $3, $4::jsonb, $5::jsonb)
+       returning ${READING_ATTEMPT_COLUMNS}`,
+      [
+        input.passageId,
+        input.userId,
+        input.score,
+        jsonb(input.answers),
+        jsonb(input.detail),
+      ]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không lưu được lượt làm bài.');
+    return rowToReadingPassageAttempt(row);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /** Lịch sử làm câu hỏi của chính user cho một đoạn văn (mới nhất trước). */
@@ -433,13 +479,15 @@ export async function fetchReadingPassageAttempts(
   userId: string,
   passageId: string
 ): Promise<ReadingPassageAttempt[]> {
-  const { data, error } = await client()
-    .from('reading_passage_attempts')
-    .select(READING_ATTEMPT_COLUMNS)
-    .eq('user_id', userId)
-    .eq('passage_id', passageId)
-    .order('created_at', { ascending: false })
-    .limit(20);
-  if (error) throw new ApiError(500, error.message);
-  return ((data || []) as ReadingPassageAttemptRow[]).map(rowToReadingPassageAttempt);
+  try {
+    const rows = await query<ReadingPassageAttemptRow>(
+      `select ${READING_ATTEMPT_COLUMNS} from public.reading_passage_attempts
+       where user_id = $1::uuid and passage_id = $2::uuid
+       order by created_at desc limit 20`,
+      [userId, passageId]
+    );
+    return rows.map(rowToReadingPassageAttempt);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }

@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import { DialogueAttempt } from '../types.js';
-import { client } from './client.js';
+import { jsonb, one, query, toApiError } from './client.js';
 
 interface DialogueAttemptRow {
   id: string;
@@ -14,7 +14,8 @@ interface DialogueAttemptRow {
   created_at: string;
 }
 
-const ATTEMPT_COLUMNS = 'id, user_id, owner_id, lesson_id, kind, score, payload, detail, created_at';
+const ATTEMPT_COLUMNS =
+  'id, user_id, owner_id, lesson_id, kind, score, payload, detail, created_at';
 
 function rowToAttempt(row: DialogueAttemptRow): DialogueAttempt {
   return {
@@ -39,21 +40,28 @@ export async function saveDialogueAttempt(input: {
   payload: unknown;
   detail: unknown;
 }): Promise<DialogueAttempt> {
-  const { data, error } = await client()
-    .from('dialogue_attempts')
-    .insert({
-      user_id: input.userId,
-      owner_id: input.ownerId,
-      lesson_id: input.lessonId,
-      kind: input.kind,
-      score: input.score,
-      payload: input.payload ?? {},
-      detail: input.detail ?? {},
-    })
-    .select(ATTEMPT_COLUMNS)
-    .single();
-  if (error) throw new ApiError(500, error.message);
-  return rowToAttempt(data as DialogueAttemptRow);
+  try {
+    const rows = await query<DialogueAttemptRow>(
+      `insert into public.dialogue_attempts
+         (user_id, owner_id, lesson_id, kind, score, payload, detail)
+       values ($1::uuid, $2::uuid, $3::text, $4::text, $5, $6::jsonb, $7::jsonb)
+       returning ${ATTEMPT_COLUMNS}`,
+      [
+        input.userId,
+        input.ownerId,
+        input.lessonId,
+        input.kind,
+        input.score,
+        jsonb(input.payload ?? {}),
+        jsonb(input.detail ?? {}),
+      ]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không lưu được lượt làm bài.');
+    return rowToAttempt(row);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /** Lịch sử làm bài của chính user cho một bài hội thoại. */
@@ -63,15 +71,20 @@ export async function fetchDialogueAttempts(
   lessonId: string,
   kind: 'pronunciation' | 'questions'
 ): Promise<DialogueAttempt[]> {
-  const { data, error } = await client()
-    .from('dialogue_attempts')
-    .select(ATTEMPT_COLUMNS)
-    .eq('user_id', userId)
-    .eq('owner_id', ownerId)
-    .eq('lesson_id', lessonId)
-    .eq('kind', kind)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error) throw new ApiError(500, error.message);
-  return ((data || []) as DialogueAttemptRow[]).map(rowToAttempt);
+  try {
+    const rows = await query<DialogueAttemptRow>(
+      `select ${ATTEMPT_COLUMNS}
+       from public.dialogue_attempts
+       where user_id = $1::uuid
+         and owner_id = $2::uuid
+         and lesson_id = $3::text
+         and kind = $4::text
+       order by created_at desc
+       limit 50`,
+      [userId, ownerId, lessonId, kind]
+    );
+    return rows.map(rowToAttempt);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }

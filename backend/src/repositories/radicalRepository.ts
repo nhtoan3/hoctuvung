@@ -1,6 +1,13 @@
 import { ApiError } from '../errors.js';
 import { Radical } from '../types.js';
-import { client, firstRow } from './client.js';
+import {
+  jsonb,
+  one,
+  pgErrorMessage,
+  pgErrorCode,
+  query,
+  toApiError,
+} from './client.js';
 
 // ============================================================
 // Thư viện bộ thủ — đọc công khai, ghi qua RPC chỉ admin
@@ -33,54 +40,70 @@ export interface RadicalInput {
 }
 
 export async function fetchRadicals(): Promise<Radical[]> {
-  const { data, error } = await client()
-    .from('radicals')
-    .select('id, radical, variants, name, meaning')
-    .order('radical', { ascending: true });
-  if (error) throw new ApiError(500, error.message);
-  return ((data || []) as RadicalRow[]).map(rowToRadical);
+  try {
+    const rows = await query<RadicalRow>(
+      'select id, radical, variants, name, meaning from public.radicals order by radical asc'
+    );
+    return rows.map(rowToRadical);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
-function radicalRpcError(error: { message?: string }): never {
-  const message = String(error.message || 'Không lưu được bộ thủ.');
-  if (/forbidden|42501/i.test(message)) {
+function radicalRpcError(error: unknown): never {
+  if (error instanceof ApiError) throw error;
+  const code = pgErrorCode(error);
+  const message = pgErrorMessage(error) || 'Không lưu được bộ thủ.';
+  if (code === '42501' || /forbidden|42501/i.test(message)) {
     throw new ApiError(403, 'Chỉ admin mới được thay đổi thư viện bộ thủ.');
   }
   throw new ApiError(400, message);
 }
 
 export async function saveRadical(userId: string, input: RadicalInput): Promise<Radical> {
-  const { data, error } = await client().rpc('radical_upsert', {
-    p_user_id: userId,
-    p_id: input.id || null,
-    p_radical: input.radical,
-    p_variants: input.variants,
-    p_name: input.name,
-    p_meaning: input.meaning,
-  });
-  if (error) radicalRpcError(error);
-  const row = firstRow(data) as RadicalRow | null;
-  if (!row) throw new ApiError(500, 'Không lưu được bộ thủ.');
-  return rowToRadical(row);
+  try {
+    const rows = await query<RadicalRow>(
+      'select id, radical, variants, name, meaning from public.radical_upsert($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text)',
+      [
+        userId,
+        input.id || null,
+        input.radical,
+        input.variants,
+        input.name,
+        input.meaning,
+      ]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không lưu được bộ thủ.');
+    return rowToRadical(row);
+  } catch (error) {
+    radicalRpcError(error);
+  }
 }
 
 export async function deleteRadical(userId: string, id: string): Promise<boolean> {
-  const { data, error } = await client().rpc('radical_delete', {
-    p_user_id: userId,
-    p_id: id,
-  });
-  if (error) radicalRpcError(error);
-  return Boolean(data);
+  try {
+    const rows = await query<{ result: boolean | null }>(
+      'select public.radical_delete($1::uuid, $2::uuid) as result',
+      [userId, id]
+    );
+    return Boolean(one(rows)?.result);
+  } catch (error) {
+    radicalRpcError(error);
+  }
 }
 
 export async function deleteRadicals(userId: string, ids: string[]): Promise<number> {
   if (ids.length === 0) return 0;
-  const { data, error } = await client().rpc('radical_delete_many', {
-    p_user_id: userId,
-    p_ids: ids,
-  });
-  if (error) radicalRpcError(error);
-  return Number(data) || 0;
+  try {
+    const rows = await query<{ result: number | string | null }>(
+      'select public.radical_delete_many($1::uuid, $2::uuid[]) as result',
+      [userId, ids]
+    );
+    return Number(one(rows)?.result) || 0;
+  } catch (error) {
+    radicalRpcError(error);
+  }
 }
 
 export async function importRadicals(
@@ -88,10 +111,13 @@ export async function importRadicals(
   rows: Omit<RadicalInput, 'id'>[]
 ): Promise<number> {
   if (rows.length === 0) return 0;
-  const { data, error } = await client().rpc('radical_import', {
-    p_user_id: userId,
-    p_rows: rows,
-  });
-  if (error) radicalRpcError(error);
-  return Number(data) || 0;
+  try {
+    const result = await query<{ result: number | string | null }>(
+      'select public.radical_import($1::uuid, $2::jsonb) as result',
+      [userId, jsonb(rows)]
+    );
+    return Number(one(result)?.result) || 0;
+  } catch (error) {
+    radicalRpcError(error);
+  }
 }

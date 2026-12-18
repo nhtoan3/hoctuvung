@@ -66,7 +66,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 if (!SUPABASE_CONFIGURED) {
-  console.warn('[api] Thiếu SUPABASE_URL hoặc SUPABASE_ANON_KEY — API sẽ trả 503 cho dữ liệu.');
+  console.warn('[api] Thiếu SUPABASE_DB_URL — API sẽ trả 503 cho dữ liệu.');
 }
 if (!AUTH_SECRET) {
   console.warn('[api] Thiếu AUTH_SECRET ở production — đăng nhập sẽ không hoạt động.');

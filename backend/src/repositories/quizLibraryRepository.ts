@@ -6,7 +6,15 @@ import {
   QuizReadingPassage,
   QuizSet,
 } from '../types.js';
-import { client } from './client.js';
+import {
+  jsonb,
+  one,
+  pgErrorMessage,
+  pgErrorCode,
+  query,
+  toApiError,
+  withTransaction,
+} from './client.js';
 import { normalizeQuizQuestions, normalizeQuizReadingPassage } from './quizRepository.js';
 
 // ============================================================
@@ -61,10 +69,11 @@ const QUIZ_SET_COLUMNS = `${LEGACY_QUIZ_SET_COLUMNS}, questions, reading_passage
 const MISSING_SNAPSHOT_COLUMNS_MESSAGE =
   'Bảng quiz_sets chưa có cột lưu bộ câu hỏi. Hãy chạy file supabase-quiz-set-questions.sql trong Supabase SQL Editor.';
 
-function isMissingQuizSetSnapshotError(error: { message?: string; code?: string } | null): boolean {
+function isMissingQuizSetSnapshotError(error: unknown): boolean {
   if (!error) return false;
-  const message = String(error.message || '');
-  if (error.code === '42703' || error.code === 'PGRST204') return true;
+  const code = pgErrorCode(error);
+  const message = pgErrorMessage(error);
+  if (code === '42703' || code === 'PGRST204') return true;
   return (
     /questions|reading_passage|generated_model|generated_at|pool_size/i.test(message) &&
     /column|schema cache|does not exist/i.test(message)
@@ -130,57 +139,56 @@ function rowToQuizSetWithSnapshot(row: QuizSetRow): QuizSetWithSnapshot {
   };
 }
 
-function isMissingTableError(error: { message?: string; code?: string } | null): boolean {
-  if (!error) return false;
-  const message = String(error.message || '');
-  return (
-    error.code === '42P01' ||
-    error.code === '42703' ||
-    /quiz_folders|quiz_sets|quiz_set_id|reading_passage/i.test(message) &&
-      /does not exist|column|schema cache/i.test(message)
-  );
-}
-
 async function assertOwnQuizFolder(userId: string, folderId: string): Promise<void> {
-  const { data, error } = await client()
-    .from('quiz_folders')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('id', folderId)
-    .maybeSingle();
-  if (error) throw new ApiError(500, error.message);
+  let data: { id: string } | null;
+  try {
+    const rows = await query<{ id: string }>(
+      'select id from public.quiz_folders where user_id = $1::uuid and id = $2::text limit 1',
+      [userId, folderId]
+    );
+    data = one(rows);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   if (!data) throw new ApiError(404, 'Không tìm thấy folder quiz của bạn.');
 }
 
 export async function fetchQuizLibrary(
   userId: string
 ): Promise<{ folders: QuizFolder[]; sets: QuizSet[] }> {
-  const { data: folderData, error: folderError } = await client()
-    .from('quiz_folders')
-    .select('id, user_id, name, created_at')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true });
-  if (folderError) {
-    if (isMissingTableError(folderError)) throw new ApiError(500, folderError.message);
-    throw new ApiError(500, folderError.message);
+  let folderRows: QuizFolderRow[];
+  try {
+    folderRows = await query<QuizFolderRow>(
+      `select id, user_id, name, created_at from public.quiz_folders
+       where user_id = $1::uuid order by created_at asc`,
+      [userId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
   }
 
-  const querySets = (columns: string) =>
-    client()
-      .from('quiz_sets')
-      .select(columns)
-      .eq('user_id', userId)
-      .order('created_at', { ascending: true });
-  let setResult = await querySets(QUIZ_SET_COLUMNS);
-  if (setResult.error && isMissingQuizSetSnapshotError(setResult.error)) {
+  const selectSets = (columns: string) =>
+    query<QuizSetRow>(
+      `select ${columns} from public.quiz_sets where user_id = $1::uuid order by created_at asc`,
+      [userId]
+    );
+
+  let setRows: QuizSetRow[];
+  try {
+    setRows = await selectSets(QUIZ_SET_COLUMNS);
+  } catch (error) {
+    if (!isMissingQuizSetSnapshotError(error)) throw toApiError(error, 500);
     // Chưa chạy SQL lưu bộ câu hỏi: vẫn đọc được danh sách cấu hình cũ.
-    setResult = await querySets(LEGACY_QUIZ_SET_COLUMNS);
+    try {
+      setRows = await selectSets(LEGACY_QUIZ_SET_COLUMNS);
+    } catch (legacyError) {
+      throw toApiError(legacyError, 500);
+    }
   }
-  if (setResult.error) throw new ApiError(500, setResult.error.message);
 
   return {
-    folders: ((folderData || []) as QuizFolderRow[]).map(rowToQuizFolder),
-    sets: ((setResult.data || []) as unknown as QuizSetRow[]).map(rowToQuizSet),
+    folders: folderRows.map(rowToQuizFolder),
+    sets: setRows.map(rowToQuizSet),
   };
 }
 
@@ -193,52 +201,58 @@ export async function saveQuizFolder(
 
   const id = String(input.id || '').trim();
   if (id) {
-    const { data, error } = await client()
-      .from('quiz_folders')
-      .update({ name, updated_at: new Date().toISOString() })
-      .eq('user_id', userId)
-      .eq('id', id)
-      .select('id, user_id, name, created_at')
-      .maybeSingle();
-    if (error) throw new ApiError(500, error.message);
+    let data: QuizFolderRow | null;
+    try {
+      const rows = await query<QuizFolderRow>(
+        `update public.quiz_folders set name = $3::text, updated_at = $4::timestamptz
+         where user_id = $1::uuid and id = $2::text
+         returning id, user_id, name, created_at`,
+        [userId, id, name, new Date().toISOString()]
+      );
+      data = one(rows);
+    } catch (error) {
+      throw toApiError(error, 500);
+    }
     if (!data) throw new ApiError(404, 'Không tìm thấy folder quiz của bạn.');
-    return rowToQuizFolder(data as QuizFolderRow);
+    return rowToQuizFolder(data);
   }
 
   const createdAt = Date.now();
   const newId = `quiz-folder-${createdAt}-${Math.random().toString(36).slice(2, 8)}`;
-  const { data, error } = await client()
-    .from('quiz_folders')
-    .insert({
-      id: newId,
-      user_id: userId,
-      name,
-      created_at: createdAt,
-    })
-    .select('id, user_id, name, created_at')
-    .single();
-  if (error) throw new ApiError(500, error.message);
-  return rowToQuizFolder(data as QuizFolderRow);
+  try {
+    const rows = await query<QuizFolderRow>(
+      `insert into public.quiz_folders (id, user_id, name, created_at)
+       values ($1::text, $2::uuid, $3::text, $4::bigint)
+       returning id, user_id, name, created_at`,
+      [newId, userId, name, createdAt]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không lưu được folder quiz.');
+    return rowToQuizFolder(row);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 export async function deleteQuizFolder(userId: string, folderId: string): Promise<boolean> {
-  // Chủ động đưa các bài quiz trong folder về "chưa xếp folder" để không phụ
-  // thuộc hành vi FK (và vẫn đúng nếu bảng được tạo thiếu on delete set null).
-  const { error: detachError } = await client()
-    .from('quiz_sets')
-    .update({ folder_id: null, updated_at: new Date().toISOString() })
-    .eq('user_id', userId)
-    .eq('folder_id', folderId);
-  if (detachError) throw new ApiError(500, detachError.message);
-
-  const { data, error } = await client()
-    .from('quiz_folders')
-    .delete()
-    .eq('user_id', userId)
-    .eq('id', folderId)
-    .select('id');
-  if (error) throw new ApiError(500, error.message);
-  return Array.isArray(data) && data.length > 0;
+  try {
+    return await withTransaction(async (run) => {
+      // Chủ động đưa các bài quiz trong folder về "chưa xếp folder" để không phụ
+      // thuộc hành vi FK (và vẫn đúng nếu bảng được tạo thiếu on delete set null).
+      await run(
+        `update public.quiz_sets set folder_id = null, updated_at = $3::timestamptz
+         where user_id = $1::uuid and folder_id = $2::text`,
+        [userId, folderId, new Date().toISOString()]
+      );
+      const rows = await run<{ id: string }>(
+        'delete from public.quiz_folders where user_id = $1::uuid and id = $2::text returning id',
+        [userId, folderId]
+      );
+      return rows.length > 0;
+    });
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 export async function saveQuizSet(
@@ -259,82 +273,148 @@ export async function saveQuizSet(
 
   const folderId = input.folderId ? String(input.folderId).trim() : '';
   if (folderId) await assertOwnQuizFolder(userId, folderId);
-
-  const snapshotPayload: Record<string, unknown> = input.snapshot
-    ? {
-        questions: input.snapshot.questions,
-        reading_passage: input.snapshot.readingPassage,
-        generated_model: input.snapshot.generatedModel,
-        generated_at: input.snapshot.generatedAt,
-        pool_size: input.snapshot.poolSize,
-      }
-    : {};
+  const folderValue = folderId || null;
 
   const id = String(input.id || '').trim();
   if (id) {
-    const updateSet = (columns: string) =>
-      client()
-        .from('quiz_sets')
-        .update({
-          folder_id: folderId || null,
-          name,
-          types: input.types,
-          question_count: input.questionCount,
-          model: input.model,
-          ...snapshotPayload,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId)
-        .eq('id', id)
-        .select(columns)
-        .maybeSingle();
+    const updateSet = async (returningColumns: string) => {
+      const sets = [
+        'folder_id = $3::text',
+        'name = $4::text',
+        'types = $5::jsonb',
+        'question_count = $6::int',
+        'model = $7::text',
+      ];
+      const params: unknown[] = [
+        userId,
+        id,
+        folderValue,
+        name,
+        jsonb(input.types),
+        input.questionCount,
+        input.model,
+      ];
+      if (input.snapshot) {
+        sets.push(
+          'questions = $8::jsonb',
+          'reading_passage = $9::jsonb',
+          'generated_model = $10::text',
+          'generated_at = $11::timestamptz',
+          'pool_size = $12::int'
+        );
+        params.push(
+          jsonb(input.snapshot.questions),
+          jsonb(input.snapshot.readingPassage),
+          input.snapshot.generatedModel,
+          input.snapshot.generatedAt,
+          input.snapshot.poolSize
+        );
+      }
+      const updatedPlaceholder = `$${params.length + 1}::timestamptz`;
+      sets.push(`updated_at = ${updatedPlaceholder}`);
+      params.push(new Date().toISOString());
 
-    let result = await updateSet(QUIZ_SET_COLUMNS);
-    if (result.error && isMissingQuizSetSnapshotError(result.error)) {
-      if (input.snapshot) throw new ApiError(500, MISSING_SNAPSHOT_COLUMNS_MESSAGE);
-      result = await updateSet(LEGACY_QUIZ_SET_COLUMNS);
+      return query<QuizSetRow>(
+        `update public.quiz_sets set ${sets.join(', ')}
+         where user_id = $1::uuid and id = $2::text
+         returning ${returningColumns}`,
+        params
+      );
+    };
+
+    let rows: QuizSetRow[];
+    try {
+      rows = await updateSet(QUIZ_SET_COLUMNS);
+    } catch (error) {
+      if (!isMissingQuizSetSnapshotError(error)) throw toApiError(error, 500);
+      if (input.snapshot) {
+        throw new ApiError(500, MISSING_SNAPSHOT_COLUMNS_MESSAGE);
+      }
+      try {
+        rows = await updateSet(LEGACY_QUIZ_SET_COLUMNS);
+      } catch (legacyError) {
+        throw toApiError(legacyError, 500);
+      }
     }
-    const { data, error } = result;
-    if (error) throw new ApiError(500, error.message);
-    if (!data) throw new ApiError(404, 'Không tìm thấy bài quiz của bạn.');
-    return rowToQuizSet(data as unknown as QuizSetRow);
+    const row = one(rows);
+    if (!row) throw new ApiError(404, 'Không tìm thấy bài quiz của bạn.');
+    return rowToQuizSet(row);
   }
 
   const createdAt = Date.now();
   const newId = `quiz-set-${createdAt}-${Math.random().toString(36).slice(2, 8)}`;
-  const { data, error } = await client()
-    .from('quiz_sets')
-    .insert({
-      id: newId,
-      user_id: userId,
-      folder_id: folderId || null,
+  const insertSet = async () => {
+    const cols = [
+      'id',
+      'user_id',
+      'folder_id',
+      'name',
+      'types',
+      'question_count',
+      'model',
+      'created_at',
+    ];
+    const casts = ['text', 'uuid', 'text', 'text', 'jsonb', 'int', 'text', 'bigint'];
+    const params: unknown[] = [
+      newId,
+      userId,
+      folderValue,
       name,
-      types: input.types,
-      question_count: input.questionCount,
-      model: input.model,
-      ...snapshotPayload,
-      created_at: createdAt,
-    })
-    .select(QUIZ_SET_COLUMNS)
-    .single();
-  if (error) {
+      jsonb(input.types),
+      input.questionCount,
+      input.model,
+      createdAt,
+    ];
+    if (input.snapshot) {
+      cols.push(
+        'questions',
+        'reading_passage',
+        'generated_model',
+        'generated_at',
+        'pool_size'
+      );
+      casts.push('jsonb', 'jsonb', 'text', 'timestamptz', 'int');
+      params.push(
+        jsonb(input.snapshot.questions),
+        jsonb(input.snapshot.readingPassage),
+        input.snapshot.generatedModel,
+        input.snapshot.generatedAt,
+        input.snapshot.poolSize
+      );
+    }
+    const placeholders = cols.map((_, idx) => `$${idx + 1}::${casts[idx]}`);
+    return query<QuizSetRow>(
+      `insert into public.quiz_sets (${cols.join(', ')})
+       values (${placeholders.join(', ')})
+       returning ${QUIZ_SET_COLUMNS}`,
+      params
+    );
+  };
+
+  let rows: QuizSetRow[];
+  try {
+    rows = await insertSet();
+  } catch (error) {
     if (isMissingQuizSetSnapshotError(error)) {
       throw new ApiError(500, MISSING_SNAPSHOT_COLUMNS_MESSAGE);
     }
-    throw new ApiError(500, error.message);
+    throw toApiError(error, 500);
   }
-  return rowToQuizSet(data as unknown as QuizSetRow);
+  const row = one(rows);
+  if (!row) throw new ApiError(500, 'Không lưu được bài quiz.');
+  return rowToQuizSet(row);
 }
 
 export async function deleteQuizSet(userId: string, setId: string): Promise<boolean> {
-  const { data, error } = await client()
-    .from('quiz_sets')
-    .delete()
-    .eq('user_id', userId)
-    .eq('id', setId)
-    .select('id');
-  if (error) throw new ApiError(500, error.message);
-  return Array.isArray(data) && data.length > 0;
+  try {
+    const rows = await query<{ id: string }>(
+      'delete from public.quiz_sets where user_id = $1::uuid and id = $2::text returning id',
+      [userId, setId]
+    );
+    return rows.length > 0;
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /** Đọc một bài quiz kèm snapshot câu hỏi của chính user; không có trả null. */
@@ -342,21 +422,26 @@ export async function fetchQuizSetForUser(
   userId: string,
   setId: string
 ): Promise<QuizSetWithSnapshot | null> {
-  const query = (columns: string) =>
-    client()
-      .from('quiz_sets')
-      .select(columns)
-      .eq('user_id', userId)
-      .eq('id', setId)
-      .maybeSingle();
+  const selectSet = (columns: string) =>
+    query<QuizSetRow>(
+      `select ${columns} from public.quiz_sets
+       where user_id = $1::uuid and id = $2::text limit 1`,
+      [userId, setId]
+    );
 
-  let result = await query(QUIZ_SET_COLUMNS);
-  if (result.error && isMissingQuizSetSnapshotError(result.error)) {
-    result = await query(LEGACY_QUIZ_SET_COLUMNS);
+  let rows: QuizSetRow[];
+  try {
+    rows = await selectSet(QUIZ_SET_COLUMNS);
+  } catch (error) {
+    if (!isMissingQuizSetSnapshotError(error)) throw toApiError(error, 500);
+    try {
+      rows = await selectSet(LEGACY_QUIZ_SET_COLUMNS);
+    } catch (legacyError) {
+      throw toApiError(legacyError, 500);
+    }
   }
-  const { data, error } = result;
-  if (error) throw new ApiError(500, error.message);
-  return data ? rowToQuizSetWithSnapshot(data as unknown as QuizSetRow) : null;
+  const row = one(rows);
+  return row ? rowToQuizSetWithSnapshot(row) : null;
 }
 
 /** Ghi bộ câu hỏi đã soạn vào bài quiz cũ (chưa có snapshot) mà không đổi cấu hình. */
@@ -365,22 +450,31 @@ export async function saveQuizSetSnapshot(
   setId: string,
   snapshot: QuizSetSnapshot
 ): Promise<void> {
-  const { error } = await client()
-    .from('quiz_sets')
-    .update({
-      questions: snapshot.questions,
-      reading_passage: snapshot.readingPassage,
-      generated_model: snapshot.generatedModel,
-      generated_at: snapshot.generatedAt,
-      pool_size: snapshot.poolSize,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId)
-    .eq('id', setId);
-  if (error) {
+  try {
+    await query(
+      `update public.quiz_sets
+       set questions = $3::jsonb,
+           reading_passage = $4::jsonb,
+           generated_model = $5::text,
+           generated_at = $6::timestamptz,
+           pool_size = $7::int,
+           updated_at = $8::timestamptz
+       where user_id = $1::uuid and id = $2::text`,
+      [
+        userId,
+        setId,
+        jsonb(snapshot.questions),
+        jsonb(snapshot.readingPassage),
+        snapshot.generatedModel,
+        snapshot.generatedAt,
+        snapshot.poolSize,
+        new Date().toISOString(),
+      ]
+    );
+  } catch (error) {
     if (isMissingQuizSetSnapshotError(error)) {
       throw new ApiError(500, MISSING_SNAPSHOT_COLUMNS_MESSAGE);
     }
-    throw new ApiError(500, error.message);
+    throw toApiError(error, 500);
   }
 }

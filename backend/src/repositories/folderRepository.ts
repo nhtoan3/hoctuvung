@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import { LessonFolder, LessonRef } from '../types.js';
-import { client } from './client.js';
+import { one, query, toApiError, withTransaction } from './client.js';
 import { fetchReadingPassageForViewer } from './readingRepository.js';
 
 // ============================================================
@@ -28,26 +28,32 @@ function rowToLessonRef(row: LessonFolderItemRow): LessonRef {
 }
 
 export async function fetchLessonFolders(userId: string): Promise<LessonFolder[]> {
-  const { data, error } = await client()
-    .from('lesson_folders')
-    .select('id, user_id, name, created_at')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true });
-  if (error) throw new ApiError(500, error.message);
-
-  const rows = (data || []) as LessonFolderRow[];
+  let rows: LessonFolderRow[];
+  try {
+    rows = await query<LessonFolderRow>(
+      `select id, user_id, name, created_at from public.lesson_folders
+       where user_id = $1::uuid order by created_at asc`,
+      [userId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   if (rows.length === 0) return [];
 
   const folderIds = rows.map((row) => String(row.id));
-  const { data: itemData, error: itemError } = await client()
-    .from('lesson_folder_items')
-    .select('folder_id, lesson_owner_id, lesson_id')
-    .in('folder_id', folderIds)
-    .order('added_at', { ascending: true });
-  if (itemError) throw new ApiError(500, itemError.message);
+  let itemRows: LessonFolderItemRow[];
+  try {
+    itemRows = await query<LessonFolderItemRow>(
+      `select folder_id, lesson_owner_id, lesson_id from public.lesson_folder_items
+       where folder_id = any($1::text[]) order by added_at asc`,
+      [folderIds]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 
   const itemsByFolder = new Map<string, LessonRef[]>();
-  for (const row of (itemData || []) as LessonFolderItemRow[]) {
+  for (const row of itemRows) {
     const key = String(row.folder_id);
     const list = itemsByFolder.get(key) || [];
     list.push(rowToLessonRef(row));
@@ -58,18 +64,20 @@ export async function fetchLessonFolders(userId: string): Promise<LessonFolder[]
   // supabase-reading-passage-folders.sql thì bỏ qua thay vì làm hỏng
   // danh sách folder bài học.
   const passageIdsByFolder = new Map<string, string[]>();
-  const { data: passageData, error: passageError } = await client()
-    .from('reading_passage_folder_items')
-    .select('folder_id, passage_id')
-    .in('folder_id', folderIds)
-    .order('added_at', { ascending: true });
-  if (!passageError) {
-    for (const row of (passageData || []) as { folder_id: string; passage_id: string }[]) {
+  try {
+    const passageRows = await query<{ folder_id: string; passage_id: string }>(
+      `select folder_id, passage_id from public.reading_passage_folder_items
+       where folder_id = any($1::text[]) order by added_at asc`,
+      [folderIds]
+    );
+    for (const row of passageRows) {
       const key = String(row.folder_id);
       const list = passageIdsByFolder.get(key) || [];
       list.push(String(row.passage_id));
       passageIdsByFolder.set(key, list);
     }
+  } catch {
+    // Bảng chưa cài hoặc lỗi đọc: bỏ qua.
   }
 
   return rows.map((row) => ({
@@ -91,14 +99,18 @@ export async function saveLessonFolder(
 
   const id = String(input.id || '').trim();
   if (id) {
-    const { data, error } = await client()
-      .from('lesson_folders')
-      .update({ name, updated_at: new Date().toISOString() })
-      .eq('user_id', userId)
-      .eq('id', id)
-      .select('id, created_at')
-      .maybeSingle();
-    if (error) throw new ApiError(500, error.message);
+    let data: { id: string; created_at: number | string } | null;
+    try {
+      const rows = await query<{ id: string; created_at: number | string }>(
+        `update public.lesson_folders set name = $3::text, updated_at = $4::timestamptz
+         where user_id = $1::uuid and id = $2::text
+         returning id, created_at`,
+        [userId, id, name, new Date().toISOString()]
+      );
+      data = one(rows);
+    } catch (error) {
+      throw toApiError(error, 500);
+    }
     if (!data) throw new ApiError(404, 'Không tìm thấy folder của bạn.');
 
     const folders = await fetchLessonFolders(userId);
@@ -116,25 +128,28 @@ export async function saveLessonFolder(
 
   const createdAt = Date.now();
   const newId = `folder-${createdAt}-${Math.random().toString(36).slice(2, 8)}`;
-  const { error } = await client().from('lesson_folders').insert({
-    id: newId,
-    user_id: userId,
-    name,
-    created_at: createdAt,
-  });
-  if (error) throw new ApiError(500, error.message);
+  try {
+    await query(
+      `insert into public.lesson_folders (id, user_id, name, created_at)
+       values ($1::text, $2::uuid, $3::text, $4::bigint)`,
+      [newId, userId, name, createdAt]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   return { id: newId, name, createdAt, items: [], passageIds: [] };
 }
 
 export async function deleteLessonFolder(userId: string, folderId: string): Promise<boolean> {
-  const { data, error } = await client()
-    .from('lesson_folders')
-    .delete()
-    .eq('user_id', userId)
-    .eq('id', folderId)
-    .select('id');
-  if (error) throw new ApiError(500, error.message);
-  return Array.isArray(data) && data.length > 0;
+  try {
+    const rows = await query<{ id: string }>(
+      `delete from public.lesson_folders where user_id = $1::uuid and id = $2::text returning id`,
+      [userId, folderId]
+    );
+    return rows.length > 0;
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /**
@@ -146,46 +161,46 @@ export async function addLessonFolderItems(
   folderId: string,
   items: LessonRef[]
 ): Promise<void> {
-  const { data: folder, error: folderError } = await client()
-    .from('lesson_folders')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('id', folderId)
-    .maybeSingle();
-  if (folderError) throw new ApiError(500, folderError.message);
-  if (!folder) throw new ApiError(404, 'Không tìm thấy folder của bạn.');
-
-  const unique = new Map<string, LessonRef>();
-  for (const item of items) {
-    const ownerId = String(item.ownerId || '').trim();
-    const lessonId = String(item.lessonId || '').trim();
-    if (!ownerId || !lessonId) continue;
-    unique.set(`${ownerId}:${lessonId}`, { ownerId, lessonId });
-  }
-  if (unique.size === 0) return;
-
-  // Bỏ khỏi mọi folder cũ của user trước khi thêm vào folder đích.
-  for (const ref of unique.values()) {
-    const { error } = await client()
-      .from('lesson_folder_items')
-      .delete()
-      .eq('user_id', userId)
-      .eq('lesson_owner_id', ref.ownerId)
-      .eq('lesson_id', ref.lessonId);
-    if (error) throw new ApiError(500, error.message);
-  }
-
-  const { error: insertError } = await client()
-    .from('lesson_folder_items')
-    .insert(
-      [...unique.values()].map((ref) => ({
-        folder_id: folderId,
-        user_id: userId,
-        lesson_owner_id: ref.ownerId,
-        lesson_id: ref.lessonId,
-      }))
+  try {
+    const folderRows = await query<{ id: string }>(
+      'select id from public.lesson_folders where user_id = $1::uuid and id = $2::text limit 1',
+      [userId, folderId]
     );
-  if (insertError) throw new ApiError(500, insertError.message);
+    if (!one(folderRows)) throw new ApiError(404, 'Không tìm thấy folder của bạn.');
+
+    const unique = new Map<string, LessonRef>();
+    for (const item of items) {
+      const ownerId = String(item.ownerId || '').trim();
+      const lessonId = String(item.lessonId || '').trim();
+      if (!ownerId || !lessonId) continue;
+      unique.set(`${ownerId}:${lessonId}`, { ownerId, lessonId });
+    }
+    if (unique.size === 0) return;
+
+    const refs = [...unique.values()];
+    const ownerIds = refs.map((ref) => ref.ownerId);
+    const lessonIds = refs.map((ref) => ref.lessonId);
+
+    await withTransaction(async (run) => {
+      // Bỏ khỏi mọi folder cũ của user trước khi thêm vào folder đích.
+      await run(
+        `delete from public.lesson_folder_items
+         where user_id = $1::uuid
+           and (lesson_owner_id, lesson_id) in (
+             select owner_id, lesson_id from unnest($2::uuid[], $3::text[]) as t(owner_id, lesson_id)
+           )`,
+        [userId, ownerIds, lessonIds]
+      );
+      await run(
+        `insert into public.lesson_folder_items (folder_id, user_id, lesson_owner_id, lesson_id)
+         select $1::text, $2::uuid, t.owner_id, t.lesson_id
+         from unnest($3::uuid[], $4::text[]) as t(owner_id, lesson_id)`,
+        [folderId, userId, ownerIds, lessonIds]
+      );
+    });
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 export async function removeLessonFolderItem(
@@ -193,14 +208,16 @@ export async function removeLessonFolderItem(
   folderId: string,
   item: LessonRef
 ): Promise<void> {
-  const { error } = await client()
-    .from('lesson_folder_items')
-    .delete()
-    .eq('folder_id', folderId)
-    .eq('user_id', userId)
-    .eq('lesson_owner_id', item.ownerId)
-    .eq('lesson_id', item.lessonId);
-  if (error) throw new ApiError(500, error.message);
+  try {
+    await query(
+      `delete from public.lesson_folder_items
+       where folder_id = $1::text and user_id = $2::uuid
+         and lesson_owner_id = $3::uuid and lesson_id = $4::text`,
+      [folderId, userId, item.ownerId, item.lessonId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 // ============================================================
@@ -209,13 +226,16 @@ export async function removeLessonFolderItem(
 
 /** Kiểm tra folder thuộc về user; dùng để chặn trước khi tốn lượt gọi AI. */
 export async function assertOwnLessonFolder(userId: string, folderId: string): Promise<void> {
-  const { data, error } = await client()
-    .from('lesson_folders')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('id', folderId)
-    .maybeSingle();
-  if (error) throw new ApiError(500, error.message);
+  let data: { id: string } | null;
+  try {
+    const rows = await query<{ id: string }>(
+      'select id from public.lesson_folders where user_id = $1::uuid and id = $2::text limit 1',
+      [userId, folderId]
+    );
+    data = one(rows);
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
   if (!data) throw new ApiError(404, 'Không tìm thấy folder của bạn.');
 }
 
@@ -236,17 +256,21 @@ export async function attachReadingPassageToFolder(
     await fetchReadingPassageForViewer(passageId, userId);
   }
 
-  const { error: deleteError } = await client()
-    .from('reading_passage_folder_items')
-    .delete()
-    .eq('user_id', userId)
-    .eq('passage_id', passageId);
-  if (deleteError) throw new ApiError(500, deleteError.message);
-
-  const { error: insertError } = await client()
-    .from('reading_passage_folder_items')
-    .insert({ user_id: userId, folder_id: folderId, passage_id: passageId });
-  if (insertError) throw new ApiError(500, insertError.message);
+  try {
+    await withTransaction(async (run) => {
+      await run(
+        'delete from public.reading_passage_folder_items where user_id = $1::uuid and passage_id = $2::uuid',
+        [userId, passageId]
+      );
+      await run(
+        `insert into public.reading_passage_folder_items (user_id, folder_id, passage_id)
+         values ($1::uuid, $2::text, $3::uuid)`,
+        [userId, folderId, passageId]
+      );
+    });
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }
 
 /** Bỏ một đoạn văn khỏi folder (đoạn văn vẫn giữ nguyên ở lịch sử đoạn văn). */
@@ -255,11 +279,13 @@ export async function removeReadingPassageFromFolder(
   folderId: string,
   passageId: string
 ): Promise<void> {
-  const { error } = await client()
-    .from('reading_passage_folder_items')
-    .delete()
-    .eq('folder_id', folderId)
-    .eq('user_id', userId)
-    .eq('passage_id', passageId);
-  if (error) throw new ApiError(500, error.message);
+  try {
+    await query(
+      `delete from public.reading_passage_folder_items
+       where folder_id = $1::text and user_id = $2::uuid and passage_id = $3::uuid`,
+      [folderId, userId, passageId]
+    );
+  } catch (error) {
+    throw toApiError(error, 500);
+  }
 }

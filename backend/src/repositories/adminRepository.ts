@@ -5,7 +5,13 @@ import {
   AdminStatsPoint,
   ManagedUser,
 } from '../types.js';
-import { asRecord, client, firstRow } from './client.js';
+import {
+  asRecord,
+  one,
+  pgErrorMessage,
+  pgErrorCode,
+  query,
+} from './client.js';
 
 // ============================================================
 // Admin users — RPC tự kiểm tra p_user_id là admin
@@ -33,12 +39,14 @@ function rowToManagedUser(row: ManagedUserRow): ManagedUser {
   };
 }
 
-function adminUserRpcError(error: { message?: string }): never {
-  const message = String(error.message || 'Không lưu được tài khoản.');
-  if (/forbidden|42501/i.test(message)) {
+function adminUserRpcError(error: unknown): never {
+  if (error instanceof ApiError) throw error;
+  const code = pgErrorCode(error);
+  const message = pgErrorMessage(error) || 'Không lưu được tài khoản.';
+  if (code === '42501' || /forbidden|42501/i.test(message)) {
     throw new ApiError(403, 'Chỉ admin mới được quản lý tài khoản.');
   }
-  if (/duplicate key|unique constraint/i.test(message)) {
+  if (code === '23505' || /duplicate key|unique constraint/i.test(message)) {
     throw new ApiError(400, 'Tên đăng nhập đã tồn tại.');
   }
   throw new ApiError(400, message);
@@ -54,37 +62,52 @@ export interface ManagedUserInput {
 }
 
 export async function fetchManagedUsers(userId: string): Promise<ManagedUser[]> {
-  const { data, error } = await client().rpc('admin_list_users', { p_user_id: userId });
-  if (error) adminUserRpcError(error);
-  return ((data || []) as ManagedUserRow[]).map(rowToManagedUser);
+  try {
+    const rows = await query<ManagedUserRow>(
+      'select id, username, email, role, is_active, created_at, updated_at from public.admin_list_users($1::uuid)',
+      [userId]
+    );
+    return rows.map(rowToManagedUser);
+  } catch (error) {
+    adminUserRpcError(error);
+  }
 }
 
 export async function saveManagedUser(
   userId: string,
   input: ManagedUserInput
 ): Promise<ManagedUser> {
-  const { data, error } = await client().rpc('admin_save_user', {
-    p_user_id: userId,
-    p_id: input.id || null,
-    p_username: input.username,
-    p_password: input.password,
-    p_email: input.email,
-    p_role: input.role,
-    p_is_active: input.isActive,
-  });
-  if (error) adminUserRpcError(error);
-  const row = firstRow(data) as ManagedUserRow | null;
-  if (!row) throw new ApiError(500, 'Không lưu được tài khoản.');
-  return rowToManagedUser(row);
+  try {
+    const rows = await query<ManagedUserRow>(
+      'select id, username, email, role, is_active, created_at, updated_at from public.admin_save_user($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::boolean)',
+      [
+        userId,
+        input.id || null,
+        input.username,
+        input.password,
+        input.email,
+        input.role,
+        input.isActive,
+      ]
+    );
+    const row = one(rows);
+    if (!row) throw new ApiError(500, 'Không lưu được tài khoản.');
+    return rowToManagedUser(row);
+  } catch (error) {
+    adminUserRpcError(error);
+  }
 }
 
 export async function deleteManagedUser(userId: string, id: string): Promise<boolean> {
-  const { data, error } = await client().rpc('admin_delete_user', {
-    p_user_id: userId,
-    p_id: id,
-  });
-  if (error) adminUserRpcError(error);
-  return Boolean(data);
+  try {
+    const rows = await query<{ result: boolean | null }>(
+      'select public.admin_delete_user($1::uuid, $2::uuid) as result',
+      [userId, id]
+    );
+    return Boolean(one(rows)?.result);
+  } catch (error) {
+    adminUserRpcError(error);
+  }
 }
 
 // ============================================================
@@ -92,15 +115,22 @@ export async function deleteManagedUser(userId: string, id: string): Promise<boo
 // ============================================================
 
 export async function fetchAdminOverview(userId: string): Promise<AdminOverview> {
-  const { data, error } = await client().rpc('admin_overview', { p_user_id: userId });
-  if (error) throw new ApiError(403, error.message);
-  const row = asRecord(firstRow(data));
-  return {
-    totalUsers: Number(row.total_users ?? 0),
-    totalLessons: Number(row.total_lessons ?? 0),
-    publicLessons: Number(row.public_lessons ?? 0),
-    lessonsThisMonth: Number(row.lessons_this_month ?? 0),
-  };
+  try {
+    const rows = await query<Record<string, unknown>>(
+      'select * from public.admin_overview($1::uuid)',
+      [userId]
+    );
+    const row = asRecord(one(rows));
+    return {
+      totalUsers: Number(row.total_users ?? 0),
+      totalLessons: Number(row.total_lessons ?? 0),
+      publicLessons: Number(row.public_lessons ?? 0),
+      lessonsThisMonth: Number(row.lessons_this_month ?? 0),
+    };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(403, pgErrorMessage(error));
+  }
 }
 
 export async function fetchAdminLessonStats(
@@ -109,19 +139,21 @@ export async function fetchAdminLessonStats(
   to: string,
   period: 'day' | 'week' | 'month'
 ): Promise<AdminStatsPoint[]> {
-  const { data, error } = await client().rpc('admin_lesson_stats', {
-    p_user_id: userId,
-    p_from: from || null,
-    p_to: to || null,
-    p_period: period,
-  });
-  if (error) throw new ApiError(403, error.message);
-  return ((data || []) as Record<string, unknown>[]).map((row) => ({
-    periodStart: String(row.period_start ?? ''),
-    lessons: Number(row.lessons ?? 0),
-    publicLessons: Number(row.public_lessons ?? 0),
-    users: Number(row.users ?? 0),
-  }));
+  try {
+    const rows = await query<Record<string, unknown>>(
+      'select * from public.admin_lesson_stats($1::uuid, $2::date, $3::date, $4::text)',
+      [userId, from || null, to || null, period]
+    );
+    return rows.map((row) => ({
+      periodStart: String(row.period_start ?? ''),
+      lessons: Number(row.lessons ?? 0),
+      publicLessons: Number(row.public_lessons ?? 0),
+      users: Number(row.users ?? 0),
+    }));
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(403, pgErrorMessage(error));
+  }
 }
 
 export async function fetchAdminLessonReport(
@@ -131,22 +163,23 @@ export async function fetchAdminLessonReport(
   limit: number,
   offset: number
 ): Promise<AdminReportRow[]> {
-  const { data, error } = await client().rpc('admin_lesson_report', {
-    p_user_id: userId,
-    p_from: from || null,
-    p_to: to || null,
-    p_limit: limit,
-    p_offset: offset,
-  });
-  if (error) throw new ApiError(403, error.message);
-  return ((data || []) as Record<string, unknown>[]).map((row) => ({
-    username: String(row.username ?? ''),
-    email: String(row.email ?? ''),
-    lessonId: String(row.lesson_id ?? ''),
-    lessonName: String(row.lesson_name ?? ''),
-    createdOn: String(row.created_on ?? ''),
-    isPublic: Boolean(row.is_public),
-    itemCount: Number(row.item_count ?? 0),
-    totalCount: Number(row.total_count ?? 0),
-  }));
+  try {
+    const rows = await query<Record<string, unknown>>(
+      'select * from public.admin_lesson_report($1::uuid, $2::date, $3::date, $4::int, $5::int)',
+      [userId, from || null, to || null, limit, offset]
+    );
+    return rows.map((row) => ({
+      username: String(row.username ?? ''),
+      email: String(row.email ?? ''),
+      lessonId: String(row.lesson_id ?? ''),
+      lessonName: String(row.lesson_name ?? ''),
+      createdOn: String(row.created_on ?? ''),
+      isPublic: Boolean(row.is_public),
+      itemCount: Number(row.item_count ?? 0),
+      totalCount: Number(row.total_count ?? 0),
+    }));
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(403, pgErrorMessage(error));
+  }
 }
