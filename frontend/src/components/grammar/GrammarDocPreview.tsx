@@ -1,12 +1,14 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GrammarDoc, GrammarDocNode, GrammarMarkType } from '../../types';
 import {
   DEFAULT_GRAMMAR_PAGE_SIZE,
-  GRAMMAR_PAGE_SIZE_OPTIONS,
+  ZOOMED_GRAMMAR_PAGE_SIZE,
   grammarDocBlocks,
 } from '../../utils/grammarDocText';
 import { usePagination } from '../../utils/usePagination';
-import { TablePagination } from '../TablePagination';
+import { AppButton } from '../../ui/AppButton';
+import { GrammarPagination } from './GrammarPagination';
 
 /** Thứ tự mark cố định, khớp `MARK_ORDER` trong `utils/grammarHtml.ts`. */
 const MARK_ORDER: readonly GrammarMarkType[] = ['bold', 'italic', 'underline', 'strike', 'code'];
@@ -156,30 +158,89 @@ interface GrammarDocPreviewProps {
  */
 export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => {
   const blocks = useMemo(() => grammarDocBlocks(doc), [doc]);
-  const { page, setPage, pageSize, setPageSize, pageItems } = usePagination(blocks, {
-    initialPageSize: DEFAULT_GRAMMAR_PAGE_SIZE,
-    resetKey: doc,
-  });
+  const { page, setPage, pageSize, setPageSize, totalPages, pageItems } = usePagination(
+    blocks,
+    {
+      initialPageSize: DEFAULT_GRAMMAR_PAGE_SIZE,
+      resetKey: doc,
+    },
+  );
+  const [zoomed, setZoomed] = useState(false);
+
+  // Phóng to trang: 20 đoạn/trang; thu nhỏ: 15 đoạn/trang (hook tự về trang 1).
+  useEffect(() => {
+    setPageSize(zoomed ? ZOOMED_GRAMMAR_PAGE_SIZE : DEFAULT_GRAMMAR_PAGE_SIZE);
+  }, [zoomed, setPageSize]);
+
+  // Khoá cuộn nền khi mở toàn màn hình.
+  useEffect(() => {
+    if (!zoomed) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [zoomed]);
+
+  // Esc để thoát toàn màn hình.
+  useEffect(() => {
+    if (!zoomed) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomed(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [zoomed]);
 
   if (!doc || doc.type !== 'doc' || !Array.isArray(doc.content)) return null;
 
-  return (
-    <div className="grammar-doc-preview-wrap">
+  const toggleZoom = () => setZoomed((v) => !v);
+
+  const content = (
+    <>
       <div className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
         {renderBlocks(pageItems, `g-${page}-${pageSize}`)}
       </div>
-      {blocks.length > 1 && (
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          total={blocks.length}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-          pageSizeOptions={GRAMMAR_PAGE_SIZE_OPTIONS}
-          itemLabel="đoạn"
-          pageSizeLabel="Số đoạn:"
-          pageSizeAriaLabel="Số đoạn mỗi trang"
-        />
+      <GrammarPagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        zoomed={zoomed}
+        onToggleZoom={toggleZoom}
+      />
+    </>
+  );
+
+  if (!zoomed) {
+    return <div className="grammar-doc-preview-wrap">{content}</div>;
+  }
+
+  return (
+    <div className="grammar-doc-preview-wrap">
+      {createPortal(
+        <div
+          className="grammar-fullscreen"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Nội dung ngữ pháp toàn màn hình"
+        >
+          <div className="grammar-fullscreen-inner">
+            <div className="grammar-fullscreen-head">
+              <span className="grammar-fullscreen-title">📝 Nội dung ngữ pháp</span>
+              <AppButton
+                className="btn grammar-fullscreen-collapse"
+                type="button"
+                size="small"
+                onClick={toggleZoom}
+                title="Thoát toàn màn hình"
+              >
+                ⤡ Thu nhỏ
+              </AppButton>
+            </div>
+            {content}
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

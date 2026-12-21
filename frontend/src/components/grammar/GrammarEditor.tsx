@@ -1,4 +1,5 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
   BlockQuote,
@@ -22,15 +23,15 @@ import { EMPTY_GRAMMAR_DOC, GrammarDoc, GrammarDocNode } from '../../types';
 import { grammarDocToHtml, htmlToGrammarDoc } from '../../utils/grammarHtml';
 import {
   DEFAULT_GRAMMAR_PAGE_SIZE,
-  GRAMMAR_PAGE_SIZE_OPTIONS,
   MAX_GRAMMAR_DOC_CHARS,
+  ZOOMED_GRAMMAR_PAGE_SIZE,
   grammarDocBlocks,
   grammarPageDoc,
   grammarPageInfo,
 } from '../../utils/grammarDocText';
 import { AppButton } from '../../ui/AppButton';
 import { ConfirmModal } from '../ConfirmModal';
-import { TablePagination } from '../TablePagination';
+import { GrammarPagination } from './GrammarPagination';
 
 interface GrammarEditorProps {
   /** Document đang lưu; component chỉ đọc một lần lúc mount (đổi bài dùng `key`). */
@@ -160,6 +161,10 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
   const [totalBlocks, setTotalBlocks] = useState(initial.blocks.length);
   const [editorHtml, setEditorHtml] = useState(initial.html);
   const [editorSeq, setEditorSeq] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+
+  /** Instance CKEditor hiện tại (để đọc dữ liệu mới nhất trước khi remount đổi trang/zoom). */
+  const editorRef = useRef<{ getData: () => string } | null>(null);
 
   /** Document hợp lệ mới nhất trong editor, chờ người dùng bấm Lưu. */
   const latestRef = useRef<GrammarDoc | null>(null);
@@ -193,6 +198,62 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
     setEditorSeq((n) => n + 1);
   }, []);
 
+  /** Ghép block của trang hiện tại (HTML editor) vào toàn bộ document trong `blocksRef`. */
+  const applyPageHtml = useCallback((html: string): GrammarDocNode[] => {
+    const pageBlocks = grammarDocBlocks(htmlToGrammarDoc(html));
+    const blocks = blocksRef.current;
+    const info = grammarPageInfo(blocks.length, pageRef.current, pageSizeRef.current);
+    const replaceCount = pageBlockCountRef.current;
+    const nextBlocks = [
+      ...blocks.slice(0, info.start),
+      ...pageBlocks,
+      ...blocks.slice(info.start + replaceCount),
+    ];
+    blocksRef.current = nextBlocks;
+    pageBlockCountRef.current = pageBlocks.length;
+    setTotalBlocks(nextBlocks.length);
+
+    setTextLength(countText(nextBlocks));
+    const next: GrammarDoc = { type: 'doc', content: nextBlocks };
+    const json = JSON.stringify(next);
+    const over = json.length > MAX_GRAMMAR_DOC_CHARS;
+    setTooLarge(over);
+    latestRef.current = next;
+    setDirty(!over && json !== committedRef.current);
+    setSavedNotice(false);
+    return nextBlocks;
+  }, []);
+
+  /** Bật/tắt phóng to trang: lưu dữ liệu trang hiện tại rồi nạp lại trang 1 với cỡ 15/20 đoạn. */
+  const toggleZoom = useCallback(() => {
+    if (readOnlyRef.current) return;
+    const editor = editorRef.current;
+    if (editor) applyPageHtml(editor.getData());
+    const nextZoomed = !zoomed;
+    loadPage(1, nextZoomed ? ZOOMED_GRAMMAR_PAGE_SIZE : DEFAULT_GRAMMAR_PAGE_SIZE);
+    setZoomed(nextZoomed);
+  }, [zoomed, applyPageHtml, loadPage]);
+
+  // Khoá cuộn nền khi phóng to toàn màn hình.
+  useEffect(() => {
+    if (!zoomed) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [zoomed]);
+
+  // Esc để thoát toàn màn hình (bỏ qua khi ConfirmModal đang mở).
+  useEffect(() => {
+    if (!zoomed) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !confirmCancelOpen) toggleZoom();
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [zoomed, confirmCancelOpen, toggleZoom]);
+
   const handleSave = useCallback(() => {
     if (readOnlyRef.current) return;
     const next = latestRef.current;
@@ -221,8 +282,7 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
 
   const isEmpty = textLength === 0;
 
-  return (
-    <>
+  const editorSection = (
     <section
       className={readOnly ? 'grammar-editor grammar-editor--readonly' : 'grammar-editor'}
       aria-label="Bài học ngữ pháp"
@@ -245,32 +305,13 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
             config={EDITOR_CONFIG}
             disabled={readOnly}
             onReady={(editor) => {
+              editorRef.current = editor;
               const editable = editor.ui.view.editable?.element;
               editable?.setAttribute('aria-label', 'Nội dung ngữ pháp');
             }}
             onChange={(_event, editor) => {
               if (readOnlyRef.current) return;
-              const pageBlocks = grammarDocBlocks(htmlToGrammarDoc(editor.getData()));
-              const blocks = blocksRef.current;
-              const info = grammarPageInfo(blocks.length, pageRef.current, pageSizeRef.current);
-              const replaceCount = pageBlockCountRef.current;
-              const nextBlocks = [
-                ...blocks.slice(0, info.start),
-                ...pageBlocks,
-                ...blocks.slice(info.start + replaceCount),
-              ];
-              blocksRef.current = nextBlocks;
-              pageBlockCountRef.current = pageBlocks.length;
-              setTotalBlocks(nextBlocks.length);
-
-              setTextLength(countText(nextBlocks));
-              const next: GrammarDoc = { type: 'doc', content: nextBlocks };
-              const json = JSON.stringify(next);
-              const over = json.length > MAX_GRAMMAR_DOC_CHARS;
-              setTooLarge(over);
-              latestRef.current = next;
-              setDirty(!over && json !== committedRef.current);
-              setSavedNotice(false);
+              const nextBlocks = applyPageHtml(editor.getData());
 
               // Xoá bớt đoạn làm trang hiện tại vượt quá trang cuối → nạp trang cuối hợp lệ.
               if (pageSizeRef.current > 0) {
@@ -292,21 +333,15 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
         </div>
       )}
 
-      {totalBlocks > 1 && (
-        <div className="grammar-editor-pagination">
-          <TablePagination
-            page={page}
-            pageSize={pageSize}
-            total={totalBlocks}
-            onPageChange={(next) => loadPage(next, pageSizeRef.current)}
-            onPageSizeChange={(nextSize) => loadPage(1, nextSize)}
-            pageSizeOptions={GRAMMAR_PAGE_SIZE_OPTIONS}
-            itemLabel="đoạn"
-            pageSizeLabel="Số đoạn:"
-            pageSizeAriaLabel="Số đoạn mỗi trang"
-          />
-        </div>
-      )}
+      <div className="grammar-editor-pagination">
+        <GrammarPagination
+          page={page}
+          totalPages={grammarPageInfo(totalBlocks, page, pageSize).totalPages}
+          onPageChange={(next) => loadPage(next, pageSizeRef.current)}
+          zoomed={zoomed}
+          onToggleZoom={readOnly ? undefined : toggleZoom}
+        />
+      </div>
 
       {editorError && (
         <div className="grammar-editor-warning" role="alert">
@@ -356,19 +391,52 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
         </div>
       )}
     </section>
+  );
 
-    {confirmCancelOpen && (
-      <ConfirmModal
-        isOpen
-        title="Bỏ thay đổi chưa lưu?"
-        message="Nội dung bạn vừa sửa sẽ không được lưu."
-        confirmLabel="Bỏ thay đổi"
-        cancelLabel="Tiếp tục sửa"
-        danger
-        onConfirm={handleConfirmCancel}
-        onCancel={() => setConfirmCancelOpen(false)}
-      />
-    )}
+  return (
+    <>
+      {zoomed ? (
+        createPortal(
+          <div
+            className="grammar-fullscreen grammar-fullscreen--editor"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Soạn thảo ngữ pháp toàn màn hình"
+          >
+            <div className="grammar-fullscreen-inner">
+              <div className="grammar-fullscreen-head">
+                <span className="grammar-fullscreen-title">📝 Soạn bài ngữ pháp</span>
+                <AppButton
+                  className="btn grammar-fullscreen-collapse"
+                  type="button"
+                  size="small"
+                  onClick={toggleZoom}
+                  title="Thoát toàn màn hình"
+                >
+                  ⤡ Thu nhỏ
+                </AppButton>
+              </div>
+              {editorSection}
+            </div>
+          </div>,
+          document.body,
+        )
+      ) : (
+        editorSection
+      )}
+
+      {confirmCancelOpen && (
+        <ConfirmModal
+          isOpen
+          title="Bỏ thay đổi chưa lưu?"
+          message="Nội dung bạn vừa sửa sẽ không được lưu."
+          confirmLabel="Bỏ thay đổi"
+          cancelLabel="Tiếp tục sửa"
+          danger
+          onConfirm={handleConfirmCancel}
+          onCancel={() => setConfirmCancelOpen(false)}
+        />
+      )}
     </>
   );
 };

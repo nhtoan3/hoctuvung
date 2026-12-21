@@ -3,11 +3,31 @@ import { EMPTY_GRAMMAR_DOC, GrammarDoc, GrammarDocNode } from '../types';
 /** Giới hạn độ dài JSON của document (ký tự), khớp backend/src/domain/grammarDoc.ts. */
 export const MAX_GRAMMAR_DOC_CHARS = 100_000;
 
-/** Số đoạn mỗi trang mặc định của nội dung bài Ngữ pháp (khớp `usePagination`). */
-export const DEFAULT_GRAMMAR_PAGE_SIZE = 10;
+/** Số đoạn mỗi trang mặc định của nội dung bài Ngữ pháp. */
+export const DEFAULT_GRAMMAR_PAGE_SIZE = 15;
 
-/** Lựa chọn số đoạn mỗi trang trong `TablePagination` (0 = tất cả). */
-export const GRAMMAR_PAGE_SIZE_OPTIONS = [5, 10, 15, 20, 0];
+/** Số đoạn mỗi trang khi bật phóng to trang (toàn màn hình). */
+export const ZOOMED_GRAMMAR_PAGE_SIZE = 20;
+
+/** Danh sách trang kiểu Word: `1, 2, … n`, rút gọn bằng `'ellipsis'` khi nhiều trang. */
+export function buildGrammarPageList(
+  currentPage: number,
+  totalPages: number,
+): Array<number | 'ellipsis'> {
+  const total = Math.max(1, totalPages);
+  const current = Math.min(Math.max(1, currentPage), total);
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+  if (left > 2) pages.push('ellipsis');
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
 
 /**
  * Trích văn bản thuần từ document để cập nhật trích đoạn ở danh sách ngay
