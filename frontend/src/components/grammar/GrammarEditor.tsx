@@ -22,16 +22,15 @@ import viTranslations from 'ckeditor5/translations/vi.js';
 import { EMPTY_GRAMMAR_DOC, GrammarDoc, GrammarDocNode } from '../../types';
 import { grammarDocToHtml, htmlToGrammarDoc } from '../../utils/grammarHtml';
 import {
-  DEFAULT_GRAMMAR_PAGE_SIZE,
+  DEFAULT_GRAMMAR_CHUNK_SIZE,
   MAX_GRAMMAR_DOC_CHARS,
-  ZOOMED_GRAMMAR_PAGE_SIZE,
+  ZOOMED_GRAMMAR_CHUNK_SIZE,
   grammarDocBlocks,
   grammarPageDoc,
-  grammarPageInfo,
 } from '../../utils/grammarDocText';
 import { AppButton } from '../../ui/AppButton';
 import { ConfirmModal } from '../ConfirmModal';
-import { GrammarPagination } from './GrammarPagination';
+import { GrammarLoadMore } from './GrammarLoadMore';
 
 interface GrammarEditorProps {
   /** Document đang lưu; component chỉ đọc một lần lúc mount (đổi bài dùng `key`). */
@@ -100,6 +99,35 @@ const EDITOR_CONFIG: EditorConfig = {
   },
 };
 
+type GrammarEditorInstance = {
+  getData: () => string;
+  data: {
+    processor: { toView: (html: string) => unknown };
+    toModel: (view: unknown) => unknown;
+  };
+  model: {
+    document: { getRoot: () => unknown };
+    change: (
+      callback: (writer: {
+        insert: (item: unknown, position: unknown) => void;
+        createPositionAt: (element: unknown, offset: number | string) => unknown;
+      }) => void,
+    ) => void;
+  };
+};
+
+/** Nối HTML các đoạn mới vào cuối tài liệu CKEditor mà không remount (giữ con trỏ/nội dung đã sửa). */
+function appendBlocksToEditor(editor: GrammarEditorInstance, chunkBlocks: GrammarDocNode[]): void {
+  const html = grammarDocToHtml(grammarPageDoc(chunkBlocks, 0, chunkBlocks.length));
+  editor.model.change((writer) => {
+    const viewFragment = editor.data.processor.toView(html);
+    const modelFragment = editor.data.toModel(viewFragment);
+    const root = editor.model.document.getRoot();
+    if (!root) return;
+    writer.insert(modelFragment, writer.createPositionAt(root, 'end'));
+  });
+}
+
 function pickInitialDoc(doc: GrammarDoc | undefined): GrammarDoc {
   if (doc && doc.type === 'doc' && Array.isArray(doc.content)) return doc;
   return EMPTY_GRAMMAR_DOC;
@@ -134,17 +162,17 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
     doc: GrammarDoc;
     html: string;
     blocks: GrammarDocNode[];
-    sliceCount: number;
+    loadedCount: number;
   } | null>(null);
   if (!initialRef.current) {
     const initialDoc = pickInitialDoc(doc);
     const blocks = grammarDocBlocks(initialDoc);
-    const info = grammarPageInfo(blocks.length, 1, DEFAULT_GRAMMAR_PAGE_SIZE);
+    const loadedCount = Math.min(blocks.length, DEFAULT_GRAMMAR_CHUNK_SIZE);
     initialRef.current = {
       doc: initialDoc,
       blocks,
-      sliceCount: info.end - info.start,
-      html: grammarDocToHtml(grammarPageDoc(blocks, info.start, info.end)),
+      loadedCount,
+      html: grammarDocToHtml(grammarPageDoc(blocks, 0, loadedCount)),
     };
   }
   const initial = initialRef.current;
@@ -155,27 +183,32 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
   const [savedNotice, setSavedNotice] = useState(false);
   const [editorError, setEditorError] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
-  /** Trang nội dung đang sửa (đơn vị: block cấp cao nhất của document). */
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_GRAMMAR_PAGE_SIZE);
+  /** Số đoạn đã nạp vào CKEditor (ban đầu 15; các lô sau nối thêm 15/20). */
+  const [loadedCount, setLoadedCount] = useState(initial.loadedCount);
   const [totalBlocks, setTotalBlocks] = useState(initial.blocks.length);
   const [editorHtml, setEditorHtml] = useState(initial.html);
   const [editorSeq, setEditorSeq] = useState(0);
   const [zoomed, setZoomed] = useState(false);
 
-  /** Instance CKEditor hiện tại (để đọc dữ liệu mới nhất trước khi remount đổi trang/zoom). */
-  const editorRef = useRef<{ getData: () => string } | null>(null);
+  const chunkSize = zoomed ? ZOOMED_GRAMMAR_CHUNK_SIZE : DEFAULT_GRAMMAR_CHUNK_SIZE;
+  const hasMore = totalBlocks > loadedCount;
+
+  /** Instance CKEditor hiện tại (để đọc/chèn dữ liệu trước khi remount khi zoom). */
+  const editorRef = useRef<GrammarEditorInstance | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
   /** Document hợp lệ mới nhất trong editor, chờ người dùng bấm Lưu. */
   const latestRef = useRef<GrammarDoc | null>(null);
   /** JSON của document cuối cùng đã đồng bộ với cha. */
   const committedRef = useRef(JSON.stringify(initial.doc));
-  /** Toàn bộ block của document (ghép thay đổi của từng trang). */
+  /** Toàn bộ block của document (đã nạp + phần chưa nạp). */
   const blocksRef = useRef<GrammarDocNode[]>(initial.blocks);
-  /** Số block đang nạp trong CKEditor cho trang hiện tại. */
-  const pageBlockCountRef = useRef(initial.sliceCount);
-  const pageRef = useRef(1);
-  const pageSizeRef = useRef(DEFAULT_GRAMMAR_PAGE_SIZE);
+  /** Phần đoạn chưa nạp vào CKEditor (sẽ nối thêm khi cuộn gần cuối). */
+  const remainingRef = useRef<GrammarDocNode[]>(initial.blocks.slice(initial.loadedCount));
+  const loadedCountRef = useRef(initial.loadedCount);
+  /** Đang chèn chương trình lô đoạn mới → bỏ qua onChange do CKEditor bắn ra. */
+  const insertingRef = useRef(false);
 
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -184,33 +217,13 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
 
-  /** Nạp một trang từ `blocksRef` vào CKEditor (remount qua `editorSeq`). */
-  const loadPage = useCallback((nextPage: number, nextSize: number) => {
-    const blocks = blocksRef.current;
-    const info = grammarPageInfo(blocks.length, nextPage, nextSize);
-    pageBlockCountRef.current = info.end - info.start;
-    pageRef.current = info.currentPage;
-    pageSizeRef.current = nextSize;
-    setPage(info.currentPage);
-    setPageSize(nextSize);
-    setTotalBlocks(blocks.length);
-    setEditorHtml(grammarDocToHtml(grammarPageDoc(blocks, info.start, info.end)));
-    setEditorSeq((n) => n + 1);
-  }, []);
-
-  /** Ghép block của trang hiện tại (HTML editor) vào toàn bộ document trong `blocksRef`. */
-  const applyPageHtml = useCallback((html: string): GrammarDocNode[] => {
-    const pageBlocks = grammarDocBlocks(htmlToGrammarDoc(html));
-    const blocks = blocksRef.current;
-    const info = grammarPageInfo(blocks.length, pageRef.current, pageSizeRef.current);
-    const replaceCount = pageBlockCountRef.current;
-    const nextBlocks = [
-      ...blocks.slice(0, info.start),
-      ...pageBlocks,
-      ...blocks.slice(info.start + replaceCount),
-    ];
+  /** Ghép block của phần đã nạp (HTML editor) với phần chưa nạp thành toàn bộ document. */
+  const applyEditorHtml = useCallback((html: string) => {
+    const editorBlocks = grammarDocBlocks(htmlToGrammarDoc(html));
+    const nextBlocks = [...editorBlocks, ...remainingRef.current];
     blocksRef.current = nextBlocks;
-    pageBlockCountRef.current = pageBlocks.length;
+    loadedCountRef.current = editorBlocks.length;
+    setLoadedCount(editorBlocks.length);
     setTotalBlocks(nextBlocks.length);
 
     setTextLength(countText(nextBlocks));
@@ -221,18 +234,49 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
     latestRef.current = next;
     setDirty(!over && json !== committedRef.current);
     setSavedNotice(false);
-    return nextBlocks;
   }, []);
 
-  /** Bật/tắt phóng to trang: lưu dữ liệu trang hiện tại rồi nạp lại trang 1 với cỡ 15/20 đoạn. */
+  /** Nối lô đoạn kế tiếp (15/20) vào cuối CKEditor và cập nhật phần còn lại. */
+  const appendNextChunk = useCallback(() => {
+    if (readOnlyRef.current || insertingRef.current) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    const chunk = remainingRef.current.slice(0, chunkSize);
+    if (!chunk.length) return;
+
+    insertingRef.current = true;
+    try {
+      appendBlocksToEditor(editor, chunk);
+    } finally {
+      insertingRef.current = false;
+    }
+
+    remainingRef.current = remainingRef.current.slice(chunk.length);
+    const editorBlocks = grammarDocBlocks(htmlToGrammarDoc(editor.getData()));
+    const nextBlocks = [...editorBlocks, ...remainingRef.current];
+    blocksRef.current = nextBlocks;
+    loadedCountRef.current = editorBlocks.length;
+    setLoadedCount(editorBlocks.length);
+    setTotalBlocks(nextBlocks.length);
+  }, [chunkSize]);
+
+  /** Bật/tắt phóng to toàn màn hình: giữ dữ liệu đã sửa, remount CKEditor với phần đã nạp. */
   const toggleZoom = useCallback(() => {
     if (readOnlyRef.current) return;
     const editor = editorRef.current;
-    if (editor) applyPageHtml(editor.getData());
-    const nextZoomed = !zoomed;
-    loadPage(1, nextZoomed ? ZOOMED_GRAMMAR_PAGE_SIZE : DEFAULT_GRAMMAR_PAGE_SIZE);
-    setZoomed(nextZoomed);
-  }, [zoomed, applyPageHtml, loadPage]);
+    let loadedHtml = editorHtml;
+    if (editor) {
+      const editorBlocks = grammarDocBlocks(htmlToGrammarDoc(editor.getData()));
+      blocksRef.current = [...editorBlocks, ...remainingRef.current];
+      loadedCountRef.current = editorBlocks.length;
+      setLoadedCount(editorBlocks.length);
+      setTotalBlocks(blocksRef.current.length);
+      loadedHtml = grammarDocToHtml(grammarPageDoc(editorBlocks, 0, editorBlocks.length));
+    }
+    setEditorHtml(loadedHtml);
+    setEditorSeq((n) => n + 1);
+    setZoomed((prev) => !prev);
+  }, [editorHtml]);
 
   // Khoá cuộn nền khi phóng to toàn màn hình.
   useEffect(() => {
@@ -253,6 +297,22 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [zoomed, confirmCancelOpen, toggleZoom]);
+
+  // Cuộn gần cuối nội dung editor → tự nối thêm lô đoạn kế tiếp.
+  useEffect(() => {
+    if (!hasMore) return;
+    const target = sentinelRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const root = zoomed ? overlayRef.current : null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) appendNextChunk();
+      },
+      { root, rootMargin: '200px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, zoomed, loadedCount, totalBlocks, appendNextChunk]);
 
   const handleSave = useCallback(() => {
     if (readOnlyRef.current) return;
@@ -305,25 +365,13 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
             config={EDITOR_CONFIG}
             disabled={readOnly}
             onReady={(editor) => {
-              editorRef.current = editor;
+              editorRef.current = editor as unknown as GrammarEditorInstance;
               const editable = editor.ui.view.editable?.element;
               editable?.setAttribute('aria-label', 'Nội dung ngữ pháp');
             }}
             onChange={(_event, editor) => {
-              if (readOnlyRef.current) return;
-              const nextBlocks = applyPageHtml(editor.getData());
-
-              // Xoá bớt đoạn làm trang hiện tại vượt quá trang cuối → nạp trang cuối hợp lệ.
-              if (pageSizeRef.current > 0) {
-                const nextInfo = grammarPageInfo(
-                  nextBlocks.length,
-                  pageRef.current,
-                  pageSizeRef.current,
-                );
-                if (nextInfo.currentPage !== pageRef.current) {
-                  loadPage(nextInfo.currentPage, pageSizeRef.current);
-                }
-              }
+              if (readOnlyRef.current || insertingRef.current) return;
+              applyEditorHtml(editor.getData());
             }}
             onError={(error) => {
               console.error('CKEditor error:', error);
@@ -333,11 +381,15 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
         </div>
       )}
 
+      <div ref={sentinelRef} className="grammar-load-sentinel" aria-hidden="true" />
+
       <div className="grammar-editor-pagination">
-        <GrammarPagination
-          page={page}
-          totalPages={grammarPageInfo(totalBlocks, page, pageSize).totalPages}
-          onPageChange={(next) => loadPage(next, pageSizeRef.current)}
+        <GrammarLoadMore
+          shown={loadedCount}
+          total={totalBlocks}
+          chunkSize={chunkSize}
+          hasMore={hasMore}
+          onLoadMore={appendNextChunk}
           zoomed={zoomed}
           onToggleZoom={readOnly ? undefined : toggleZoom}
         />
@@ -398,6 +450,7 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
       {zoomed ? (
         createPortal(
           <div
+            ref={overlayRef}
             className="grammar-fullscreen grammar-fullscreen--editor"
             role="dialog"
             aria-modal="true"

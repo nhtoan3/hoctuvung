@@ -7294,8 +7294,8 @@ html {
   border-top: 1px solid var(--border);
 }
 
-/* Phân trang nội dung Ngữ pháp kiểu Word: dãy nút 1, 2, … n + phóng to trang. */
-.grammar-pagination {
+/* Infinite scroll nội dung Ngữ pháp: tiến độ tải + nút Tải thêm + phóng to trang. */
+.grammar-load-more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -7310,37 +7310,30 @@ html {
   color: var(--text-muted);
 }
 
-.grammar-pagination-info {
+.grammar-load-info {
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
 }
 
-.grammar-pagination-pages {
+.grammar-load-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 6px;
 }
 
-.grammar-page-btn.btn,
-.grammar-page-nav.btn,
+.grammar-load-btn.btn,
 .grammar-zoom-btn.btn {
-  min-width: 34px;
-  padding: 4px 9px;
+  padding: 4px 10px;
   font-size: 0.8rem;
   line-height: 1.3;
 }
 
-.grammar-page-btn.btn.active {
-  box-shadow: none;
-}
-
-.grammar-pagination-ellipsis {
-  padding: 0 2px;
-  color: var(--text-muted);
-  user-select: none;
+.grammar-load-sentinel {
+  height: 1px;
+  width: 100%;
+  pointer-events: none;
 }
 
 /* Phóng to trang toàn màn hình (giống flashcard). */
@@ -7409,7 +7402,7 @@ html {
     justify-content: space-between;
   }
 
-  .grammar-pagination {
+  .grammar-load-more {
     padding: 8px 10px;
   }
 

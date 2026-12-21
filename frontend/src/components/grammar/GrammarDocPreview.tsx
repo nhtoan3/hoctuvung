@@ -1,14 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GrammarDoc, GrammarDocNode, GrammarMarkType } from '../../types';
 import {
-  DEFAULT_GRAMMAR_PAGE_SIZE,
-  ZOOMED_GRAMMAR_PAGE_SIZE,
+  DEFAULT_GRAMMAR_CHUNK_SIZE,
+  ZOOMED_GRAMMAR_CHUNK_SIZE,
   grammarDocBlocks,
 } from '../../utils/grammarDocText';
-import { usePagination } from '../../utils/usePagination';
 import { AppButton } from '../../ui/AppButton';
-import { GrammarPagination } from './GrammarPagination';
+import { GrammarLoadMore } from './GrammarLoadMore';
 
 /** Thứ tự mark cố định, khớp `MARK_ORDER` trong `utils/grammarHtml.ts`. */
 const MARK_ORDER: readonly GrammarMarkType[] = ['bold', 'italic', 'underline', 'strike', 'code'];
@@ -158,19 +157,40 @@ interface GrammarDocPreviewProps {
  */
 export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => {
   const blocks = useMemo(() => grammarDocBlocks(doc), [doc]);
-  const { page, setPage, pageSize, setPageSize, totalPages, pageItems } = usePagination(
-    blocks,
-    {
-      initialPageSize: DEFAULT_GRAMMAR_PAGE_SIZE,
-      resetKey: doc,
-    },
-  );
   const [zoomed, setZoomed] = useState(false);
+  const chunkSize = zoomed ? ZOOMED_GRAMMAR_CHUNK_SIZE : DEFAULT_GRAMMAR_CHUNK_SIZE;
+  const [visibleCount, setVisibleCount] = useState(() =>
+    Math.min(blocks.length, DEFAULT_GRAMMAR_CHUNK_SIZE),
+  );
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
-  // Phóng to trang: 20 đoạn/trang; thu nhỏ: 15 đoạn/trang (hook tự về trang 1).
+  // Đổi bài hoặc đổi phóng to → tải lại lô đầu tiên (15 thường / 20 khi phóng to).
   useEffect(() => {
-    setPageSize(zoomed ? ZOOMED_GRAMMAR_PAGE_SIZE : DEFAULT_GRAMMAR_PAGE_SIZE);
-  }, [zoomed, setPageSize]);
+    setVisibleCount(
+      Math.min(blocks.length, zoomed ? ZOOMED_GRAMMAR_CHUNK_SIZE : DEFAULT_GRAMMAR_CHUNK_SIZE),
+    );
+  }, [blocks, zoomed]);
+
+  const shown = Math.min(visibleCount, blocks.length);
+  const hasMore = shown < blocks.length;
+
+  // Cuộn gần cuối nội dung → tự tải thêm một lô đoạn.
+  useEffect(() => {
+    if (!hasMore) return;
+    const target = sentinelRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const root = zoomed ? overlayRef.current : null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setVisibleCount((current) => Math.min(blocks.length, current + chunkSize));
+      },
+      { root, rootMargin: '200px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, zoomed, chunkSize, blocks.length, shown]);
 
   // Khoá cuộn nền khi mở toàn màn hình.
   useEffect(() => {
@@ -195,16 +215,22 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
   if (!doc || doc.type !== 'doc' || !Array.isArray(doc.content)) return null;
 
   const toggleZoom = () => setZoomed((v) => !v);
+  const loadMore = () => {
+    setVisibleCount((current) => Math.min(blocks.length, current + chunkSize));
+  };
 
   const content = (
     <>
       <div className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
-        {renderBlocks(pageItems, `g-${page}-${pageSize}`)}
+        {renderBlocks(blocks.slice(0, shown), `g-${visibleCount}-${chunkSize}`)}
       </div>
-      <GrammarPagination
-        page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
+      <div ref={sentinelRef} className="grammar-load-sentinel" aria-hidden="true" />
+      <GrammarLoadMore
+        shown={shown}
+        total={blocks.length}
+        chunkSize={chunkSize}
+        hasMore={hasMore}
+        onLoadMore={loadMore}
         zoomed={zoomed}
         onToggleZoom={toggleZoom}
       />
@@ -219,6 +245,7 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
     <div className="grammar-doc-preview-wrap">
       {createPortal(
         <div
+          ref={overlayRef}
           className="grammar-fullscreen"
           role="dialog"
           aria-modal="true"
