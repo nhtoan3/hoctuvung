@@ -20,10 +20,9 @@ import 'ckeditor5/ckeditor5.css';
 import viTranslations from 'ckeditor5/translations/vi.js';
 import { EMPTY_GRAMMAR_DOC, GrammarDoc, GrammarDocNode } from '../../types';
 import { grammarDocToHtml, htmlToGrammarDoc } from '../../utils/grammarHtml';
+import { MAX_GRAMMAR_DOC_CHARS } from '../../utils/grammarDocText';
 import { AppButton } from '../../ui/AppButton';
-
-/** Giới hạn độ dài JSON của document (ký tự), khớp backend/src/domain/grammarDoc.ts. */
-export const MAX_GRAMMAR_DOC_CHARS = 100_000;
+import { ConfirmModal } from '../ConfirmModal';
 
 interface GrammarEditorProps {
   /** Document đang lưu; component chỉ đọc một lần lúc mount (đổi bài dùng `key`). */
@@ -32,6 +31,8 @@ interface GrammarEditorProps {
   readOnly: boolean;
   /** Gọi khi người dùng bấm nút Lưu. */
   onChange: (next: GrammarDoc) => void;
+  /** Gọi khi người dùng bấm Huỷ (sau khi đã xác nhận nếu có thay đổi chưa lưu). */
+  onCancel?: () => void;
 }
 
 /**
@@ -95,29 +96,6 @@ function pickInitialDoc(doc: GrammarDoc | undefined): GrammarDoc {
   return EMPTY_GRAMMAR_DOC;
 }
 
-/**
- * Trích văn bản thuần từ document để cập nhật trích đoạn ở danh sách ngay
- * (tinh thần giống `grammarDocToText` ở backend; server vẫn là nguồn dẫn xuất).
- */
-export function grammarDocToPlainText(doc: GrammarDoc | undefined): string {
-  if (!doc || doc.type !== 'doc') return '';
-  const parts: string[] = [];
-  const walk = (nodes: GrammarDocNode[]) => {
-    for (const node of nodes) {
-      if (node.type === 'text') {
-        parts.push(node.text ?? '');
-      } else if (node.type === 'hardBreak' || node.type === 'horizontalRule') {
-        parts.push('\n');
-      } else {
-        if (node.content) walk(node.content);
-        parts.push('\n');
-      }
-    }
-  };
-  walk(Array.isArray(doc.content) ? doc.content : []);
-  return parts.join('').replace(/\n{3,}/g, '\n\n').trim();
-}
-
 function countText(nodes: GrammarDocNode[] | undefined): number {
   if (!Array.isArray(nodes)) return 0;
   let total = 0;
@@ -137,7 +115,12 @@ function countText(nodes: GrammarDocNode[] | undefined): number {
  *   nội dung chỉ được gửi lên khi bấm nút Lưu.
  * - Khách/người không phải chủ: chỉ đọc (disabled), không toolbar.
  */
-export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onChange }) => {
+export const GrammarEditor: React.FC<GrammarEditorProps> = ({
+  doc,
+  readOnly,
+  onChange,
+  onCancel,
+}) => {
   const initialRef = useRef<{ doc: GrammarDoc; html: string } | null>(null);
   if (!initialRef.current) {
     const initialDoc = pickInitialDoc(doc);
@@ -150,6 +133,7 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
   const [dirty, setDirty] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [editorError, setEditorError] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
   /** Document hợp lệ mới nhất trong editor, chờ người dùng bấm Lưu. */
   const latestRef = useRef<GrammarDoc | null>(null);
@@ -160,6 +144,8 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
   readOnlyRef.current = readOnly;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   const handleSave = useCallback(() => {
     if (readOnlyRef.current) return;
@@ -174,9 +160,23 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
     onChangeRef.current(next);
   }, []);
 
+  const handleCancelClick = useCallback(() => {
+    if (dirty) {
+      setConfirmCancelOpen(true);
+      return;
+    }
+    onCancelRef.current?.();
+  }, [dirty]);
+
+  const handleConfirmCancel = useCallback(() => {
+    setConfirmCancelOpen(false);
+    onCancelRef.current?.();
+  }, []);
+
   const isEmpty = textLength === 0;
 
   return (
+    <>
     <section
       className={readOnly ? 'grammar-editor grammar-editor--readonly' : 'grammar-editor'}
       aria-label="Bài học ngữ pháp"
@@ -246,6 +246,16 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
             {!tooLarge && !savedNotice && dirty && (
               <span className="grammar-editor-unsaved">Có thay đổi chưa lưu</span>
             )}
+            {onCancel && (
+              <AppButton
+                className="btn grammar-editor-cancel"
+                type="button"
+                size="small"
+                onClick={handleCancelClick}
+              >
+                Huỷ
+              </AppButton>
+            )}
             <AppButton
               className="btn btn-primary grammar-editor-save"
               type="button"
@@ -259,5 +269,19 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({ doc, readOnly, onC
         </div>
       )}
     </section>
+
+    {confirmCancelOpen && (
+      <ConfirmModal
+        isOpen
+        title="Bỏ thay đổi chưa lưu?"
+        message="Nội dung bạn vừa sửa sẽ không được lưu."
+        confirmLabel="Bỏ thay đổi"
+        cancelLabel="Tiếp tục sửa"
+        danger
+        onConfirm={handleConfirmCancel}
+        onCancel={() => setConfirmCancelOpen(false)}
+      />
+    )}
+    </>
   );
 };

@@ -1,0 +1,157 @@
+import React from 'react';
+import { GrammarDoc, GrammarDocNode, GrammarMarkType } from '../../types';
+
+/** Thứ tự mark cố định, khớp `MARK_ORDER` trong `utils/grammarHtml.ts`. */
+const MARK_ORDER: readonly GrammarMarkType[] = ['bold', 'italic', 'underline', 'strike', 'code'];
+
+const MARK_TAGS: Record<GrammarMarkType, 'strong' | 'em' | 'u' | 's' | 'code'> = {
+  bold: 'strong',
+  italic: 'em',
+  underline: 'u',
+  strike: 's',
+  code: 'code',
+};
+
+function normalizeMarks(marks: GrammarDocNode['marks']): GrammarMarkType[] {
+  if (!Array.isArray(marks)) return [];
+  const set = new Set<GrammarMarkType>();
+  for (const mark of marks) {
+    if (!mark || typeof mark !== 'object') continue;
+    if (MARK_ORDER.includes(mark.type)) set.add(mark.type);
+  }
+  return MARK_ORDER.filter((type) => set.has(type));
+}
+
+function normalizeHeadingLevel(level: unknown): 1 | 2 | 3 {
+  return level === 2 ? 2 : level === 3 ? 3 : 1;
+}
+
+function isInlineNode(node: GrammarDocNode): boolean {
+  return node.type === 'text' || node.type === 'hardBreak';
+}
+
+function collectCodeText(nodes: GrammarDocNode[] | undefined): string {
+  if (!Array.isArray(nodes)) return '';
+  let text = '';
+  for (const node of nodes) {
+    if (!node || typeof node !== 'object') continue;
+    if (node.type === 'text') text += typeof node.text === 'string' ? node.text : '';
+    else if (node.type === 'hardBreak') text += '\n';
+    else if (node.content) text += collectCodeText(node.content);
+  }
+  return text;
+}
+
+function renderInline(nodes: GrammarDocNode[] | undefined, keyPrefix: string): React.ReactNode[] {
+  if (!Array.isArray(nodes)) return [];
+  return nodes
+    .filter((node) => node && typeof node === 'object')
+    .map((node, idx) => {
+      const key = `${keyPrefix}-${idx}`;
+      if (node.type === 'text') {
+        let inner: React.ReactNode = typeof node.text === 'string' ? node.text : '';
+        const marks = normalizeMarks(node.marks);
+        for (let i = marks.length - 1; i >= 0; i -= 1) {
+          const Tag = MARK_TAGS[marks[i]];
+          inner = <Tag>{inner}</Tag>;
+        }
+        return <React.Fragment key={key}>{inner}</React.Fragment>;
+      }
+      if (node.type === 'hardBreak') return <br key={key} />;
+      if (node.content) return <React.Fragment key={key}>{renderInline(node.content, key)}</React.Fragment>;
+      return null;
+    });
+}
+
+function renderListItem(item: GrammarDocNode, key: string): React.ReactNode {
+  const children = Array.isArray(item.content) ? item.content : [];
+  let body: React.ReactNode;
+  if (children.length === 1 && children[0]?.type === 'paragraph') {
+    body = renderInline(children[0].content, key);
+  } else if (children.length > 0 && children.every(isInlineNode)) {
+    body = renderInline(children, key);
+  } else {
+    body = renderBlocks(children, key);
+  }
+  return <li key={key}>{body}</li>;
+}
+
+function renderList(node: GrammarDocNode, key: string, tag: 'ul' | 'ol'): React.ReactNode {
+  const items = (Array.isArray(node.content) ? node.content : []).filter(
+    (child) => child && child.type === 'listItem',
+  );
+  const children = items.map((item, idx) => renderListItem(item, `${key}-i${idx}`));
+  return tag === 'ul' ? <ul key={key}>{children}</ul> : <ol key={key}>{children}</ol>;
+}
+
+function renderBlock(node: GrammarDocNode, key: string): React.ReactNode {
+  switch (node.type) {
+    case 'paragraph':
+      return <p key={key}>{renderInline(node.content, key)}</p>;
+    case 'heading': {
+      const level = normalizeHeadingLevel(node.attrs?.level);
+      const content = renderInline(node.content, key);
+      if (level === 2) return <h2 key={key}>{content}</h2>;
+      if (level === 3) return <h3 key={key}>{content}</h3>;
+      return <h1 key={key}>{content}</h1>;
+    }
+    case 'bulletList':
+      return renderList(node, key, 'ul');
+    case 'orderedList':
+      return renderList(node, key, 'ol');
+    case 'blockquote':
+      return <blockquote key={key}>{renderBlocks(node.content, key)}</blockquote>;
+    case 'codeBlock':
+      return (
+        <pre key={key}>
+          <code>{collectCodeText(node.content)}</code>
+        </pre>
+      );
+    case 'horizontalRule':
+      return <hr key={key} />;
+    case 'listItem':
+      return renderListItem(node, key);
+    default:
+      return <React.Fragment key={key}>{renderBlocks(node.content, key)}</React.Fragment>;
+  }
+}
+
+function renderBlocks(nodes: GrammarDocNode[] | undefined, keyPrefix: string): React.ReactNode[] {
+  if (!Array.isArray(nodes)) return [];
+  const out: React.ReactNode[] = [];
+  let inlineBuffer: GrammarDocNode[] = [];
+  const flushInline = () => {
+    if (!inlineBuffer.length) return;
+    const key = `${keyPrefix}-p${out.length}`;
+    out.push(<p key={key}>{renderInline(inlineBuffer, key)}</p>);
+    inlineBuffer = [];
+  };
+  nodes.forEach((node, idx) => {
+    if (!node || typeof node !== 'object') return;
+    if (isInlineNode(node)) {
+      inlineBuffer.push(node);
+      return;
+    }
+    flushInline();
+    out.push(renderBlock(node, `${keyPrefix}-${idx}`));
+  });
+  flushInline();
+  return out;
+}
+
+interface GrammarDocPreviewProps {
+  doc: GrammarDoc | undefined;
+}
+
+/**
+ * Preview read-only cho bài Ngữ pháp: render document JSON whitelist thành React element
+ * (không dùng `dangerouslySetInnerHTML`, không cần tải CKEditor).
+ */
+export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => {
+  if (!doc || doc.type !== 'doc' || !Array.isArray(doc.content)) return null;
+  return (
+    <div className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
+      {renderBlocks(doc.content, 'g')}
+    </div>
+  );
+};

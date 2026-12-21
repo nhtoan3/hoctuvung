@@ -7175,6 +7175,125 @@ html {
   font-weight: 600;
 }
 
+/* Bài Ngữ pháp mặc định ở preview read-only; chỉ nút ✏️ Sửa mới mở CKEditor. */
+.grammar-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 10px;
+}
+
+.grammar-editor-loading {
+  margin-top: 16px;
+  padding: 20px 18px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.grammar-editor-cancel.btn {
+  min-width: 72px;
+  padding: 4px 12px;
+  font-size: 0.82rem;
+}
+
+.grammar-doc-preview {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.grammar-doc-preview > *:first-child {
+  margin-top: 0;
+}
+
+.grammar-doc-preview > *:last-child {
+  margin-bottom: 0;
+}
+
+.grammar-doc-preview p {
+  margin: 0 0 0.7em;
+}
+
+.grammar-doc-preview h1 {
+  margin: 1em 0 0.5em;
+  font-size: 1.55rem;
+  line-height: 1.3;
+}
+
+.grammar-doc-preview h2 {
+  margin: 1em 0 0.5em;
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+
+.grammar-doc-preview h3 {
+  margin: 1em 0 0.5em;
+  font-size: 1.12rem;
+  line-height: 1.4;
+}
+
+.grammar-doc-preview ul,
+.grammar-doc-preview ol {
+  margin: 0 0 0.7em;
+  padding-left: 1.6em;
+}
+
+.grammar-doc-preview li {
+  margin: 0.2em 0;
+}
+
+.grammar-doc-preview li > p {
+  margin: 0;
+}
+
+.grammar-doc-preview blockquote {
+  margin: 0 0 0.7em;
+  padding: 4px 14px;
+  border-left: 3px solid var(--primary);
+  color: var(--text-muted);
+  font-style: normal;
+}
+
+.grammar-doc-preview pre {
+  margin: 0 0 0.7em;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
+.grammar-doc-preview code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+}
+
+.grammar-doc-preview pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.grammar-doc-preview hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 575px) {
   .grammar-editor .ck.ck-toolbar {
     padding: 4px;
@@ -7183,6 +7302,10 @@ html {
   .grammar-editor .ck.ck-editor__main > .ck-editor__editable {
     min-height: 240px;
     padding: 12px 14px !important;
+  }
+
+  .grammar-doc-preview {
+    padding: 12px 14px;
   }
 
   .grammar-editor-actions {

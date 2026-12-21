@@ -48,7 +48,8 @@ import { DialogueView } from './components/dialogue/DialogueView';
 import { DialogueEditor } from './components/dialogue/DialogueEditor';
 import { DialogueQuizView } from './components/dialogue/DialogueQuizView';
 import { QuestionBuilder } from './components/dialogue/QuestionBuilder';
-import { GrammarEditor, grammarDocToPlainText } from './components/grammar/GrammarEditor';
+import { GrammarDocPreview } from './components/grammar/GrammarDocPreview';
+import { grammarDocToPlainText, isGrammarDocEmpty } from './utils/grammarDocText';
 import { SearchResultsView } from './components/search/SearchResultsView';
 import { useAuth } from './auth/AuthProvider';
 import {
@@ -95,6 +96,11 @@ import {
   resolveFolderPassages,
 } from './utils/folderHelpers';
 import { AppButton } from './ui/AppButton';
+
+/** CKEditor chỉ được tải khi chủ bài bấm ✏️ Sửa (chunk riêng, không kéo vào bundle chính). */
+const GrammarEditor = React.lazy(() =>
+  import('./components/grammar/GrammarEditor').then((m) => ({ default: m.GrammarEditor }))
+);
 
 function lessonKey(lesson: Lesson): string {
   return `${lesson.ownerId || 'unknown'}:${lesson.id}`;
@@ -194,6 +200,12 @@ export function App() {
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
   /** Tab Câu hỏi của bài hội thoại: chủ bài chuyển giữa làm bài và soạn. */
   const [questionEditMode, setQuestionEditMode] = useState(false);
+  /** Bài Ngữ pháp: mặc định preview; chỉ mở CKEditor khi bấm ✏️ Sửa. */
+  const [noteEditing, setNoteEditing] = useState(false);
+  /** Tăng mỗi lần mở Sửa để remount CKEditor với doc mới nhất. */
+  const [noteEditSeq, setNoteEditSeq] = useState(0);
+  /** Hiện chip "✓ Đã lưu" ở preview ngay sau khi Lưu thành công. */
+  const [noteJustSaved, setNoteJustSaved] = useState(false);
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [audioMode, setAudioMode] = useState<AudioMode>(0);
   const [speakingId, setSpeakingId] = useState<number | null>(null);
@@ -228,6 +240,12 @@ export function App() {
   const [syncError, setSyncError] = useState<string>('');
   const [lessonLoading, setLessonLoading] = useState(false);
   const lessonLoadingTimer = useRef<number | null>(null);
+
+  // Đổi bài / đăng xuất: thoát chế độ sửa ngữ pháp, bỏ thay đổi chưa lưu.
+  useEffect(() => {
+    setNoteEditing(false);
+    setNoteJustSaved(false);
+  }, [activeKey]);
   /** Khung nội dung bài học — cuộn về đầu khung này khi đổi bài. */
   const lessonStageRef = useRef<HTMLDivElement | null>(null);
 
@@ -1837,7 +1855,7 @@ export function App() {
                         : 'Bài hội thoại được chia sẻ • Chế độ chỉ đọc'
                     : activeLesson.kind === 'note'
                       ? canEdit
-                        ? 'Bài ngữ pháp • Trình soạn thảo lý thuyết • Tự động lưu'
+                        ? 'Bài ngữ pháp • Bấm ✏️ Sửa để chỉnh sửa • Lưu thủ công'
                         : activeLesson.isPublic
                           ? 'Bài ngữ pháp công khai • Chế độ chỉ đọc'
                           : 'Bài ngữ pháp được chia sẻ • Chế độ chỉ đọc'
@@ -1974,12 +1992,55 @@ export function App() {
           </header>
 
           {currentTab === 'note' && activeLesson.kind === 'note' && (
-            <GrammarEditor
-              key={activeKey}
-              doc={activeLesson.noteDoc}
-              readOnly={!canEdit}
-              onChange={handleSaveNoteDoc}
-            />
+            canEdit && noteEditing ? (
+              <React.Suspense
+                fallback={
+                  <div className="grammar-editor-loading">Đang tải trình soạn thảo…</div>
+                }
+              >
+                <GrammarEditor
+                  key={`${activeKey}:edit:${noteEditSeq}`}
+                  doc={activeLesson.noteDoc}
+                  readOnly={false}
+                  onChange={(next) => {
+                    handleSaveNoteDoc(next);
+                    setNoteEditing(false);
+                    setNoteJustSaved(true);
+                  }}
+                  onCancel={() => setNoteEditing(false)}
+                />
+              </React.Suspense>
+            ) : (
+              <>
+                {canEdit && (
+                  <div className="grammar-preview-toolbar">
+                    <AppButton
+                      className="btn btn-primary"
+                      type="button"
+                      onClick={() => {
+                        setNoteJustSaved(false);
+                        setNoteEditSeq((n) => n + 1);
+                        setNoteEditing(true);
+                      }}
+                    >
+                      {isGrammarDocEmpty(activeLesson.noteDoc)
+                        ? '✏️ Soạn nội dung'
+                        : '✏️ Sửa'}
+                    </AppButton>
+                    {noteJustSaved && (
+                      <span className="grammar-editor-saved" role="status">
+                        ✓ Đã lưu
+                      </span>
+                    )}
+                  </div>
+                )}
+                {isGrammarDocEmpty(activeLesson.noteDoc) ? (
+                  <div className="grammar-editor-empty">Bài ngữ pháp chưa có nội dung.</div>
+                ) : (
+                  <GrammarDocPreview doc={activeLesson.noteDoc} />
+                )}
+              </>
+            )
           )}
 
           {currentTab === 'dialogue' && activeLesson.kind === 'dialogue' && (
