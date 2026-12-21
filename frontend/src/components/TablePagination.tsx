@@ -14,6 +14,10 @@ interface TablePaginationProps {
   pageSizeOptions?: number[];
   /** Danh từ hiển thị sau tổng số, ví dụ "từ", "bộ thủ", "tài khoản". */
   itemLabel?: string;
+  /** Nhãn trước ô chọn số dòng mỗi trang (mặc định "Số dòng:"). */
+  pageSizeLabel?: string;
+  /** aria-label cho ô chọn số dòng mỗi trang. */
+  pageSizeAriaLabel?: string;
 }
 
 /** Thanh phân trang dùng chung cho mọi bảng trong hệ thống. */
@@ -25,6 +29,8 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   onPageSizeChange,
   pageSizeOptions = [5, 10, 15, 20, 0],
   itemLabel = 'dòng',
+  pageSizeLabel = 'Số dòng:',
+  pageSizeAriaLabel = 'Số dòng mỗi trang',
 }) => {
   if (total <= 0) return null;
 
@@ -42,7 +48,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
       <div className="pagination-controls">
         {onPageSizeChange && (
           <label className="pagination-size">
-            Số dòng:
+            {pageSizeLabel}
             <AppSelect
               value={String(pageSize)}
               onChange={(value) => onPageSizeChange(Number(value))}
@@ -50,7 +56,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
                 value: String(size),
                 label: size <= 0 ? 'Tất cả' : String(size),
               }))}
-              aria-label="Số dòng mỗi trang"
+              aria-label={pageSizeAriaLabel}
               sx={{
                 minWidth: 78,
                 '& .MuiSelect-select': { padding: '4px 8px', fontSize: '0.82rem' },

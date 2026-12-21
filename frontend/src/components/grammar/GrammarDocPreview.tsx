@@ -1,5 +1,12 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { GrammarDoc, GrammarDocNode, GrammarMarkType } from '../../types';
+import {
+  DEFAULT_GRAMMAR_PAGE_SIZE,
+  GRAMMAR_PAGE_SIZE_OPTIONS,
+  grammarDocBlocks,
+} from '../../utils/grammarDocText';
+import { usePagination } from '../../utils/usePagination';
+import { TablePagination } from '../TablePagination';
 
 /** Thứ tự mark cố định, khớp `MARK_ORDER` trong `utils/grammarHtml.ts`. */
 const MARK_ORDER: readonly GrammarMarkType[] = ['bold', 'italic', 'underline', 'strike', 'code'];
@@ -148,10 +155,32 @@ interface GrammarDocPreviewProps {
  * (không dùng `dangerouslySetInnerHTML`, không cần tải CKEditor).
  */
 export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => {
+  const blocks = useMemo(() => grammarDocBlocks(doc), [doc]);
+  const { page, setPage, pageSize, setPageSize, pageItems } = usePagination(blocks, {
+    initialPageSize: DEFAULT_GRAMMAR_PAGE_SIZE,
+    resetKey: doc,
+  });
+
   if (!doc || doc.type !== 'doc' || !Array.isArray(doc.content)) return null;
+
   return (
-    <div className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
-      {renderBlocks(doc.content, 'g')}
+    <div className="grammar-doc-preview-wrap">
+      <div className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
+        {renderBlocks(pageItems, `g-${page}-${pageSize}`)}
+      </div>
+      {blocks.length > 1 && (
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={blocks.length}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={GRAMMAR_PAGE_SIZE_OPTIONS}
+          itemLabel="đoạn"
+          pageSizeLabel="Số đoạn:"
+          pageSizeAriaLabel="Số đoạn mỗi trang"
+        />
+      )}
     </div>
   );
 };
