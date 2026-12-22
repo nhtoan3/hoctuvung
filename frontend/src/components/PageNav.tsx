@@ -42,9 +42,13 @@ export const PageNav: React.FC<PageNavProps> = ({ items, backTo, backLabel }) =>
           return (
             <li key={`${index}-${item.label}`}>
               {item.to && !isLast ? (
-                <Link to={item.to}>{item.label}</Link>
+                <Link to={item.to} title={item.label}>
+                  {item.label}
+                </Link>
               ) : (
-                <span aria-current={isLast ? 'page' : undefined}>{item.label}</span>
+                <span aria-current={isLast ? 'page' : undefined} title={item.label}>
+                  {item.label}
+                </span>
               )}
               {!isLast && (
                 <span className="page-breadcrumb-sep" aria-hidden="true">

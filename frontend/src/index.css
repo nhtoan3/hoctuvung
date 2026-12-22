@@ -3122,12 +3122,16 @@ td {
   font-size: 1.3rem;
 }
 
-/* Thanh điều hướng chung ở đầu vùng nội dung: nút quay lại + breadcrumb. */
+/* Thanh điều hướng chung ở đầu vùng nội dung: nút quay lại + breadcrumb.
+   Mobile-first: <576px nút back và breadcrumb luôn cùng 1 hàng; breadcrumb không
+   wrap, nhãn dài rút gọn bằng ellipsis (không cuộn ngang trang); từ 576px mới
+   cho phép wrap như cũ. */
 .page-nav {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px 10px;
+  flex-wrap: nowrap;
+  min-width: 0;
   margin-bottom: 12px;
 }
 
@@ -3146,22 +3150,30 @@ td {
 
 .page-breadcrumb {
   display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   align-items: center;
-  flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  min-width: 0;
+  overflow: hidden;
   font-size: 0.82rem;
   color: var(--text-muted);
 }
 
 .page-breadcrumb li {
   display: inline-flex;
+  flex: 0 2 auto;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  white-space: nowrap;
+}
+
+.page-breadcrumb li:last-child {
+  flex: 1 1 auto;
 }
 
 .page-breadcrumb a {
@@ -3169,12 +3181,21 @@ td {
   text-decoration: none;
 }
 
+.page-breadcrumb a,
+.page-breadcrumb li > span:not(.page-breadcrumb-sep) {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .page-breadcrumb a:hover {
   text-decoration: underline;
 }
 
 .page-breadcrumb span[aria-current='page'] {
-  max-width: 60vw;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3183,8 +3204,21 @@ td {
 }
 
 .page-breadcrumb-sep {
+  flex: 0 0 auto;
   color: var(--text-muted);
   opacity: 0.6;
+}
+
+/* Từ tablet trở lên nới lỏng: cho phép wrap như hành vi cũ. */
+@media (min-width: 576px) {
+  .page-nav {
+    flex-wrap: wrap;
+  }
+
+  .page-breadcrumb {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
 }
 
 /* ================= MY LESSONS (WIDGET GRID) ================= */
