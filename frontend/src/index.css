@@ -6986,7 +6986,10 @@ html {
 
 .grammar-editor .ck.ck-editor__main > .ck-editor__editable {
   min-height: 320px;
+  max-height: 60vh;
   max-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 18px !important;
   border: 1px solid var(--border) !important;
   border-top: 0 !important;
@@ -7201,6 +7204,9 @@ html {
 }
 
 .grammar-doc-preview {
+  max-height: 65vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 18px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -7377,10 +7383,15 @@ html {
 
 .grammar-fullscreen .grammar-doc-preview {
   min-height: 40vh;
+  max-height: calc(100dvh - 150px);
 }
 
 .grammar-fullscreen .grammar-editor-shell {
   margin-top: 4px;
+}
+
+.grammar-fullscreen .grammar-editor .ck.ck-editor__main > .ck-editor__editable {
+  max-height: calc(100dvh - 300px);
 }
 
 @media (max-width: 575px) {

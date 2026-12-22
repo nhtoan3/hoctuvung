@@ -189,14 +189,16 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
   const [editorHtml, setEditorHtml] = useState(initial.html);
   const [editorSeq, setEditorSeq] = useState(0);
   const [zoomed, setZoomed] = useState(false);
+  /** Tăng sau mỗi lần CKEditor `onReady` để gắn lại listener cuộn khi remount (đổi zoom). */
+  const [editorReadySeq, setEditorReadySeq] = useState(0);
 
   const chunkSize = zoomed ? ZOOMED_GRAMMAR_CHUNK_SIZE : DEFAULT_GRAMMAR_CHUNK_SIZE;
   const hasMore = totalBlocks > loadedCount;
 
   /** Instance CKEditor hiện tại (để đọc/chèn dữ liệu trước khi remount khi zoom). */
   const editorRef = useRef<GrammarEditorInstance | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
+  /** Vùng soạn thảo contenteditable của CKEditor (để nghe scroll nội bộ). */
+  const editableElRef = useRef<HTMLElement | null>(null);
 
   /** Document hợp lệ mới nhất trong editor, chờ người dùng bấm Lưu. */
   const latestRef = useRef<GrammarDoc | null>(null);
@@ -273,6 +275,9 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
       setTotalBlocks(blocksRef.current.length);
       loadedHtml = grammarDocToHtml(grammarPageDoc(editorBlocks, 0, editorBlocks.length));
     }
+    // CKEditor sẽ remount: xoá instance/element cũ để listener cuộn không bám vào DOM đã gỡ.
+    editorRef.current = null;
+    editableElRef.current = null;
     setEditorHtml(loadedHtml);
     setEditorSeq((n) => n + 1);
     setZoomed((prev) => !prev);
@@ -298,21 +303,20 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
     return () => window.removeEventListener('keydown', handleEscape);
   }, [zoomed, confirmCancelOpen, toggleZoom]);
 
-  // Cuộn gần cuối nội dung editor → tự nối thêm lô đoạn kế tiếp.
+  // Cuộn trong vùng soạn thảo CKEditor (không phải scroll của trang) gần cuối → tự nối thêm lô đoạn.
   useEffect(() => {
-    if (!hasMore) return;
-    const target = sentinelRef.current;
-    if (!target || typeof IntersectionObserver === 'undefined') return;
-    const root = zoomed ? overlayRef.current : null;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) appendNextChunk();
-      },
-      { root, rootMargin: '200px 0px' },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMore, zoomed, loadedCount, totalBlocks, appendNextChunk]);
+    if (!hasMore || readOnly) return;
+    const editable = editableElRef.current;
+    if (!editable) return;
+    const threshold = 160;
+    const maybeLoadMore = () => {
+      const distance = editable.scrollHeight - editable.scrollTop - editable.clientHeight;
+      if (distance <= threshold) appendNextChunk();
+    };
+    maybeLoadMore();
+    editable.addEventListener('scroll', maybeLoadMore, { passive: true });
+    return () => editable.removeEventListener('scroll', maybeLoadMore);
+  }, [hasMore, readOnly, zoomed, editorReadySeq, appendNextChunk]);
 
   const handleSave = useCallback(() => {
     if (readOnlyRef.current) return;
@@ -366,8 +370,10 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
             disabled={readOnly}
             onReady={(editor) => {
               editorRef.current = editor as unknown as GrammarEditorInstance;
-              const editable = editor.ui.view.editable?.element;
+              const editable = editor.ui.view.editable?.element as HTMLElement | undefined;
+              editableElRef.current = editable ?? null;
               editable?.setAttribute('aria-label', 'Nội dung ngữ pháp');
+              setEditorReadySeq((n) => n + 1);
             }}
             onChange={(_event, editor) => {
               if (readOnlyRef.current || insertingRef.current) return;
@@ -380,8 +386,6 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
           />
         </div>
       )}
-
-      <div ref={sentinelRef} className="grammar-load-sentinel" aria-hidden="true" />
 
       <div className="grammar-editor-pagination">
         <GrammarLoadMore
@@ -450,7 +454,6 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
       {zoomed ? (
         createPortal(
           <div
-            ref={overlayRef}
             className="grammar-fullscreen grammar-fullscreen--editor"
             role="dialog"
             aria-modal="true"

@@ -163,7 +163,7 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
     Math.min(blocks.length, DEFAULT_GRAMMAR_CHUNK_SIZE),
   );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
 
   // Đổi bài hoặc đổi phóng to → tải lại lô đầu tiên (15 thường / 20 khi phóng to).
   useEffect(() => {
@@ -175,18 +175,18 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
   const shown = Math.min(visibleCount, blocks.length);
   const hasMore = shown < blocks.length;
 
-  // Cuộn gần cuối nội dung → tự tải thêm một lô đoạn.
+  // Cuộn trong khung preview (không phải scroll của trang) gần cuối → tự tải thêm một lô đoạn.
   useEffect(() => {
     if (!hasMore) return;
     const target = sentinelRef.current;
-    if (!target || typeof IntersectionObserver === 'undefined') return;
-    const root = zoomed ? overlayRef.current : null;
+    const root = previewRef.current;
+    if (!target || !root || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         setVisibleCount((current) => Math.min(blocks.length, current + chunkSize));
       },
-      { root, rootMargin: '200px 0px' },
+      { root, rootMargin: '160px 0px' },
     );
     observer.observe(target);
     return () => observer.disconnect();
@@ -221,10 +221,10 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
 
   const content = (
     <>
-      <div className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
+      <div ref={previewRef} className="grammar-doc-preview" aria-label="Nội dung ngữ pháp">
         {renderBlocks(blocks.slice(0, shown), `g-${visibleCount}-${chunkSize}`)}
+        <div ref={sentinelRef} className="grammar-load-sentinel" aria-hidden="true" />
       </div>
-      <div ref={sentinelRef} className="grammar-load-sentinel" aria-hidden="true" />
       <GrammarLoadMore
         shown={shown}
         total={blocks.length}
@@ -245,7 +245,6 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
     <div className="grammar-doc-preview-wrap">
       {createPortal(
         <div
-          ref={overlayRef}
           className="grammar-fullscreen"
           role="dialog"
           aria-modal="true"
