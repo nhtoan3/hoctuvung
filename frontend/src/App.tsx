@@ -14,7 +14,6 @@ import {
   ParsedVocabRow,
   ReadingGenerateSource,
   ReadingPassage,
-  VocabAnalysisSession,
   VocabItem,
   VocabStatus,
 } from './types';
@@ -24,7 +23,7 @@ import { TableView, type RadicalRefreshSummary } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
-import { VocabAnalysisView } from './components/vocab/VocabAnalysisView';
+import { VocabAnalysisLibraryView } from './components/vocabAnalysis/VocabAnalysisLibraryView';
 import { PassageReader } from './components/reading/PassageReader';
 import { ReadingPassageOptionsDialog } from './components/reading/ReadingPassageOptionsDialog';
 import { QuizSessionView } from './components/quiz/QuizSessionView';
@@ -150,13 +149,15 @@ export function App() {
         ? 'reading'
         : route.name === 'quiz'
           ? 'quiz'
-          : route.name === 'search'
-            ? 'search'
-            : route.name === 'library'
-            ? 'detail'
-            : route.name === 'home' || route.name === 'unknown'
-              ? 'home'
-              : 'lessons';
+          : route.name === 'vocabAnalysis'
+            ? 'vocabAnalysis'
+            : route.name === 'search'
+              ? 'search'
+              : route.name === 'library'
+                ? 'detail'
+                : route.name === 'home' || route.name === 'unknown'
+                  ? 'home'
+                  : 'lessons';
   const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
   const activeFolderId =
     route.name === 'folder'
@@ -242,16 +243,6 @@ export function App() {
   const [syncError, setSyncError] = useState<string>('');
   const [lessonLoading, setLessonLoading] = useState(false);
   const lessonLoadingTimer = useRef<number | null>(null);
-  /** Kết quả tab 🔍 Phân tích theo bài, chỉ giữ trong phiên (không DB/localStorage). */
-  const [vocabAnalysisSessions, setVocabAnalysisSessions] = useState<
-    Record<string, VocabAnalysisSession>
-  >({});
-
-  // Đổi tài khoản thì bỏ kết quả phân tích AI của phiên trước.
-  useEffect(() => {
-    setVocabAnalysisSessions({});
-  }, [user?.id]);
-
   // Đổi bài / đăng xuất: thoát chế độ sửa ngữ pháp, bỏ thay đổi chưa lưu.
   useEffect(() => {
     setNoteEditing(false);
@@ -663,6 +654,11 @@ export function App() {
     navigate(appPaths.quiz);
   }, [navigate]);
 
+  const handleGoVocabAnalysis = useCallback(() => {
+    setLeftMenuOpen(false);
+    navigate(appPaths.vocabAnalysis);
+  }, [navigate]);
+
   const handleOpenMixedQuiz = useCallback(() => {
     if (!user) return;
     const own = ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0);
@@ -788,8 +784,7 @@ export function App() {
         currentTab === 'flashcard' ||
         currentTab === 'quiz' ||
         currentTab === 'mixedQuiz' ||
-        currentTab === 'note' ||
-        currentTab === 'vocabAnalysis'
+        currentTab === 'note'
       ) {
         setCurrentTab('dialogue');
       }
@@ -886,6 +881,12 @@ export function App() {
           items: [home, myLessons, { label: 'Quiz tổng hợp' }],
           backTo: appPaths.lessons,
           backLabel: 'Bài học của tôi',
+        };
+      case 'vocabAnalysis':
+        return {
+          items: [home, { label: 'Phân tích từ vựng' }],
+          backTo: appPaths.home,
+          backLabel: 'Trang chủ',
         };
       case 'search':
         return {
@@ -1591,6 +1592,7 @@ export function App() {
         onGoHome={handleGoHome}
         onGoMyLessons={handleGoMyLessons}
         onGoQuiz={handleGoQuiz}
+        onGoVocabAnalysis={handleGoVocabAnalysis}
         onGoAdmin={handleGoAdmin}
         onSignIn={() => {
           setLeftMenuOpen(false);
@@ -1689,7 +1691,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'search' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'vocabAnalysis' && view !== 'search' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -1707,6 +1709,7 @@ export function App() {
         view !== 'admin' &&
         view !== 'reading' &&
         view !== 'quiz' &&
+        view !== 'vocabAnalysis' &&
         !(view === 'lessons' && myLessonsGrid) && (
         <div className="info-banner">
           {activeLesson.isPublic
@@ -1768,6 +1771,12 @@ export function App() {
           user={user}
           onRequestLogin={() => setAuthModalOpen(true)}
           onPlayAudio={(text) => handlePlayAudio(text)}
+        />
+      ) : view === 'vocabAnalysis' ? (
+        <VocabAnalysisLibraryView
+          user={user}
+          lessons={folderLessonsPool}
+          onRequestLogin={() => setAuthModalOpen(true)}
         />
       ) : view === 'search' ? (
         <SearchResultsView query={route.name === 'search' ? route.query : ''} />
@@ -1979,12 +1988,6 @@ export function App() {
                     📖 Luyện đọc
                   </button>
                   <button
-                    className={`tab-btn ${currentTab === 'vocabAnalysis' ? 'active' : ''}`}
-                    onClick={() => setCurrentTab('vocabAnalysis')}
-                  >
-                    🔍 Phân tích
-                  </button>
-                  <button
                     className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
                     onClick={() => setCurrentTab('flashcard')}
                   >
@@ -2148,21 +2151,6 @@ export function App() {
               }}
             />
           )}
-
-          {currentTab === 'vocabAnalysis' &&
-            (!activeLesson.kind || activeLesson.kind === 'vocab') && (
-              <VocabAnalysisView
-                items={items}
-                ownerId={activeLesson.ownerId || ''}
-                lessonId={activeLesson.id}
-                canAnalyze={Boolean(user)}
-                onRequestLogin={() => setAuthModalOpen(true)}
-                session={vocabAnalysisSessions[activeKey]}
-                onSessionChange={(next) =>
-                  setVocabAnalysisSessions((prev) => ({ ...prev, [activeKey]: next }))
-                }
-              />
-            )}
 
           {currentTab === 'flashcard' && activeLesson.kind !== 'note' && (
             <FlashcardView

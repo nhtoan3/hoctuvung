@@ -2,7 +2,7 @@ import React from 'react';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
 
-export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading' | 'quiz' | 'search';
+export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading' | 'quiz' | 'vocabAnalysis' | 'search';
 
 interface LeftLessonMenuProps {
   /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */
@@ -17,6 +17,7 @@ interface LeftLessonMenuProps {
   onGoHome: () => void;
   onGoMyLessons: () => void;
   onGoQuiz: () => void;
+  onGoVocabAnalysis: () => void;
   onGoAdmin: () => void;
   onSignIn: () => void;
   onClose: () => void;
@@ -42,6 +43,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   onGoHome,
   onGoMyLessons,
   onGoQuiz,
+  onGoVocabAnalysis,
   onGoAdmin,
   onSignIn,
   onClose,
@@ -126,6 +128,19 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             🎯
           </span>
           <span className="side-nav-label">Quiz tổng hợp</span>
+        </button>
+
+        <button
+          type="button"
+          className={`side-nav-item ${view === 'vocabAnalysis' ? 'active' : ''}`}
+          onClick={onGoVocabAnalysis}
+          aria-label="Phân tích từ vựng"
+          title="Phân tích từ vựng"
+        >
+          <span className="side-nav-icon" aria-hidden="true">
+            🔍
+          </span>
+          <span className="side-nav-label">Phân tích từ vựng</span>
         </button>
 
         {user?.role === 'admin' && (

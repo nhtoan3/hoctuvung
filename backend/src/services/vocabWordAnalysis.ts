@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import {
-  VocabItem,
+  VocabAnalysisWord,
   VocabWordAnalysis,
   VocabWordAnalysisPart,
   VocabWordAnalysisSimilar,
@@ -8,15 +8,15 @@ import {
 import { callGeminiText } from './reading.js';
 
 /**
- * Phân tích cấu tạo từ vựng trong một bài học bằng AI:
+ * Phân tích cấu tạo từ vựng bằng AI cho các từ đã chọn từ một hoặc nhiều bài:
  * - parts: các thành tố/chữ ghép lại theo đúng thứ tự tạo thành chữ Hán của từ;
  * - explanation: giải thích ngắn nghĩa/loại từ của các thành tố;
- * - similar: các từ khác chung ít nhất một chữ Hán (ưu tiên từ trong bài).
+ * - similar: các từ khác chung ít nhất một chữ Hán (ưu tiên từ trong nguồn).
  * Server hậu kiểm toàn bộ đầu ra AI (parts ghép đúng chữ, similar chung chữ,
- * inLesson xác định theo dữ liệu bài) rồi mới trả về frontend.
+ * inLesson xác định theo danh sách từ nguồn) rồi mới trả về.
  */
 
-/** Số từ tối đa mỗi lần phân tích (frontend tự chia lô 20 từ). */
+/** Số từ tối đa mỗi lần gọi AI (frontend chia lô 20 từ). */
 export const MAX_VOCAB_ANALYSIS_ITEMS = 20;
 const MAX_VOCAB_ANALYSIS_SIMILAR = 8;
 const MAX_ANALYSIS_PARTS = 12;
@@ -25,7 +25,7 @@ const MAX_PINYIN_CHARS = 120;
 const MAX_MEANING_CHARS = 200;
 const MAX_EXPLANATION_CHARS = 600;
 const MAX_REASON_CHARS = 160;
-const MAX_PROMPT_LESSON_WORDS = 300;
+const MAX_PROMPT_SOURCE_WORDS = 300;
 /** Hạn tổng cho cả chuỗi model dự phòng của một lượt phân tích. */
 const ANALYSIS_DEADLINE_MS = 60000;
 
@@ -68,30 +68,6 @@ function toRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-/** Chuẩn hóa danh sách itemId client gửi lên: số nguyên dương, không trùng, tối đa 20. */
-export function normalizeAnalysisItemIds(raw: unknown): number[] {
-  if (!Array.isArray(raw)) {
-    throw new ApiError(400, 'Danh sách từ cần phân tích không hợp lệ.');
-  }
-  const ids = [
-    ...new Set(
-      raw
-        .map((value) => Number(value))
-        .filter((value) => Number.isInteger(value) && value > 0)
-    ),
-  ];
-  if (ids.length === 0) {
-    throw new ApiError(400, 'Chưa chọn từ nào để phân tích.');
-  }
-  if (ids.length > MAX_VOCAB_ANALYSIS_ITEMS) {
-    throw new ApiError(
-      400,
-      `Mỗi lần chỉ phân tích được tối đa ${MAX_VOCAB_ANALYSIS_ITEMS} từ.`
-    );
-  }
-  return ids;
-}
-
 function hanziChars(text: string): string[] {
   return Array.from(text).filter((ch) => /[\u3400-\u9fff]/.test(ch));
 }
@@ -103,9 +79,9 @@ function sharesHanzi(word: string, candidate: string): boolean {
 }
 
 function buildPrompt(input: {
-  targets: VocabItem[];
-  lessonItems: VocabItem[];
-  lessonName?: string;
+  targets: VocabAnalysisWord[];
+  contextWords: VocabAnalysisWord[];
+  sourceName?: string;
 }): string {
   const targetLines = input.targets.map((item, index) => {
     const pinyin = item.pinyin ? ` [${clamp(item.pinyin, MAX_PINYIN_CHARS)}]` : '';
@@ -114,13 +90,13 @@ function buildPrompt(input: {
   });
 
   const seen = new Set<string>();
-  const lessonLines: string[] = [];
-  for (const item of input.lessonItems) {
+  const contextLines: string[] = [];
+  for (const item of input.contextWords) {
     const hanzi = clamp(item.hanzi, MAX_HANZI_CHARS).replace(/\s+/g, '');
     if (!hanzi || seen.has(hanzi)) continue;
     seen.add(hanzi);
-    lessonLines.push(`- ${hanzi}${item.meaning ? ` — ${clamp(item.meaning, 120)}` : ''}`);
-    if (lessonLines.length >= MAX_PROMPT_LESSON_WORDS) break;
+    contextLines.push(`- ${hanzi}${item.meaning ? ` — ${clamp(item.meaning, 120)}` : ''}`);
+    if (contextLines.length >= MAX_PROMPT_SOURCE_WORDS) break;
   }
 
   return [
@@ -131,13 +107,13 @@ function buildPrompt(input: {
     '- parts: tách từ thành các thành tố (chữ Hán hoặc từ con) có nghĩa, theo đúng thứ tự xuất hiện. Nối nội dung `text` của tất cả các phần theo thứ tự PHẢI bằng đúng chữ Hán của từ (không thêm/bớt/đổi chữ). Từ đơn 1 chữ Hán thì parts có 1 phần là chính chữ đó.',
     '- Với mỗi phần: text là chữ Hán của phần đó; pinyin có dấu thanh (các âm tiết cách nhau bằng khoảng trắng, chọn cách đọc đúng theo nghĩa của từ); meaning là nghĩa tiếng Việt ngắn gọn (tối đa 60 ký tự).',
     '- explanation: giải thích ngắn gọn bằng tiếng Việt (tối đa 300 ký tự) về cấu tạo từ, quan hệ giữa các thành tố và nghĩa ghép của cả từ.',
-    '- similar: tối đa 8 từ khác có chung ít nhất một chữ Hán với từ đang phân tích (KHÔNG gồm chính từ đó). Ưu tiên các từ có trong danh sách từ của bài bên dưới; nếu không đủ mới gợi ý từ thông dụng khác có liên quan. Mỗi mục gồm hanzi (chữ Hán), pinyin, meaning (nghĩa tiếng Việt) và reason (lý do tương đồng ngắn gọn bằng tiếng Việt, tối đa 100 ký tự). Không bịa từ có chữ Hán không chung với từ đang phân tích.',
+    '- similar: tối đa 8 từ khác có chung ít nhất một chữ Hán với từ đang phân tích (KHÔNG gồm chính từ đó). Ưu tiên các từ có trong danh sách từ của các bài nguồn bên dưới; nếu không đủ mới gợi ý từ thông dụng khác có liên quan. Mỗi mục gồm hanzi (chữ Hán), pinyin, meaning (nghĩa tiếng Việt) và reason (lý do tương đồng ngắn gọn bằng tiếng Việt, tối đa 100 ký tự). Không bịa từ có chữ Hán không chung với từ đang phân tích.',
     '',
-    `Các từ cần phân tích${input.lessonName ? ` (trong bài "${clamp(input.lessonName, 120)}")` : ''}:`,
+    `Các từ cần phân tích${input.sourceName ? ` (trong nguồn "${clamp(input.sourceName, 160)}")` : ''}:`,
     ...targetLines,
     '',
-    'Danh sách toàn bộ từ vựng của bài (để ưu tiên chọn từ tương đồng trong bài):',
-    ...(lessonLines.length > 0 ? lessonLines : ['(bài chưa có danh sách từ khác)']),
+    'Danh sách từ vựng của các bài nguồn (để ưu tiên chọn từ tương đồng trong nguồn):',
+    ...(contextLines.length > 0 ? contextLines : ['(nguồn chưa có danh sách từ khác)']),
     '',
     'Trả về DUY NHẤT JSON đúng dạng sau, không thêm chữ nào ngoài JSON:',
     `{"results":[${input.targets
@@ -172,8 +148,8 @@ function sanitizeParts(raw: unknown, wordHanzi: string): VocabWordAnalysisPart[]
 
 function sanitizeSimilar(
   raw: unknown,
-  word: VocabItem,
-  lessonByHanzi: Map<string, VocabItem>
+  word: VocabAnalysisWord,
+  contextByHanzi: Map<string, VocabAnalysisWord>
 ): VocabWordAnalysisSimilar[] {
   const rawList = Array.isArray(raw) ? raw : [];
   const seen = new Set<string>([word.hanzi]);
@@ -188,26 +164,26 @@ function sanitizeSimilar(
     if (!hanzi || seen.has(hanzi)) continue;
     if (!sharesHanzi(word.hanzi, hanzi)) continue;
     seen.add(hanzi);
-    const lessonItem = lessonByHanzi.get(hanzi);
+    const contextItem = contextByHanzi.get(hanzi);
     similar.push({
       hanzi,
-      pinyin: lessonItem
-        ? clamp(lessonItem.pinyin, MAX_PINYIN_CHARS)
+      pinyin: contextItem
+        ? clamp(contextItem.pinyin, MAX_PINYIN_CHARS)
         : clamp(item.pinyin, MAX_PINYIN_CHARS),
-      meaning: lessonItem
-        ? clamp(lessonItem.meaning, MAX_MEANING_CHARS)
+      meaning: contextItem
+        ? clamp(contextItem.meaning, MAX_MEANING_CHARS)
         : clamp(item.meaning, MAX_MEANING_CHARS),
-      inLesson: Boolean(lessonItem),
+      inLesson: Boolean(contextItem),
       reason: clamp(item.reason, MAX_REASON_CHARS),
     });
   }
   return similar;
 }
 
-export async function analyzeVocabWordsInLesson(input: {
-  targets: VocabItem[];
-  lessonItems: VocabItem[];
-  lessonName?: string;
+export async function analyzeVocabWords(input: {
+  targets: VocabAnalysisWord[];
+  contextWords: VocabAnalysisWord[];
+  sourceName?: string;
   /** Model người dùng chọn (đã qua parseReadingModel); bỏ trống = mặc định máy chủ. */
   model?: string;
 }): Promise<{ results: VocabWordAnalysis[]; model: string }> {
@@ -236,10 +212,10 @@ export async function analyzeVocabWordsInLesson(input: {
     );
   }
 
-  const lessonByHanzi = new Map<string, VocabItem>();
-  for (const item of input.lessonItems) {
+  const contextByHanzi = new Map<string, VocabAnalysisWord>();
+  for (const item of input.contextWords) {
     const hanzi = clamp(item.hanzi, MAX_HANZI_CHARS).replace(/\s+/g, '');
-    if (hanzi && !lessonByHanzi.has(hanzi)) lessonByHanzi.set(hanzi, item);
+    if (hanzi && !contextByHanzi.has(hanzi)) contextByHanzi.set(hanzi, item);
   }
 
   const results = input.targets.map((target, index) => {
@@ -260,7 +236,7 @@ export async function analyzeVocabWordsInLesson(input: {
       hanzi: target.hanzi,
       parts: sanitizeParts(entry.parts, target.hanzi),
       explanation: clamp(entry.explanation, MAX_EXPLANATION_CHARS),
-      similar: sanitizeSimilar(entry.similar, target, lessonByHanzi),
+      similar: sanitizeSimilar(entry.similar, target, contextByHanzi),
     };
   });
 

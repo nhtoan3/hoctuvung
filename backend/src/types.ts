@@ -42,6 +42,60 @@ export interface VocabWordAnalysis {
   similar: VocabWordAnalysisSimilar[];
 }
 
+/** Từ vựng tối giản dùng trong snapshot thư viện Phân tích. */
+export interface VocabAnalysisWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Một từ đã chọn trong bài phân tích kèm kết quả AI (null = chưa phân tích). */
+export interface VocabAnalysisEntry extends VocabAnalysisWord {
+  analysis: VocabWordAnalysis | null;
+}
+
+/** Nguồn từ vựng của bài phân tích (một bài vocab + các item được chọn). */
+export interface VocabAnalysisSource {
+  ownerId: string;
+  lessonId: string;
+  itemIds: number[];
+}
+
+/** Tên bài nguồn tại thời điểm lưu bài phân tích. */
+export interface VocabAnalysisSourceRef {
+  ownerId: string;
+  lessonId: string;
+  lessonName: string;
+}
+
+/** Folder phân tích từ vựng của một user. */
+export interface VocabAnalysisFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** Metadata một bài phân tích trong thư viện (không kèm entries). */
+export interface VocabAnalysisSet {
+  id: string;
+  folderId: string | null;
+  name: string;
+  model: string;
+  sources: VocabAnalysisSource[];
+  sourceRefs: VocabAnalysisSourceRef[];
+  wordCount: number;
+  analyzedCount: number;
+  generatedModel: string;
+  generatedAt?: string;
+  createdAt: number;
+  updatedAt?: string;
+}
+
+/** Chi tiết bài phân tích kèm snapshot kết quả đã lưu. */
+export interface VocabAnalysisSetDetail extends VocabAnalysisSet {
+  entries: VocabAnalysisEntry[];
+}
+
 export type LessonKind = 'vocab' | 'dialogue' | 'note';
 
 /** Mark định dạng được phép trong document ngữ pháp (whitelist). */

@@ -210,14 +210,58 @@ export interface VocabWordAnalysis {
   similar: VocabWordAnalysisSimilar[];
 }
 
-/** Kết quả phân tích từ vựng của bài giữ trong phiên làm việc (không lưu DB/localStorage). */
-export interface VocabAnalysisSession {
-  /** Chữ ký danh sách từ (id:hanzi:meaning) lúc phân tích — đổi từ là bỏ kết quả cũ. */
-  signature: string;
-  /** Kết quả theo item id. */
-  results: Record<number, VocabWordAnalysis>;
-  /** Model AI thực tế đã dùng cho lần phân tích gần nhất. */
+/** Từ vựng tối giản dùng trong snapshot thư viện Phân tích. */
+export interface VocabAnalysisWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Một từ đã chọn trong bài phân tích kèm kết quả AI (null = chưa phân tích). */
+export interface VocabAnalysisEntry extends VocabAnalysisWord {
+  analysis: VocabWordAnalysis | null;
+}
+
+/** Nguồn từ vựng của bài phân tích (một bài vocab + các item được chọn). */
+export interface VocabAnalysisSource {
+  ownerId: string;
+  lessonId: string;
+  itemIds: number[];
+}
+
+/** Tên bài nguồn tại thời điểm lưu bài phân tích. */
+export interface VocabAnalysisSourceRef {
+  ownerId: string;
+  lessonId: string;
+  lessonName: string;
+}
+
+/** Folder phân tích từ vựng của một user. */
+export interface VocabAnalysisFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** Metadata một bài phân tích trong thư viện (không kèm entries). */
+export interface VocabAnalysisSet {
+  id: string;
+  folderId: string | null;
+  name: string;
   model: string;
+  sources: VocabAnalysisSource[];
+  sourceRefs: VocabAnalysisSourceRef[];
+  wordCount: number;
+  analyzedCount: number;
+  generatedModel: string;
+  generatedAt?: string;
+  createdAt: number;
+  updatedAt?: string;
+}
+
+/** Chi tiết bài phân tích kèm snapshot kết quả đã lưu. */
+export interface VocabAnalysisSetDetail extends VocabAnalysisSet {
+  entries: VocabAnalysisEntry[];
 }
 
 export type UserRole = 'user' | 'admin';
@@ -240,8 +284,7 @@ export type AppTab =
   | 'dialogueEdit'
   | 'dialogueQuestions'
   | 'note'
-  | 'reading'
-  | 'vocabAnalysis';
+  | 'reading';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
 
 export interface AdminOverview {

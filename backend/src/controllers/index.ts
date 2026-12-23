@@ -11,6 +11,7 @@ import { radicalRouter } from './radicalController.js';
 import { readingRouter } from './readingController.js';
 import { searchRouter } from './searchController.js';
 import { userRouter } from './userController.js';
+import { vocabAnalysisRouter } from './vocabAnalysisController.js';
 import { vocabRouter } from './vocabController.js';
 
 export const apiRouter = Router();
@@ -23,6 +24,7 @@ apiRouter.use(dialogueRouter);
 apiRouter.use(readingRouter);
 apiRouter.use(searchRouter);
 apiRouter.use(quizRouter);
+apiRouter.use(vocabAnalysisRouter);
 apiRouter.use(vocabRouter);
 apiRouter.use(chatRouter);
 apiRouter.use(folderRouter);
