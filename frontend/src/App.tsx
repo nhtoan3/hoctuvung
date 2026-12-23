@@ -14,6 +14,7 @@ import {
   ParsedVocabRow,
   ReadingGenerateSource,
   ReadingPassage,
+  VocabAnalysisSession,
   VocabItem,
   VocabStatus,
 } from './types';
@@ -23,6 +24,7 @@ import { TableView, type RadicalRefreshSummary } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
+import { VocabAnalysisView } from './components/vocab/VocabAnalysisView';
 import { PassageReader } from './components/reading/PassageReader';
 import { ReadingPassageOptionsDialog } from './components/reading/ReadingPassageOptionsDialog';
 import { QuizSessionView } from './components/quiz/QuizSessionView';
@@ -240,6 +242,15 @@ export function App() {
   const [syncError, setSyncError] = useState<string>('');
   const [lessonLoading, setLessonLoading] = useState(false);
   const lessonLoadingTimer = useRef<number | null>(null);
+  /** Kết quả tab 🔍 Phân tích theo bài, chỉ giữ trong phiên (không DB/localStorage). */
+  const [vocabAnalysisSessions, setVocabAnalysisSessions] = useState<
+    Record<string, VocabAnalysisSession>
+  >({});
+
+  // Đổi tài khoản thì bỏ kết quả phân tích AI của phiên trước.
+  useEffect(() => {
+    setVocabAnalysisSessions({});
+  }, [user?.id]);
 
   // Đổi bài / đăng xuất: thoát chế độ sửa ngữ pháp, bỏ thay đổi chưa lưu.
   useEffect(() => {
@@ -777,7 +788,8 @@ export function App() {
         currentTab === 'flashcard' ||
         currentTab === 'quiz' ||
         currentTab === 'mixedQuiz' ||
-        currentTab === 'note'
+        currentTab === 'note' ||
+        currentTab === 'vocabAnalysis'
       ) {
         setCurrentTab('dialogue');
       }
@@ -1967,6 +1979,12 @@ export function App() {
                     📖 Luyện đọc
                   </button>
                   <button
+                    className={`tab-btn ${currentTab === 'vocabAnalysis' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('vocabAnalysis')}
+                  >
+                    🔍 Phân tích
+                  </button>
+                  <button
                     className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
                     onClick={() => setCurrentTab('flashcard')}
                   >
@@ -2130,6 +2148,21 @@ export function App() {
               }}
             />
           )}
+
+          {currentTab === 'vocabAnalysis' &&
+            (!activeLesson.kind || activeLesson.kind === 'vocab') && (
+              <VocabAnalysisView
+                items={items}
+                ownerId={activeLesson.ownerId || ''}
+                lessonId={activeLesson.id}
+                canAnalyze={Boolean(user)}
+                onRequestLogin={() => setAuthModalOpen(true)}
+                session={vocabAnalysisSessions[activeKey]}
+                onSessionChange={(next) =>
+                  setVocabAnalysisSessions((prev) => ({ ...prev, [activeKey]: next }))
+                }
+              />
+            )}
 
           {currentTab === 'flashcard' && activeLesson.kind !== 'note' && (
             <FlashcardView

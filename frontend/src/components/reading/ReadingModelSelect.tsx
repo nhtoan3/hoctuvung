@@ -99,6 +99,10 @@ interface ReadingModelSelectProps {
   models: ReadingModelOption[];
   defaultModel?: string;
   disabled?: boolean;
+  /** Nhãn hiển thị trước ô chọn (mặc định `🤖 Model AI:`). */
+  label?: string;
+  /** aria-label cho ô chọn (mặc định theo luồng sinh đoạn văn). */
+  ariaLabel?: string;
 }
 
 /**
@@ -112,6 +116,8 @@ export const ReadingModelSelect: React.FC<ReadingModelSelectProps> = ({
   models,
   defaultModel = '',
   disabled = false,
+  label = '🤖 Model AI:',
+  ariaLabel = 'Chọn model AI sinh đoạn văn',
 }) => {
   const selected = models.find((option) => option.id === value);
   const options = [
@@ -132,14 +138,14 @@ export const ReadingModelSelect: React.FC<ReadingModelSelectProps> = ({
 
   return (
     <span className="reading-model-select">
-      <span className="reading-model-label">🤖 Model AI:</span>
+      <span className="reading-model-label">{label}</span>
       <AppSelect
         className="reading-model-control"
         value={value}
         options={options}
         onChange={onChange}
         disabled={disabled}
-        aria-label="Chọn model AI sinh đoạn văn"
+        aria-label={ariaLabel}
       />
       {hint && <span className="reading-model-hint">{hint}</span>}
     </span>

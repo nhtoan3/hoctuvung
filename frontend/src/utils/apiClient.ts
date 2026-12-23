@@ -25,6 +25,7 @@ import {
   ReadingPassageAttempt,
   ShareUser,
   VocabAnalysisResult,
+  VocabWordAnalysis,
 } from '../types';
 
 /** Phiên đăng nhập do API cấp: user + token tự ký. */
@@ -524,6 +525,30 @@ export async function analyzeVocabWords(
     {
       method: 'POST',
       body: jsonBody({ words }),
+    }
+  );
+  return { results: data.results || [], model: data.model || '' };
+}
+
+/**
+ * Phân tích cấu tạo + từ tương đồng cho tối đa 20 từ của một bài vocab.
+ * `model` trống = mặc định máy chủ; server trả `model` thực tế đã dùng.
+ */
+export async function analyzeLessonVocabWords(
+  ownerId: string,
+  lessonId: string,
+  itemIds: number[],
+  model?: string
+): Promise<{ results: VocabWordAnalysis[]; model: string }> {
+  const data = await request<{ results: VocabWordAnalysis[]; model?: string }>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/vocab-analysis`,
+    {
+      method: 'POST',
+      body: jsonBody({
+        ownerId,
+        itemIds,
+        ...(model ? { model } : {}),
+      }),
     }
   );
   return { results: data.results || [], model: data.model || '' };

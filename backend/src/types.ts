@@ -17,6 +17,31 @@ export interface VocabAnalysisResult {
   radicals: string;
 }
 
+/** Một phần cấu tạo của từ (chữ hoặc từ con) do AI phân tích. */
+export interface VocabWordAnalysisPart {
+  text: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Một từ tương đồng (chung chữ Hán) gợi ý kèm lý do. */
+export interface VocabWordAnalysisSimilar {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  /** true nếu từ này có trong bài đang phân tích (server xác định). */
+  inLesson: boolean;
+  reason: string;
+}
+
+/** Kết quả phân tích cấu tạo + từ tương đồng cho một từ vựng. */
+export interface VocabWordAnalysis {
+  hanzi: string;
+  parts: VocabWordAnalysisPart[];
+  explanation: string;
+  similar: VocabWordAnalysisSimilar[];
+}
+
 export type LessonKind = 'vocab' | 'dialogue' | 'note';
 
 /** Mark định dạng được phép trong document ngữ pháp (whitelist). */

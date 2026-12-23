@@ -185,6 +185,41 @@ export interface VocabAnalysisResult {
   radicals: string;
 }
 
+/** Một phần cấu tạo của từ (chữ hoặc từ con) do AI phân tích. */
+export interface VocabWordAnalysisPart {
+  text: string;
+  pinyin: string;
+  meaning: string;
+}
+
+/** Một từ tương đồng (chung chữ Hán) gợi ý kèm lý do. */
+export interface VocabWordAnalysisSimilar {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  /** true nếu từ này có trong bài đang phân tích (server xác định). */
+  inLesson: boolean;
+  reason: string;
+}
+
+/** Kết quả phân tích cấu tạo + từ tương đồng cho một từ vựng. */
+export interface VocabWordAnalysis {
+  hanzi: string;
+  parts: VocabWordAnalysisPart[];
+  explanation: string;
+  similar: VocabWordAnalysisSimilar[];
+}
+
+/** Kết quả phân tích từ vựng của bài giữ trong phiên làm việc (không lưu DB/localStorage). */
+export interface VocabAnalysisSession {
+  /** Chữ ký danh sách từ (id:hanzi:meaning) lúc phân tích — đổi từ là bỏ kết quả cũ. */
+  signature: string;
+  /** Kết quả theo item id. */
+  results: Record<number, VocabWordAnalysis>;
+  /** Model AI thực tế đã dùng cho lần phân tích gần nhất. */
+  model: string;
+}
+
 export type UserRole = 'user' | 'admin';
 
 /** Tài khoản đăng nhập, lưu trong bảng public.login_users. */
@@ -205,7 +240,8 @@ export type AppTab =
   | 'dialogueEdit'
   | 'dialogueQuestions'
   | 'note'
-  | 'reading';
+  | 'reading'
+  | 'vocabAnalysis';
 export type QuizMode = 'hanzi-to-meaning' | 'audio-to-hanzi' | 'meaning-to-hanzi' | 'mix';
 
 export interface AdminOverview {
