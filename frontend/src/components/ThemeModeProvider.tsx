@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { CssBaseline } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { createAppTheme } from '../theme';
 import { ColorMode, loadColorMode, saveColorMode } from '../utils/uiPrefs';
@@ -61,7 +62,12 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   return (
     <ThemeModeContext.Provider value={value}>
-      <ThemeProvider theme={theme}>{children}</ThemeProvider>
+      <ThemeProvider theme={theme}>
+        {/* CSS base toàn cục của MUI (reset + style body/html theo theme).
+            Tắt enableColorScheme vì `color-scheme` đã được set cùng data-theme. */}
+        <CssBaseline enableColorScheme={false} />
+        {children}
+      </ThemeProvider>
     </ThemeModeContext.Provider>
   );
 };

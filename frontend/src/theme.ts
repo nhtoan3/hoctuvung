@@ -1,5 +1,9 @@
 import { createTheme } from '@mui/material/styles';
 
+/** Font body dùng chung cho typography MUI và CSS base (khớp rule `body` trong `index.css`). */
+const BODY_FONT_FAMILY =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
 /**
  * Theme MUI bám theo bảng màu / bo góc / typography hiện có của app
  * (xem các biến CSS trong `index.css`) để việc chuyển dần sang MUI
@@ -104,8 +108,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
       borderRadius: 6,
     },
     typography: {
-      fontFamily:
-        '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      fontFamily: BODY_FONT_FAMILY,
       button: {
         textTransform: 'none',
         fontWeight: 500,
@@ -113,6 +116,18 @@ export function createAppTheme(mode: 'light' | 'dark') {
       },
     },
     components: {
+      // CSS base của MUI (bật <CssBaseline /> trong ThemeModeProvider): giữ đúng
+      // font/nền/chữ của app ở cả hai mode, kể cả khi rule emotion nằm sau index.css.
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: {
+            fontFamily: BODY_FONT_FAMILY,
+            lineHeight: 1.5,
+            backgroundColor: tokens.backgroundDefault,
+            color: tokens.textPrimary,
+          },
+        },
+      },
       MuiButton: {
         defaultProps: {
           disableElevation: true,
