@@ -7952,9 +7952,9 @@ html {
   }
 }
 
-/* Giới hạn kích thước tối đa cho mọi nút bấm trong app (kể cả MUI Button/IconButton/Tab). */
+/* Giới hạn kích thước nút bấm trong app (kể cả MUI Button/IconButton/Tab): rộng 100%, cao tối đa 32px. */
 button {
-  max-width: 120px;
+  width: 100%;
   max-height: 32px;
 }
 
