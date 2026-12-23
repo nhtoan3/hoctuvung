@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@mui/material';
 import { AppButton } from '../../ui/AppButton';
 import { ReadingModelSelect } from '../reading/ReadingModelSelect';
+import { TablePagination } from '../TablePagination';
 import {
   loadStoredReadingModel,
   resolveValidReadingModel,
@@ -41,6 +42,8 @@ export const VocabAnalysisView: React.FC<VocabAnalysisViewProps> = ({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Model AI dùng chung lựa chọn với Luyện đọc (chỉ lưu lựa chọn ở localStorage).
   const [storedModel, setStoredModel] = useState(loadStoredReadingModel);
@@ -128,6 +131,23 @@ export const VocabAnalysisView: React.FC<VocabAnalysisViewProps> = ({
   const total = detail?.wordCount ?? entries.length;
   const analyzed = detail?.analyzedCount ?? entries.filter((entry) => entry.analysis).length;
   const remaining = Math.max(0, total - analyzed);
+
+  // Phân trang danh sách thẻ từ vựng (cùng cơ chế với TablePagination của các bảng).
+  const showAll = pageSize <= 0;
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(entries.length / pageSize));
+  const currentPage = showAll ? 1 : Math.min(Math.max(1, page), totalPages);
+  const pageStart = showAll ? 0 : (currentPage - 1) * pageSize;
+  const pageEntries = showAll ? entries : entries.slice(pageStart, pageStart + pageSize);
+
+  // Đổi bài / trạng thái đăng nhập thì về trang đầu.
+  useEffect(() => {
+    setPage(1);
+  }, [ownerId, lessonId, canAnalyze]);
+
+  // Số từ thay đổi (bài ngắn lại) có thể làm trang hiện tại vượt quá số trang.
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   return (
     <section className="vocab-analysis-view">
@@ -226,11 +246,27 @@ export const VocabAnalysisView: React.FC<VocabAnalysisViewProps> = ({
       )}
 
       {canAnalyze && entries.length > 0 && (
-        <div className="vocab-analysis-grid">
-          {entries.map((entry) => (
-            <VocabAnalysisCard key={entry.itemId} entry={entry} />
-          ))}
-        </div>
+        <>
+          <div className="vocab-analysis-grid">
+            {pageEntries.map((entry) => (
+              <VocabAnalysisCard key={entry.itemId} entry={entry} />
+            ))}
+          </div>
+          <TablePagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={entries.length}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            pageSizeOptions={[5, 10, 15, 20, 0]}
+            itemLabel="từ"
+            pageSizeLabel="Số từ:"
+            pageSizeAriaLabel="Số từ mỗi trang"
+          />
+        </>
       )}
     </section>
   );
