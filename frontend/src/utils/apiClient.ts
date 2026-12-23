@@ -10,6 +10,7 @@ import {
   Lesson,
   LessonFolder,
   LessonRef,
+  LessonVocabAnalysis,
   ManagedUser,
   ParsedRadicalRow,
   QuizAttemptSummary,
@@ -24,11 +25,7 @@ import {
   ReadingPassage,
   ReadingPassageAttempt,
   ShareUser,
-  VocabAnalysisFolder,
   VocabAnalysisResult,
-  VocabAnalysisSet,
-  VocabAnalysisSetDetail,
-  VocabAnalysisSource,
   VocabWordAnalysis,
 } from '../types';
 
@@ -535,87 +532,42 @@ export async function analyzeVocabWords(
 }
 
 // ============================================================
-// Thư viện Phân tích từ vựng độc lập — folder + bài phân tích + snapshot
+// Phân tích từ vựng theo bài học — snapshot đã lưu + phân tích AI
 // ============================================================
 
-export async function fetchVocabAnalysisLibrary(): Promise<{
-  folders: VocabAnalysisFolder[];
-  sets: VocabAnalysisSet[];
-}> {
-  const data = await request<{ folders: VocabAnalysisFolder[]; sets: VocabAnalysisSet[] }>(
-    '/api/vocab-analysis/folders'
+/** Kết quả phân tích đã lưu của một bài (không gọi AI). */
+export async function fetchLessonVocabAnalysis(
+  ownerId: string,
+  lessonId: string
+): Promise<LessonVocabAnalysis> {
+  const data = await request<{ analysis: LessonVocabAnalysis }>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/vocab-analysis?ownerId=${encodeURIComponent(ownerId)}`
   );
-  return { folders: data.folders || [], sets: data.sets || [] };
-}
-
-/** Tạo folder phân tích mới (không id) hoặc đổi tên folder phân tích (có id). */
-export async function saveVocabAnalysisFolder(input: {
-  id?: string;
-  name: string;
-}): Promise<VocabAnalysisFolder> {
-  const data = await request<{ folder: VocabAnalysisFolder }>('/api/vocab-analysis/folders', {
-    method: 'POST',
-    body: jsonBody(input),
-  });
-  return data.folder;
-}
-
-export async function deleteVocabAnalysisFolder(id: string): Promise<void> {
-  await request<void>(`/api/vocab-analysis/folders/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
+  return data.analysis;
 }
 
 /**
- * Tạo mới (không id) hoặc cập nhật bài phân tích. Khi tạo mới hoặc đổi lựa chọn
- * từ, server resolve lại nguồn và reset snapshot kết quả (analysis null);
- * đổi tên / folder / model giữ nguyên snapshot đã lưu.
+ * Phân tích tối đa 20 từ của bài bằng AI và lưu vào snapshot theo bài.
+ * `model` trống = mặc định máy chủ.
  */
-export async function saveVocabAnalysisSet(input: {
-  id?: string;
-  folderId: string | null;
-  name: string;
-  model: string;
-  sources: VocabAnalysisSource[];
-}): Promise<VocabAnalysisSetDetail> {
-  const data = await request<{ set: VocabAnalysisSetDetail }>('/api/vocab-analysis/sets', {
-    method: 'POST',
-    body: jsonBody(input),
-  });
-  return data.set;
-}
-
-/** Chi tiết bài phân tích đã lưu (gồm snapshot kết quả, không gọi AI). */
-export async function fetchVocabAnalysisSet(id: string): Promise<VocabAnalysisSetDetail> {
-  const data = await request<{ set: VocabAnalysisSetDetail }>(
-    `/api/vocab-analysis/sets/${encodeURIComponent(id)}`
-  );
-  return data.set;
-}
-
-export async function deleteVocabAnalysisSet(id: string): Promise<void> {
-  await request<void>(`/api/vocab-analysis/sets/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-}
-
-/**
- * Phân tích tối đa 20 từ của bài phân tích bằng AI và ghi vào snapshot.
- * `reset` xoá kết quả cũ của các từ được chọn trước khi áp kết quả mới.
- */
-export async function analyzeVocabAnalysisSet(
-  setId: string,
-  indexes: number[],
-  reset = false
-): Promise<VocabAnalysisSetDetail> {
-  const data = await request<{ set: VocabAnalysisSetDetail }>(
-    `/api/vocab-analysis/sets/${encodeURIComponent(setId)}/analyze`,
+export async function analyzeLessonVocabAnalysis(input: {
+  ownerId: string;
+  lessonId: string;
+  itemIds: number[];
+  model?: string;
+}): Promise<LessonVocabAnalysis> {
+  const data = await request<{ analysis: LessonVocabAnalysis }>(
+    `/api/lessons/${encodeURIComponent(input.lessonId)}/vocab-analysis/analyze`,
     {
       method: 'POST',
-      body: jsonBody({ indexes, ...(reset ? { reset: true } : {}) }),
+      body: jsonBody({
+        ownerId: input.ownerId,
+        itemIds: input.itemIds,
+        ...(input.model ? { model: input.model } : {}),
+      }),
     }
   );
-  return data.set;
+  return data.analysis;
 }
 
 // ============================================================

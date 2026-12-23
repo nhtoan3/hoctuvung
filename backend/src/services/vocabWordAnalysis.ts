@@ -1,19 +1,28 @@
 import { ApiError } from '../errors.js';
 import {
+  Radical,
   VocabAnalysisWord,
   VocabWordAnalysis,
   VocabWordAnalysisPart,
   VocabWordAnalysisSimilar,
 } from '../types.js';
+import { fetchRadicals } from '../repositories/radicalRepository.js';
 import { callGeminiText } from './reading.js';
+import {
+  buildAllowedRadicalMap,
+  buildRadicalPromptList,
+  cleanRadicalChars,
+  formatRadicals,
+} from './vocabAnalyze.js';
 
 /**
- * Phân tích cấu tạo từ vựng bằng AI cho các từ đã chọn từ một hoặc nhiều bài:
+ * Phân tích cấu tạo từ vựng bằng AI cho các từ của một bài từ vựng:
  * - parts: các thành tố/chữ ghép lại theo đúng thứ tự tạo thành chữ Hán của từ;
+ * - radicals: bộ thủ chính của các chữ Hán trong từ (chỉ lấy từ thư viện hệ thống);
  * - explanation: giải thích ngắn nghĩa/loại từ của các thành tố;
- * - similar: các từ khác chung ít nhất một chữ Hán (ưu tiên từ trong nguồn).
- * Server hậu kiểm toàn bộ đầu ra AI (parts ghép đúng chữ, similar chung chữ,
- * inLesson xác định theo danh sách từ nguồn) rồi mới trả về.
+ * - similar: các từ khác chung ít nhất một chữ Hán (ưu tiên từ trong bài).
+ * Server hậu kiểm toàn bộ đầu ra AI (parts ghép đúng chữ, radicals thuộc thư viện,
+ * similar chung chữ, inLesson xác định theo danh sách từ nguồn) rồi mới trả về.
  */
 
 /** Số từ tối đa mỗi lần gọi AI (frontend chia lô 20 từ). */
@@ -82,6 +91,7 @@ function buildPrompt(input: {
   targets: VocabAnalysisWord[];
   contextWords: VocabAnalysisWord[];
   sourceName?: string;
+  radicalList: string;
 }): string {
   const targetLines = input.targets.map((item, index) => {
     const pinyin = item.pinyin ? ` [${clamp(item.pinyin, MAX_PINYIN_CHARS)}]` : '';
@@ -107,22 +117,28 @@ function buildPrompt(input: {
     '- parts: tách từ thành các thành tố (chữ Hán hoặc từ con) có nghĩa, theo đúng thứ tự xuất hiện. Nối nội dung `text` của tất cả các phần theo thứ tự PHẢI bằng đúng chữ Hán của từ (không thêm/bớt/đổi chữ). Từ đơn 1 chữ Hán thì parts có 1 phần là chính chữ đó.',
     '- Với mỗi phần: text là chữ Hán của phần đó; pinyin có dấu thanh (các âm tiết cách nhau bằng khoảng trắng, chọn cách đọc đúng theo nghĩa của từ); meaning là nghĩa tiếng Việt ngắn gọn (tối đa 60 ký tự).',
     '- explanation: giải thích ngắn gọn bằng tiếng Việt (tối đa 300 ký tự) về cấu tạo từ, quan hệ giữa các thành tố và nghĩa ghép của cả từ.',
-    '- similar: tối đa 8 từ khác có chung ít nhất một chữ Hán với từ đang phân tích (KHÔNG gồm chính từ đó). Ưu tiên các từ có trong danh sách từ của các bài nguồn bên dưới; nếu không đủ mới gợi ý từ thông dụng khác có liên quan. Mỗi mục gồm hanzi (chữ Hán), pinyin, meaning (nghĩa tiếng Việt) và reason (lý do tương đồng ngắn gọn bằng tiếng Việt, tối đa 100 ký tự). Không bịa từ có chữ Hán không chung với từ đang phân tích.',
+    '- radicals: với MỖI chữ Hán trong từ, chọn đúng MỘT bộ thủ chính của chữ đó.',
+    input.radicalList
+      ? `- radicals CHỈ được chọn từ danh sách bộ thủ của hệ thống dưới đây (ký tự trước dấu "/" là bộ gốc, các ký tự sau là biến thể hợp lệ của nó — được dùng biến thể nếu chữ dùng dạng biến thể đó). TUYỆT ĐỐI không dùng bộ thủ ngoài danh sách này: ${input.radicalList}`
+      : '- Hệ thống hiện không có danh sách bộ thủ nào: trả radicals là mảng rỗng cho mọi từ.',
+    '- Nếu một chữ Hán của từ không có bộ thủ trong danh sách trên thì bỏ qua chữ đó trong radicals, không được bịa bộ thủ khác thay thế.',
+    '- similar: tối đa 8 từ khác có chung ít nhất một chữ Hán với từ đang phân tích (KHÔNG gồm chính từ đó). Ưu tiên các từ có trong danh sách từ của bài nguồn bên dưới; nếu không đủ mới gợi ý từ thông dụng khác có liên quan. Mỗi mục gồm hanzi (chữ Hán), pinyin, meaning (nghĩa tiếng Việt) và reason (lý do tương đồng ngắn gọn bằng tiếng Việt, tối đa 100 ký tự). Không bịa từ có chữ Hán không chung với từ đang phân tích.',
     '',
-    `Các từ cần phân tích${input.sourceName ? ` (trong nguồn "${clamp(input.sourceName, 160)}")` : ''}:`,
+    `Các từ cần phân tích${input.sourceName ? ` (trong bài "${clamp(input.sourceName, 160)}")` : ''}:`,
     ...targetLines,
     '',
-    'Danh sách từ vựng của các bài nguồn (để ưu tiên chọn từ tương đồng trong nguồn):',
+    'Danh sách từ vựng của bài học (để ưu tiên chọn từ tương đồng trong bài):',
     ...(contextLines.length > 0 ? contextLines : ['(nguồn chưa có danh sách từ khác)']),
     '',
     'Trả về DUY NHẤT JSON đúng dạng sau, không thêm chữ nào ngoài JSON:',
     `{"results":[${input.targets
       .map(
         () =>
-          '{"hanzi":"...","parts":[{"text":"...","pinyin":"...","meaning":"..."}],"explanation":"...","similar":[{"hanzi":"...","pinyin":"...","meaning":"...","reason":"..."}]}'
+          '{"hanzi":"...","radicals":["<ký tự bộ thủ>"],"parts":[{"text":"...","pinyin":"...","meaning":"..."}],"explanation":"...","similar":[{"hanzi":"...","pinyin":"...","meaning":"...","reason":"..."}]}'
       )
       .join(',')}]}`,
     `- results: đúng ${input.targets.length} phần tử, giữ nguyên thứ tự các từ ở trên.`,
+    '- radicals: mảng các ký tự bộ thủ (mỗi phần tử đúng một ký tự trong danh sách hệ thống), theo thứ tự các chữ trong từ; mảng rỗng nếu không có bộ thủ nào hợp lệ.',
   ].join('\n');
 }
 
@@ -187,14 +203,24 @@ export async function analyzeVocabWords(input: {
   /** Model người dùng chọn (đã qua parseReadingModel); bỏ trống = mặc định máy chủ. */
   model?: string;
 }): Promise<{ results: VocabWordAnalysis[]; model: string }> {
-  const prompt = buildPrompt(input);
+  let radicalLibrary: Radical[] = [];
+  try {
+    radicalLibrary = await fetchRadicals();
+  } catch {
+    // Thiếu bảng/không đọc được thư viện bộ thủ: vẫn phân tích cấu tạo + tương đồng, radicals để rỗng.
+    radicalLibrary = [];
+  }
+  const allowedRadicals = buildAllowedRadicalMap(radicalLibrary);
+  const radicalList = buildRadicalPromptList(radicalLibrary);
+
+  const prompt = buildPrompt({ ...input, radicalList });
   const { raw, model } = await callGeminiText({
     prompt,
     model: input.model,
     temperature: 0.2,
-    maxOutputTokens: 4096,
+    maxOutputTokens: 8192,
     deadlineMs: ANALYSIS_DEADLINE_MS,
-    failureLabel: 'Không phân tích được cấu tạo từ vựng lúc này',
+    failureLabel: 'Không phân tích được từ vựng lúc này',
   });
 
   let parsed: unknown;
@@ -234,6 +260,10 @@ export async function analyzeVocabWords(input: {
     }
     return {
       hanzi: target.hanzi,
+      radicals: formatRadicals(
+        cleanRadicalChars(entry.radicals, target.hanzi, allowedRadicals),
+        allowedRadicals
+      ),
       parts: sanitizeParts(entry.parts, target.hanzi),
       explanation: clamp(entry.explanation, MAX_EXPLANATION_CHARS),
       similar: sanitizeSimilar(entry.similar, target, contextByHanzi),

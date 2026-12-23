@@ -34,66 +34,39 @@ export interface VocabWordAnalysisSimilar {
   reason: string;
 }
 
-/** Kết quả phân tích cấu tạo + từ tương đồng cho một từ vựng. */
+/** Kết quả phân tích cấu tạo + bộ thủ + từ tương đồng cho một từ vựng. */
 export interface VocabWordAnalysis {
   hanzi: string;
+  /** Chuỗi bộ thủ đã format `bộ <tên> (<chữ>), ...`; rỗng khi không xác định được. */
+  radicals: string;
   parts: VocabWordAnalysisPart[];
   explanation: string;
   similar: VocabWordAnalysisSimilar[];
 }
 
-/** Từ vựng tối giản dùng trong snapshot thư viện Phân tích. */
+/** Từ vựng tối giản dùng khi gọi AI phân tích. */
 export interface VocabAnalysisWord {
   hanzi: string;
   pinyin: string;
   meaning: string;
 }
 
-/** Một từ đã chọn trong bài phân tích kèm kết quả AI (null = chưa phân tích). */
-export interface VocabAnalysisEntry extends VocabAnalysisWord {
+/** Một từ trong bài học kèm kết quả AI theo bài (null = chưa phân tích). */
+export interface LessonVocabAnalysisEntry extends VocabAnalysisWord {
+  itemId: number;
   analysis: VocabWordAnalysis | null;
 }
 
-/** Nguồn từ vựng của bài phân tích (một bài vocab + các item được chọn). */
-export interface VocabAnalysisSource {
-  ownerId: string;
+/** Snapshot phân tích từ vựng của một người dùng cho một bài học từ vựng. */
+export interface LessonVocabAnalysis {
   lessonId: string;
-  itemIds: number[];
-}
-
-/** Tên bài nguồn tại thời điểm lưu bài phân tích. */
-export interface VocabAnalysisSourceRef {
   ownerId: string;
-  lessonId: string;
-  lessonName: string;
-}
-
-/** Folder phân tích từ vựng của một user. */
-export interface VocabAnalysisFolder {
-  id: string;
-  name: string;
-  createdAt: number;
-}
-
-/** Metadata một bài phân tích trong thư viện (không kèm entries). */
-export interface VocabAnalysisSet {
-  id: string;
-  folderId: string | null;
-  name: string;
-  model: string;
-  sources: VocabAnalysisSource[];
-  sourceRefs: VocabAnalysisSourceRef[];
+  entries: LessonVocabAnalysisEntry[];
   wordCount: number;
   analyzedCount: number;
   generatedModel: string;
   generatedAt?: string;
-  createdAt: number;
   updatedAt?: string;
-}
-
-/** Chi tiết bài phân tích kèm snapshot kết quả đã lưu. */
-export interface VocabAnalysisSetDetail extends VocabAnalysisSet {
-  entries: VocabAnalysisEntry[];
 }
 
 export type LessonKind = 'vocab' | 'dialogue' | 'note';

@@ -23,7 +23,7 @@ import { TableView, type RadicalRefreshSummary } from './components/TableView';
 import { FlashcardView } from './components/FlashcardView';
 import { QuizView } from './components/QuizView';
 import { ReadingView } from './components/reading/ReadingView';
-import { VocabAnalysisLibraryView } from './components/vocabAnalysis/VocabAnalysisLibraryView';
+import { VocabAnalysisView } from './components/vocabAnalysis/VocabAnalysisView';
 import { PassageReader } from './components/reading/PassageReader';
 import { ReadingPassageOptionsDialog } from './components/reading/ReadingPassageOptionsDialog';
 import { QuizSessionView } from './components/quiz/QuizSessionView';
@@ -149,15 +149,13 @@ export function App() {
         ? 'reading'
         : route.name === 'quiz'
           ? 'quiz'
-          : route.name === 'vocabAnalysis'
-            ? 'vocabAnalysis'
-            : route.name === 'search'
-              ? 'search'
-              : route.name === 'library'
-                ? 'detail'
-                : route.name === 'home' || route.name === 'unknown'
-                  ? 'home'
-                  : 'lessons';
+          : route.name === 'search'
+            ? 'search'
+            : route.name === 'library'
+              ? 'detail'
+              : route.name === 'home' || route.name === 'unknown'
+                ? 'home'
+                : 'lessons';
   const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
   const activeFolderId =
     route.name === 'folder'
@@ -654,11 +652,6 @@ export function App() {
     navigate(appPaths.quiz);
   }, [navigate]);
 
-  const handleGoVocabAnalysis = useCallback(() => {
-    setLeftMenuOpen(false);
-    navigate(appPaths.vocabAnalysis);
-  }, [navigate]);
-
   const handleOpenMixedQuiz = useCallback(() => {
     if (!user) return;
     const own = ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0);
@@ -784,7 +777,8 @@ export function App() {
         currentTab === 'flashcard' ||
         currentTab === 'quiz' ||
         currentTab === 'mixedQuiz' ||
-        currentTab === 'note'
+        currentTab === 'note' ||
+        currentTab === 'analysis'
       ) {
         setCurrentTab('dialogue');
       }
@@ -881,12 +875,6 @@ export function App() {
           items: [home, myLessons, { label: 'Quiz tổng hợp' }],
           backTo: appPaths.lessons,
           backLabel: 'Bài học của tôi',
-        };
-      case 'vocabAnalysis':
-        return {
-          items: [home, { label: 'Phân tích từ vựng' }],
-          backTo: appPaths.home,
-          backLabel: 'Trang chủ',
         };
       case 'search':
         return {
@@ -1592,7 +1580,6 @@ export function App() {
         onGoHome={handleGoHome}
         onGoMyLessons={handleGoMyLessons}
         onGoQuiz={handleGoQuiz}
-        onGoVocabAnalysis={handleGoVocabAnalysis}
         onGoAdmin={handleGoAdmin}
         onSignIn={() => {
           setLeftMenuOpen(false);
@@ -1691,7 +1678,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'vocabAnalysis' && view !== 'search' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'search' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -1709,7 +1696,6 @@ export function App() {
         view !== 'admin' &&
         view !== 'reading' &&
         view !== 'quiz' &&
-        view !== 'vocabAnalysis' &&
         !(view === 'lessons' && myLessonsGrid) && (
         <div className="info-banner">
           {activeLesson.isPublic
@@ -1771,12 +1757,6 @@ export function App() {
           user={user}
           onRequestLogin={() => setAuthModalOpen(true)}
           onPlayAudio={(text) => handlePlayAudio(text)}
-        />
-      ) : view === 'vocabAnalysis' ? (
-        <VocabAnalysisLibraryView
-          user={user}
-          lessons={folderLessonsPool}
-          onRequestLogin={() => setAuthModalOpen(true)}
         />
       ) : view === 'search' ? (
         <SearchResultsView query={route.name === 'search' ? route.query : ''} />
@@ -1988,6 +1968,12 @@ export function App() {
                     📖 Luyện đọc
                   </button>
                   <button
+                    className={`tab-btn ${currentTab === 'analysis' ? 'active' : ''}`}
+                    onClick={() => setCurrentTab('analysis')}
+                  >
+                    🔍 Phân tích
+                  </button>
+                  <button
                     className={`tab-btn ${currentTab === 'flashcard' ? 'active' : ''}`}
                     onClick={() => setCurrentTab('flashcard')}
                   >
@@ -2149,6 +2135,16 @@ export function App() {
                 void refreshMyPassages();
                 void refreshPublicPassages();
               }}
+            />
+          )}
+
+          {currentTab === 'analysis' && (!activeLesson.kind || activeLesson.kind === 'vocab') && (
+            <VocabAnalysisView
+              key={activeKey}
+              ownerId={activeLesson.ownerId || ''}
+              lessonId={activeLesson.id}
+              canAnalyze={Boolean(user)}
+              onRequestLogin={() => setAuthModalOpen(true)}
             />
           )}
 

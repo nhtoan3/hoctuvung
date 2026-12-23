@@ -87,7 +87,7 @@ export function normalizeVocabAnalyzeWords(raw: unknown): VocabAnalyzeWord[] {
   return words;
 }
 
-interface RadicalMetaInfo {
+export interface RadicalMetaInfo {
   /** Bộ thủ gốc (ví dụ 水) — dùng để hiển thị tên Hán Việt. */
   radical: string;
   name: string;
@@ -105,7 +105,7 @@ function splitVariants(value: string): string[] {
  * Tập bộ thủ hợp lệ của hệ thống: mỗi ký tự có thể xuất hiện trong kết quả
  * (radical gốc và mọi biến thể) map về thông tin của bộ gốc để format hiển thị.
  */
-function buildAllowedRadicalMap(library: Radical[]): Map<string, RadicalMetaInfo> {
+export function buildAllowedRadicalMap(library: Radical[]): Map<string, RadicalMetaInfo> {
   const allowed = new Map<string, RadicalMetaInfo>();
   for (const row of library) {
     const radical = String(row.radical ?? '').trim();
@@ -124,7 +124,7 @@ function buildAllowedRadicalMap(library: Radical[]): Map<string, RadicalMetaInfo
 }
 
 /** Danh sách bộ thủ hệ thống gửi kèm prompt, dạng `月 (nguyệt, trăng); 水/氵 (thủy, nước)`. */
-function buildRadicalPromptList(library: Radical[]): string {
+export function buildRadicalPromptList(library: Radical[]): string {
   const parts: string[] = [];
   for (const row of library) {
     const radical = String(row.radical ?? '').trim();
@@ -169,7 +169,7 @@ function cleanPinyin(raw: unknown, hanzi: string): string {
  * hiện, tối đa một bộ cho mỗi chữ Hán của từ. Chấp nhận cả dạng chuỗi
  * (ví dụ "月,小" hoặc "bộ nguyệt (月)") để dung với model trả sai định dạng.
  */
-function cleanRadicalChars(
+export function cleanRadicalChars(
   raw: unknown,
   hanzi: string,
   allowed: Map<string, RadicalMetaInfo>
@@ -198,7 +198,7 @@ function cleanRadicalChars(
 }
 
 /** Format giống `detectRadicals()` phía frontend: `bộ <tên> (<chữ>), ...`. */
-function formatRadicals(
+export function formatRadicals(
   chars: string[],
   allowed: Map<string, RadicalMetaInfo>
 ): string {

@@ -7642,7 +7642,7 @@ html {
 }
 
 /* ============================================================
-   Phân tích từ vựng bằng AI — thẻ kết quả + thư viện độc lập
+   Phân tích từ vựng bằng AI — tab 🔍 Phân tích trong bài vocab
    ============================================================ */
 
 .vocab-analysis-view {
@@ -7703,6 +7703,14 @@ html {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.vocab-analysis-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
 }
 
 .vocab-analysis-progress,
@@ -7825,6 +7833,14 @@ html {
   overflow-wrap: anywhere;
 }
 
+.vocab-analysis-radicals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .vocab-analysis-explanation {
   margin: 0;
   padding: 8px 10px;
@@ -7936,178 +7952,4 @@ html {
   }
 }
 
-/* ============================================================
-   Thư viện Phân tích từ vựng độc lập (folder + bài phân tích)
-   ============================================================ */
 
-.vocab-analysis-set-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  min-width: 0;
-}
-
-.vocab-analysis-set-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.vocab-analysis-set-card .my-lesson-widget {
-  flex: 1;
-  text-align: left;
-  min-width: 0;
-}
-
-.vocab-analysis-set-sources,
-.vocab-analysis-set-model {
-  display: block;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-.vocab-analysis-set-model {
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.vocab-analysis-set-progress {
-  display: block;
-  width: 100%;
-  height: 6px;
-  margin: 2px 0;
-  border-radius: 999px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.vocab-analysis-set-progress > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary);
-}
-
-.vocab-analysis-set-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.vocab-analysis-set-action-btn {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.vocab-analysis-set-action-btn:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.vocab-analysis-set-action-btn.danger:hover {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
-.vocab-analysis-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  margin-bottom: 8px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--primary);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.vocab-analysis-back-link:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.vocab-analysis-back-link:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-/* Popup tạo/sửa bài phân tích */
-.vocab-analysis-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.vocab-analysis-editor-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.vocab-analysis-editor-control {
-  min-width: 0;
-}
-
-.vocab-analysis-editor .reading-model-select {
-  width: 100%;
-}
-
-.vocab-analysis-editor .reading-model-control {
-  flex: 1 1 100%;
-  width: 100%;
-  min-width: 0;
-}
-
-.vocab-analysis-editor .passage-multi-controls .reading-count {
-  flex: 1 1 100%;
-}
-
-@media (min-width: 576px) {
-  .vocab-analysis-set-grid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  }
-
-  .vocab-analysis-editor-row {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .vocab-analysis-editor-row > .auth-label {
-    flex: 0 0 120px;
-    padding-top: 8px;
-  }
-
-  .vocab-analysis-editor-row > .vocab-analysis-editor-control {
-    flex: 1 1 auto;
-  }
-
-  .vocab-analysis-editor .reading-model-select {
-    width: auto;
-  }
-
-  .vocab-analysis-editor .reading-model-control {
-    flex: 0 1 auto;
-    width: auto;
-  }
-
-  .vocab-analysis-editor .passage-multi-controls .reading-count {
-    flex: 0 1 auto;
-  }
-}

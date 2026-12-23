@@ -11,7 +11,6 @@ export type AppRoute =
   | { name: 'library'; ownerId: string; lessonId: string }
   | { name: 'reading'; passageId: string }
   | { name: 'quiz' }
-  | { name: 'vocabAnalysis' }
   | { name: 'search'; query: string }
   | { name: 'admin' }
   | { name: 'unknown' };
@@ -33,8 +32,6 @@ export const appPaths = {
   readingPassage: (passageId: string) => `/reading/${encode(passageId)}`,
   /** Màn hình quiz tổng hợp từ tất cả bài của user. */
   quiz: '/quiz',
-  /** Thư viện Phân tích từ vựng độc lập (folder + bài phân tích + snapshot DB). */
-  vocabAnalysis: '/vocab-analysis',
   /** Trang kết quả tìm kiếm toàn hệ thống. */
   search: (query: string) => `/search?q=${encode(query)}`,
 };
@@ -68,10 +65,6 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
 
   if (segments[0] === 'quiz') {
     return { name: 'quiz' };
-  }
-
-  if (segments[0] === 'vocab-analysis') {
-    return { name: 'vocabAnalysis' };
   }
 
   if (segments[0] === 'search') {

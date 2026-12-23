@@ -1,17 +1,24 @@
 import React from 'react';
-import { VocabAnalysisEntry } from '../../types';
+import { VocabWordAnalysis } from '../../types';
+import { RadicalsDisplay } from '../RadicalsDisplay';
 
 interface VocabAnalysisCardProps {
-  /** Một từ trong snapshot bài phân tích (analysis null = chưa có kết quả AI). */
-  entry: VocabAnalysisEntry;
+  /** Một từ trong bài kèm kết quả AI (analysis null = chưa phân tích). */
+  entry: {
+    hanzi: string;
+    pinyin: string;
+    meaning: string;
+    analysis: VocabWordAnalysis | null;
+  };
 }
 
 /**
  * Thẻ kết quả phân tích một từ: chữ Hán + pinyin + nghĩa, cấu tạo từng phần,
- * giải thích và các từ tương đồng (badge Trong nguồn / Liên quan).
+ * bộ thủ, giải thích và các từ tương đồng (badge Trong bài / Liên quan).
  */
 export const VocabAnalysisCard: React.FC<VocabAnalysisCardProps> = ({ entry }) => {
   const { hanzi, pinyin, meaning, analysis } = entry;
+  const radicals = analysis?.radicals || '';
   return (
     <article className="vocab-analysis-card">
       <header className="vocab-analysis-card-head">
@@ -43,6 +50,13 @@ export const VocabAnalysisCard: React.FC<VocabAnalysisCardProps> = ({ entry }) =
             </div>
           )}
 
+          <div className="vocab-analysis-section">
+            <span className="vocab-analysis-section-label">🧱 Bộ Thủ</span>
+            <div className="vocab-analysis-radicals">
+              <RadicalsDisplay radicals={radicals} />
+            </div>
+          </div>
+
           {analysis.explanation && (
             <p className="vocab-analysis-explanation">{analysis.explanation}</p>
           )}
@@ -63,7 +77,7 @@ export const VocabAnalysisCard: React.FC<VocabAnalysisCardProps> = ({ entry }) =
                       <span
                         className={`vocab-analysis-badge ${similar.inLesson ? 'in-lesson' : ''}`}
                       >
-                        {similar.inLesson ? 'Trong nguồn' : 'Liên quan'}
+                        {similar.inLesson ? 'Trong bài' : 'Liên quan'}
                       </span>
                     </span>
                     {(similar.pinyin || similar.meaning) && (
@@ -81,6 +95,7 @@ export const VocabAnalysisCard: React.FC<VocabAnalysisCardProps> = ({ entry }) =
           )}
 
           {analysis.parts.length === 0 &&
+            !radicals &&
             !analysis.explanation &&
             analysis.similar.length === 0 && (
               <p className="vocab-analysis-pending">
