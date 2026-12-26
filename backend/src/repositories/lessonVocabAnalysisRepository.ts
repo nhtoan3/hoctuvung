@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ApiError } from '../errors.js';
 import {
   LessonVocabAnalysisEntry,
@@ -6,13 +7,7 @@ import {
   VocabWordAnalysisPart,
   VocabWordAnalysisSimilar,
 } from '../types.js';
-import {
-  isUndefinedTableError,
-  jsonb,
-  one,
-  query,
-  toApiError,
-} from './client.js';
+import { getPrisma, isUndefinedTableError, toApiError } from './client.js';
 
 // ============================================================
 // Phân tích từ vựng theo bài học — snapshot kết quả AI theo user + bài
@@ -24,6 +19,24 @@ interface LessonVocabAnalysisRow {
   generated_model?: string | null;
   generated_at?: string | null;
   updated_at?: string | null;
+}
+
+interface LessonVocabAnalysisModelRow {
+  entries: unknown;
+  context_words: unknown;
+  generated_model: string;
+  generated_at: Date | null;
+  updated_at: Date;
+}
+
+function modelRowToRow(row: LessonVocabAnalysisModelRow): LessonVocabAnalysisRow {
+  return {
+    entries: row.entries,
+    context_words: row.context_words,
+    generated_model: row.generated_model,
+    generated_at: row.generated_at ? row.generated_at.toISOString() : null,
+    updated_at: row.updated_at.toISOString(),
+  };
 }
 
 /** Bản ghi đầy đủ của snapshot (gồm contextWords nội bộ để gọi AI). */
@@ -149,21 +162,29 @@ export async function fetchLessonVocabAnalysisRecord(
   ownerId: string,
   lessonId: string
 ): Promise<LessonVocabAnalysisRecord | null> {
-  let rows: LessonVocabAnalysisRow[];
+  let row: LessonVocabAnalysisModelRow | null;
   try {
-    rows = await query<LessonVocabAnalysisRow>(
-      `select entries, context_words, generated_model, generated_at, updated_at
-       from public.lesson_vocab_analysis
-       where user_id = $1::uuid and lesson_owner_id = $2::uuid and lesson_id = $3::text
-       limit 1`,
-      [userId, ownerId, lessonId]
-    );
+    row = await getPrisma().lessonVocabAnalysis.findUnique({
+      where: {
+        user_id_lesson_owner_id_lesson_id: {
+          user_id: userId,
+          lesson_owner_id: ownerId,
+          lesson_id: lessonId,
+        },
+      },
+      select: {
+        entries: true,
+        context_words: true,
+        generated_model: true,
+        generated_at: true,
+        updated_at: true,
+      },
+    });
   } catch (error) {
     throw wrapVocabAnalysisError(error);
   }
-  const row = one(rows);
   if (!row) return null;
-  return rowToRecord(row);
+  return rowToRecord(modelRowToRow(row));
 }
 
 export async function saveLessonVocabAnalysisSnapshot(
@@ -177,34 +198,33 @@ export async function saveLessonVocabAnalysisSnapshot(
     generatedAt: string;
   }
 ): Promise<LessonVocabAnalysisRecord> {
-  let rows: LessonVocabAnalysisRow[];
+  const key = {
+    user_id: userId,
+    lesson_owner_id: ownerId,
+    lesson_id: lessonId,
+  };
+  const data = {
+    entries: input.entries as unknown as Prisma.InputJsonValue,
+    context_words: input.contextWords as unknown as Prisma.InputJsonValue,
+    generated_model: input.generatedModel,
+    generated_at: new Date(input.generatedAt),
+  };
+  let row: LessonVocabAnalysisModelRow;
   try {
-    rows = await query<LessonVocabAnalysisRow>(
-      `insert into public.lesson_vocab_analysis
-         (user_id, lesson_owner_id, lesson_id, entries, context_words,
-          generated_model, generated_at, created_at, updated_at)
-       values ($1::uuid, $2::uuid, $3::text, $4::jsonb, $5::jsonb, $6::text, $7::timestamptz, now(), now())
-       on conflict (user_id, lesson_owner_id, lesson_id) do update set
-         entries = excluded.entries,
-         context_words = excluded.context_words,
-         generated_model = excluded.generated_model,
-         generated_at = excluded.generated_at,
-         updated_at = now()
-       returning entries, context_words, generated_model, generated_at, updated_at`,
-      [
-        userId,
-        ownerId,
-        lessonId,
-        jsonb(input.entries),
-        jsonb(input.contextWords),
-        input.generatedModel,
-        input.generatedAt,
-      ]
-    );
+    row = await getPrisma().lessonVocabAnalysis.upsert({
+      where: { user_id_lesson_owner_id_lesson_id: key },
+      create: { ...key, ...data },
+      update: { ...data, updated_at: new Date() },
+      select: {
+        entries: true,
+        context_words: true,
+        generated_model: true,
+        generated_at: true,
+        updated_at: true,
+      },
+    });
   } catch (error) {
     throw wrapVocabAnalysisError(error);
   }
-  const row = one(rows);
-  if (!row) throw new ApiError(500, 'Không lưu được kết quả phân tích từ vựng.');
-  return rowToRecord(row);
+  return rowToRecord(modelRowToRow(row));
 }

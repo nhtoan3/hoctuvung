@@ -1,6 +1,7 @@
 import { ApiError } from '../errors.js';
 import { Radical } from '../types.js';
 import {
+  getPrisma,
   jsonb,
   one,
   pgErrorMessage,
@@ -41,9 +42,10 @@ export interface RadicalInput {
 
 export async function fetchRadicals(): Promise<Radical[]> {
   try {
-    const rows = await query<RadicalRow>(
-      'select id, radical, variants, name, meaning from public.radicals order by radical asc'
-    );
+    const rows = await getPrisma().radical.findMany({
+      orderBy: { radical: 'asc' },
+      select: { id: true, radical: true, variants: true, name: true, meaning: true },
+    });
     return rows.map(rowToRadical);
   } catch (error) {
     throw toApiError(error, 500);

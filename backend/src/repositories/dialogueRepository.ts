@@ -1,23 +1,35 @@
+import { Prisma } from '@prisma/client';
 import { ApiError } from '../errors.js';
 import { DialogueAttempt } from '../types.js';
-import { jsonb, one, query, toApiError } from './client.js';
+import { getPrisma, toApiError } from './client.js';
 
-interface DialogueAttemptRow {
+// ============================================================
+// Lượt làm bài hội thoại (dialogue_attempts) — Prisma model
+// ============================================================
+
+interface DialogueAttemptModelRow {
   id: string;
-  user_id: string;
   owner_id: string;
   lesson_id: string;
-  kind: 'pronunciation' | 'questions';
-  score: number | null;
+  kind: string;
+  score: Prisma.Decimal | null;
   payload: unknown;
   detail: unknown;
-  created_at: string;
+  created_at: Date;
 }
 
-const ATTEMPT_COLUMNS =
-  'id, user_id, owner_id, lesson_id, kind, score, payload, detail, created_at';
+const ATTEMPT_SELECT = {
+  id: true,
+  owner_id: true,
+  lesson_id: true,
+  kind: true,
+  score: true,
+  payload: true,
+  detail: true,
+  created_at: true,
+} satisfies Prisma.DialogueAttemptSelect;
 
-function rowToAttempt(row: DialogueAttemptRow): DialogueAttempt {
+function rowToAttempt(row: DialogueAttemptModelRow): DialogueAttempt {
   return {
     id: String(row.id),
     ownerId: String(row.owner_id),
@@ -26,7 +38,7 @@ function rowToAttempt(row: DialogueAttemptRow): DialogueAttempt {
     score: row.score === null || row.score === undefined ? null : Number(row.score),
     payload: row.payload,
     detail: row.detail,
-    createdAt: String(row.created_at),
+    createdAt: row.created_at.toISOString(),
   };
 }
 
@@ -41,23 +53,18 @@ export async function saveDialogueAttempt(input: {
   detail: unknown;
 }): Promise<DialogueAttempt> {
   try {
-    const rows = await query<DialogueAttemptRow>(
-      `insert into public.dialogue_attempts
-         (user_id, owner_id, lesson_id, kind, score, payload, detail)
-       values ($1::uuid, $2::uuid, $3::text, $4::text, $5, $6::jsonb, $7::jsonb)
-       returning ${ATTEMPT_COLUMNS}`,
-      [
-        input.userId,
-        input.ownerId,
-        input.lessonId,
-        input.kind,
-        input.score,
-        jsonb(input.payload ?? {}),
-        jsonb(input.detail ?? {}),
-      ]
-    );
-    const row = one(rows);
-    if (!row) throw new ApiError(500, 'Không lưu được lượt làm bài.');
+    const row = await getPrisma().dialogueAttempt.create({
+      data: {
+        user_id: input.userId,
+        owner_id: input.ownerId,
+        lesson_id: input.lessonId,
+        kind: input.kind,
+        score: input.score,
+        payload: (input.payload ?? {}) as Prisma.InputJsonValue,
+        detail: (input.detail ?? {}) as Prisma.InputJsonValue,
+      },
+      select: ATTEMPT_SELECT,
+    });
     return rowToAttempt(row);
   } catch (error) {
     throw toApiError(error, 500);
@@ -72,17 +79,17 @@ export async function fetchDialogueAttempts(
   kind: 'pronunciation' | 'questions'
 ): Promise<DialogueAttempt[]> {
   try {
-    const rows = await query<DialogueAttemptRow>(
-      `select ${ATTEMPT_COLUMNS}
-       from public.dialogue_attempts
-       where user_id = $1::uuid
-         and owner_id = $2::uuid
-         and lesson_id = $3::text
-         and kind = $4::text
-       order by created_at desc
-       limit 50`,
-      [userId, ownerId, lessonId, kind]
-    );
+    const rows = await getPrisma().dialogueAttempt.findMany({
+      where: {
+        user_id: userId,
+        owner_id: ownerId,
+        lesson_id: lessonId,
+        kind,
+      },
+      orderBy: { created_at: 'desc' },
+      take: 50,
+      select: ATTEMPT_SELECT,
+    });
     return rows.map(rowToAttempt);
   } catch (error) {
     throw toApiError(error, 500);

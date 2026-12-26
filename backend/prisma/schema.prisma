@@ -1,0 +1,245 @@
+// Prisma schema cho backend Tuvung — chỉ dùng để sinh Prisma Client.
+//
+// Nguồn chuẩn của schema database vẫn là các file `supabase-*.sql` ở thư mục
+// gốc repo (chạy tay trong Supabase SQL Editor). Không chạy `prisma migrate`
+// hay `prisma db push`: các file SQL còn tạo RPC security-definer và policy RLS.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // URL thật do `prisma.config.ts` ghép từ SUPABASE_DB_URL/DATABASE_URL rồi
+  // gán vào biến này (fallback placeholder để sinh Client khi chưa có DSN).
+  // Runtime dùng adapter-pg với pg.Pool sẵn có, không dùng URL trong schema.
+  url      = env("PRISMA_DATABASE_URL")
+}
+
+model LoginUser {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username      String   @unique
+  email         String?
+  password_hash String
+  role          String   @default("user")
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("login_users")
+}
+
+model AuthOtpCode {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id     String    @db.Uuid
+  purpose     String    @default("login")
+  code_hash   String
+  expires_at  DateTime  @db.Timestamptz(6)
+  consumed_at DateTime? @db.Timestamptz(6)
+  attempts    Int       @default(0)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("auth_otp_codes")
+}
+
+model PendingRegistration {
+  id            String    @id @db.Uuid
+  username      String
+  email         String
+  password_hash String
+  code_hash     String
+  expires_at    DateTime  @db.Timestamptz(6)
+  attempts      Int       @default(0)
+  consumed_at   DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pending_registrations")
+}
+
+model Lesson {
+  user_id    String   @db.Uuid
+  id         String
+  name       String
+  created_at BigInt
+  items      Json
+  is_public  Boolean  @default(false)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  kind       String   @default("vocab")
+  dialogue   Json?
+  note_text  String   @default("")
+  note_doc   Json
+
+  @@id([user_id, id])
+  @@map("lessons")
+}
+
+model LessonShare {
+  owner_id    String   @db.Uuid
+  lesson_id   String
+  shared_with String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([owner_id, lesson_id, shared_with])
+  @@map("lesson_shares")
+}
+
+model LessonFolder {
+  id         String   @id
+  user_id    String   @db.Uuid
+  name       String
+  created_at BigInt
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("lesson_folders")
+}
+
+model LessonFolderItem {
+  user_id         String   @db.Uuid
+  folder_id       String
+  lesson_owner_id String   @db.Uuid
+  lesson_id       String
+  added_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([user_id, lesson_owner_id, lesson_id])
+  @@map("lesson_folder_items")
+}
+
+model Radical {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  radical    String
+  variants   String   @default("")
+  name       String
+  meaning    String   @default("")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([radical])
+  @@map("radicals")
+}
+
+model ReadingPassage {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String   @db.Uuid
+  owner_id      String   @db.Uuid
+  lesson_id     String
+  title         String   @default("")
+  title_meaning String   @default("")
+  source_words  Json     @default("[]")
+  sentences     Json     @default("[]")
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  source_refs   Json     @default("[]")
+  is_public     Boolean  @default(false)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  questions     Json     @default("[]")
+
+  @@map("reading_passages")
+}
+
+model ReadingPassageShare {
+  passage_id           String   @db.Uuid
+  shared_with_user_id  String   @db.Uuid
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([passage_id, shared_with_user_id])
+  @@map("reading_passage_shares")
+}
+
+model ReadingPassageAttempt {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  passage_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  score      Decimal? @db.Decimal(5, 2)
+  answers    Json     @default("[]")
+  detail     Json     @default("{}")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("reading_passage_attempts")
+}
+
+model ReadingPassageFolderItem {
+  user_id    String   @db.Uuid
+  folder_id  String
+  passage_id String   @db.Uuid
+  added_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([user_id, passage_id])
+  @@map("reading_passage_folder_items")
+}
+
+model DialogueAttempt {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  owner_id   String   @db.Uuid
+  lesson_id  String
+  kind       String
+  score      Decimal? @db.Decimal(5, 2)
+  payload    Json     @default("{}")
+  detail     Json     @default("{}")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("dialogue_attempts")
+}
+
+model QuizAttempt {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id         String    @db.Uuid
+  mode            String
+  direction       String    @default("mix")
+  requested_count Int
+  questions       Json      @default("[]")
+  answers         Json?
+  score           Decimal?  @db.Decimal(5, 2)
+  detail          Json      @default("{}")
+  model           String    @default("")
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  submitted_at    DateTime? @db.Timestamptz(6)
+  quiz_set_id     String?
+  quiz_set_name   String    @default("")
+  reading_passage Json?
+
+  @@map("quiz_attempts")
+}
+
+model QuizFolder {
+  id         String   @id
+  user_id    String   @db.Uuid
+  name       String
+  created_at BigInt
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("quiz_folders")
+}
+
+model QuizSet {
+  id              String    @id
+  user_id         String    @db.Uuid
+  folder_id       String?
+  name            String
+  types           Json      @default("[\"mcq\"]")
+  question_count  Int       @default(20)
+  model           String    @default("")
+  created_at      BigInt
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  questions       Json      @default("[]")
+  reading_passage Json?
+  generated_model String    @default("")
+  generated_at    DateTime? @db.Timestamptz(6)
+  pool_size       Int       @default(0)
+
+  @@map("quiz_sets")
+}
+
+model LessonVocabAnalysis {
+  user_id           String    @db.Uuid
+  lesson_owner_id   String    @db.Uuid
+  lesson_id         String
+  entries           Json      @default("[]")
+  context_words     Json      @default("[]")
+  generated_model   String    @default("")
+  generated_at      DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([user_id, lesson_owner_id, lesson_id])
+  @@map("lesson_vocab_analysis")
+}
