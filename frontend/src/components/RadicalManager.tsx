@@ -63,6 +63,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [formOpen, setFormOpen] = useState(false);
   const [editInitial, setEditInitial] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<
     { kind: 'one'; row: Radical } | { kind: 'many'; ids: string[] } | null
@@ -320,6 +321,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
       setManualText('');
       setFileRows([]);
       setFileName('');
+      setImportOpen(false);
       setNotice(`Đã nhập ${count} bộ thủ (trùng mã bộ thủ sẽ được cập nhật).`);
     } catch (err) {
       setError(adminErrorMessage(err));
@@ -341,6 +343,16 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           <AppButton className="btn btn-primary" onClick={openCreate}>
             ➕ Thêm bộ thủ
           </AppButton>
+          <AppButton
+            className="btn"
+            onClick={() => {
+              setError('');
+              setNotice('');
+              setImportOpen(true);
+            }}
+          >
+            📥 Nhập bộ thủ
+          </AppButton>
           <AppButton className="btn" onClick={load} disabled={loading}>
             🔄 Tải lại
           </AppButton>
@@ -361,70 +373,6 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           {error || notice}
         </Alert>
       )}
-
-      <div className="radical-admin-grid">
-        <div className="chart-card radical-import">
-          <div className="chart-title">📥 Nhập bộ thủ</div>
-          <p className="chart-empty" style={{ marginBottom: 10 }}>
-            Thứ tự cột: <strong>Bộ thủ | Biến thể | Tên Hán Việt | Ý nghĩa cốt lõi</strong>. Hỗ trợ
-            Excel (.xlsx/.xls/.csv), Word (.docx), text (.txt) và dán trực tiếp.
-          </p>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-            <AppButton
-              className="btn"
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              📄 Chọn file
-            </AppButton>
-            {fileName && <span className="chart-empty">Đã chọn: {fileName}</span>}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv,.docx,.txt,text/plain"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleFile(file);
-                e.target.value = '';
-              }}
-            />
-          </div>
-
-          <AppTextField
-            fullWidth
-            multiline
-            minRows={5}
-            value={manualText}
-            placeholder={'Dán mỗi dòng một bộ thủ, ví dụ:\n日 |  | nhật | mặt trời\n水 | 氵 | thủy | nước'}
-            onChange={(e) => {
-              setManualText(e.target.value);
-              if (fileRows.length > 0) {
-                setFileRows([]);
-                setFileName('');
-              }
-            }}
-          />
-
-          {previewRows.length > 0 && (
-            <>
-              <div className="chart-empty" style={{ margin: '8px 0' }}>
-                Xem trước {previewRows.length} bộ thủ — dòng đầu: {previewRows[0].radical}{' '}
-                {previewRows[0].name}
-              </div>
-              <AppButton
-                className="btn btn-primary"
-                type="button"
-                onClick={handleImport}
-                disabled={importing}
-              >
-                {importing ? 'Đang nhập…' : `📥 Nhập (${previewRows.length})`}
-              </AppButton>
-            </>
-          )}
-        </div>
-      </div>
 
       <div className="chart-card">
         <div className="chart-title">
@@ -528,6 +476,113 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           itemLabel="bộ thủ"
         />
       </div>
+
+      <AppDialog
+        open={importOpen}
+        onClose={() => {
+          if (!importing) setImportOpen(false);
+        }}
+        width={620}
+        role="dialog"
+        labelledBy="radical-import-title"
+      >
+        <div className="modal-header">
+          <div>
+            <h2
+              id="radical-import-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
+              📥 Nhập bộ thủ
+            </h2>
+          </div>
+          <button
+            className="modal-close-btn"
+            type="button"
+            onClick={() => {
+              if (!importing) setImportOpen(false);
+            }}
+            title="Đóng"
+            disabled={importing}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="modal-body">
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+          <p className="chart-empty" style={{ marginBottom: 10 }}>
+            Thứ tự cột: <strong>Bộ thủ | Biến thể | Tên Hán Việt | Ý nghĩa cốt lõi</strong>. Hỗ trợ
+            Excel (.xlsx/.xls/.csv), Word (.docx), text (.txt) và dán trực tiếp.
+          </p>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+            <AppButton
+              className="btn"
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+            >
+              📄 Chọn file
+            </AppButton>
+            {fileName && <span className="chart-empty">Đã chọn: {fileName}</span>}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv,.docx,.txt,text/plain"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleFile(file);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          <AppTextField
+            fullWidth
+            multiline
+            minRows={5}
+            value={manualText}
+            placeholder={'Dán mỗi dòng một bộ thủ, ví dụ:\n日 |  | nhật | mặt trời\n水 | 氵 | thủy | nước'}
+            onChange={(e) => {
+              setManualText(e.target.value);
+              if (fileRows.length > 0) {
+                setFileRows([]);
+                setFileName('');
+              }
+            }}
+          />
+
+          {previewRows.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+                marginTop: 10,
+              }}
+            >
+              <span className="chart-empty" style={{ margin: 0 }}>
+                Xem trước {previewRows.length} bộ thủ — dòng đầu: {previewRows[0].radical}{' '}
+                {previewRows[0].name}
+              </span>
+              <AppButton
+                className="btn btn-primary"
+                type="button"
+                onClick={handleImport}
+                disabled={importing}
+              >
+                {importing ? 'Đang nhập…' : `📥 Nhập (${previewRows.length})`}
+              </AppButton>
+            </div>
+          )}
+        </div>
+      </AppDialog>
 
       <AppDialog
         open={formOpen}
