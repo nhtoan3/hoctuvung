@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getTopDialogZIndex } from '../../ui/dialogStack';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
   BlockQuote,
@@ -41,6 +42,8 @@ interface GrammarEditorProps {
   onChange: (next: GrammarDoc) => void;
   /** Gọi khi người dùng bấm Huỷ (sau khi đã xác nhận nếu có thay đổi chưa lưu). */
   onCancel?: () => void;
+  /** Báo trạng thái chưa lưu cho cha (dirty-guard khi đóng modal). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -157,6 +160,7 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
   readOnly,
   onChange,
   onCancel,
+  onDirtyChange,
 }) => {
   const initialRef = useRef<{
     doc: GrammarDoc;
@@ -218,6 +222,13 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
   onChangeRef.current = onChange;
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+
+  // Cập nhật dirty khi thay đổi state dirty.
+  useEffect(() => {
+    onDirtyChangeRef.current?.(dirty);
+  }, [dirty]);
 
   /** Ghép block của phần đã nạp (HTML editor) với phần chưa nạp thành toàn bộ document. */
   const applyEditorHtml = useCallback((html: string) => {
@@ -455,6 +466,7 @@ export const GrammarEditor: React.FC<GrammarEditorProps> = ({
         createPortal(
           <div
             className="grammar-fullscreen grammar-fullscreen--editor"
+            style={{ zIndex: getTopDialogZIndex() + 5 }}
             role="dialog"
             aria-modal="true"
             aria-label="Soạn thảo ngữ pháp toàn màn hình"

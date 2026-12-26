@@ -2576,7 +2576,7 @@ td {
 /* ================= RADICAL LIBRARY ================= */
 .radical-admin-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -2685,7 +2685,7 @@ td {
 
 .admin-user-grid {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
@@ -4527,11 +4527,11 @@ table.vocab-table {
   }
 
   .admin-user-grid {
-    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .radical-admin-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .radical-actions {
@@ -4573,7 +4573,7 @@ table.vocab-table {
   }
 
   .admin-user-grid {
-    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .quiz-wrapper {
@@ -7953,3 +7953,64 @@ html {
 }
 
 
+
+/* ---------- Modal theo kích thước + modal toàn màn hình mobile ---------- */
+.lesson-modal-body {
+  padding: 0 14px 18px;
+}
+
+.lesson-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.lesson-modal-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal-dialog--full {
+  max-width: 100vw;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.modal-dialog--full .modal-footer {
+  border-radius: 0;
+}
+
+/* Trên mobile, modal lớn chiếm toàn màn hình; modal nhỏ (width < 640) giữ dạng hộp. */
+@media (max-width: 575px) {
+  .modal-dialog.modal-dialog--mobile-full {
+    max-width: 100vw !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .modal-dialog.modal-dialog--mobile-full .modal-body {
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .modal-dialog.modal-dialog--mobile-full .modal-footer {
+    border-radius: 0;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}

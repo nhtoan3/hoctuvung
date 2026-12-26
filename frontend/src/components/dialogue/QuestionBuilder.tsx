@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DialogueQuestion, DialogueQuestionType } from '../../types';
 import { AppButton } from '../../ui/AppButton';
 import { AppSelect } from '../../ui/AppSelect';
@@ -8,6 +8,8 @@ interface QuestionBuilderProps {
   value: DialogueQuestion[];
   /** Lưu bộ câu hỏi (App persist qua upsertLesson). */
   onSave: (questions: DialogueQuestion[]) => void;
+  /** Báo trạng thái chưa lưu cho cha (dirty-guard khi đóng modal). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const TYPE_LABELS: Record<DialogueQuestionType, string> = {
@@ -62,7 +64,11 @@ function stringList(value: unknown): string[] {
   return [];
 }
 
-export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave }) => {
+export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({
+  value,
+  onSave,
+  onDirtyChange,
+}) => {
   const [draft, setDraft] = useState<DialogueQuestion[]>(value);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState(0);
@@ -73,6 +79,12 @@ export const QuestionBuilder: React.FC<QuestionBuilderProps> = ({ value, onSave 
     setDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valueKey]);
+
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  useEffect(() => {
+    onDirtyChangeRef.current?.(dirty);
+  }, [dirty]);
 
   const questions = draft || [];
 

@@ -10,6 +10,8 @@ import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
 import { AppSelect } from '../ui/AppSelect';
 import { AppTextField } from '../ui/AppTextField';
+import { AppDialog } from '../ui/AppDialog';
+import { ConfirmModal } from './ConfirmModal';
 import { Table, TableBody, TableCell, TableHead, TableRow, Alert } from '@mui/material';
 
 interface UserManagerProps {
@@ -61,6 +63,10 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
 
   const [search, setSearch] = useState('');
   const [form, setForm] = useState<UserForm>(EMPTY_FORM);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editInitial, setEditInitial] = useState('');
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -96,18 +102,46 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
   } = usePagination(filtered, { initialPageSize: 10, resetKey: search });
 
   const isSelf = Boolean(form.id && form.id === currentUserId);
+  const isDirty = formOpen && JSON.stringify(form) !== editInitial;
+
+  const openCreate = () => {
+    setForm(EMPTY_FORM);
+    setEditInitial(JSON.stringify(EMPTY_FORM));
+    setError('');
+    setNotice('');
+    setFormOpen(true);
+  };
 
   const startEdit = (user: ManagedUser) => {
-    setForm({
+    const next: UserForm = {
       id: user.id,
       username: user.username,
       email: user.email,
       password: '',
       role: user.role,
       isActive: user.isActive,
-    });
+    };
+    setForm(next);
+    setEditInitial(JSON.stringify(next));
     setError('');
     setNotice('');
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setDiscardConfirmOpen(false);
+    setFormOpen(false);
+    setForm(EMPTY_FORM);
+    setError('');
+  };
+
+  const requestCloseForm = () => {
+    if (saving) return;
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    closeForm();
   };
 
   const handleSave = async (event: React.FormEvent) => {
@@ -144,6 +178,7 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
         return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       });
       setForm(EMPTY_FORM);
+      setFormOpen(false);
       setNotice(form.id ? 'Đã cập nhật tài khoản.' : 'Đã tạo tài khoản.');
     } catch (err) {
       setError(userErrorMessage(err));
@@ -152,25 +187,28 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
     }
   };
 
-  const handleDelete = async (user: ManagedUser) => {
+  const handleDelete = (user: ManagedUser) => {
     if (user.id === currentUserId) {
       setError('Không thể xóa tài khoản đang đăng nhập.');
       return;
     }
-    if (
-      !window.confirm(
-        `Xóa tài khoản "${user.username}"? Toàn bộ bài học của tài khoản này cũng sẽ bị xóa.`
-      )
-    ) {
-      return;
-    }
+    setDeleteTarget(user);
+  };
+
+  const confirmDelete = async () => {
+    const user = deleteTarget;
+    if (!user) return;
+    setDeleteTarget(null);
 
     setError('');
     setNotice('');
     try {
       await deleteManagedUser(user.id);
       setUsers((prev) => prev.filter((item) => item.id !== user.id));
-      if (form.id === user.id) setForm(EMPTY_FORM);
+      if (form.id === user.id) {
+        setFormOpen(false);
+        setForm(EMPTY_FORM);
+      }
       setNotice('Đã xóa tài khoản.');
     } catch (err) {
       setError(userErrorMessage(err));
@@ -186,9 +224,14 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
             Tạo, sửa, khóa và xóa tài khoản trong bảng <code>login_users</code>.
           </p>
         </div>
-        <AppButton className="btn" onClick={load} disabled={loading}>
-          🔄 Tải lại
-        </AppButton>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <AppButton className="btn btn-primary" onClick={openCreate}>
+            ➕ Tạo tài khoản
+          </AppButton>
+          <AppButton className="btn" onClick={load} disabled={loading}>
+            🔄 Tải lại
+          </AppButton>
+        </div>
       </div>
 
       {(error || notice) && (
@@ -202,107 +245,6 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
       )}
 
       <div className="admin-user-grid">
-        <form className="chart-card radical-form" onSubmit={handleSave}>
-          <div className="chart-title">
-            {form.id ? '✏️ Sửa tài khoản' : '➕ Tạo tài khoản'}
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="user-username">
-              Tên đăng nhập *
-            </label>
-            <AppTextField
-              id="user-username"
-              fullWidth
-              value={form.username}
-              placeholder="ví dụ: an.nguyen"
-              slotProps={{ htmlInput: { maxLength: 50 } }}
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-            />
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="user-email">
-              Email
-            </label>
-            <AppTextField
-              id="user-email"
-              fullWidth
-              type="email"
-              value={form.email}
-              placeholder="ví dụ: an@example.com"
-              slotProps={{ htmlInput: { maxLength: 200 } }}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="user-password">
-              Mật khẩu {form.id ? '(để trống nếu giữ nguyên)' : '*'}
-            </label>
-            <AppTextField
-              id="user-password"
-              fullWidth
-              type="password"
-              value={form.password}
-              placeholder="ít nhất 6 ký tự"
-              autoComplete="new-password"
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-            />
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="user-role">
-              Vai trò
-            </label>
-            <AppSelect
-              id="user-role"
-              fullWidth
-              value={form.role}
-              disabled={isSelf}
-              options={[
-                { value: 'user', label: 'Người dùng' },
-                { value: 'admin', label: 'Admin' },
-              ]}
-              onChange={(value) => setForm({ ...form, role: value as UserRole })}
-            />
-          </div>
-
-          <label className="admin-checkbox-row">
-            <input
-              type="checkbox"
-              checked={form.isActive}
-              disabled={isSelf}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-            />
-            <span>Đang hoạt động (cho phép đăng nhập)</span>
-          </label>
-
-          {isSelf && (
-            <p className="chart-empty" style={{ marginBottom: 10 }}>
-              Không thể tự hạ quyền hoặc khóa tài khoản đang đăng nhập.
-            </p>
-          )}
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <AppButton className="btn btn-primary" type="submit" disabled={saving}>
-              {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Tạo'}
-            </AppButton>
-            {form.id && (
-              <AppButton
-                className="btn"
-                type="button"
-                onClick={() => {
-                  setForm(EMPTY_FORM);
-                  setError('');
-                }}
-              >
-                ✕ Hủy sửa
-              </AppButton>
-            )}
-          </div>
-        </form>
-
         <div className="chart-card">
           <div className="chart-title">
             Danh sách tài khoản ({filtered.length}/{users.length})
@@ -393,6 +335,162 @@ export const UserManager: React.FC<UserManagerProps> = ({ currentUserId }) => {
           />
         </div>
       </div>
+
+      <AppDialog
+        open={formOpen}
+        onClose={requestCloseForm}
+        width={520}
+        role="dialog"
+        labelledBy="user-form-title"
+      >
+        <div className="modal-header">
+          <div>
+            <h2
+              id="user-form-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
+              {form.id ? '✏️ Sửa tài khoản' : '➕ Tạo tài khoản'}
+            </h2>
+          </div>
+          <button
+            className="modal-close-btn"
+            type="button"
+            onClick={requestCloseForm}
+            title="Đóng"
+            disabled={saving}
+          >
+            ✕
+          </button>
+        </div>
+
+        <form className="modal-body" onSubmit={handleSave}>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-username">
+              Tên đăng nhập *
+            </label>
+            <AppTextField
+              id="user-username"
+              fullWidth
+              value={form.username}
+              placeholder="ví dụ: an.nguyen"
+              slotProps={{ htmlInput: { maxLength: 50 } }}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-email">
+              Email
+            </label>
+            <AppTextField
+              id="user-email"
+              fullWidth
+              type="email"
+              value={form.email}
+              placeholder="ví dụ: an@example.com"
+              slotProps={{ htmlInput: { maxLength: 200 } }}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-password">
+              Mật khẩu {form.id ? '(để trống nếu giữ nguyên)' : '*'}
+            </label>
+            <AppTextField
+              id="user-password"
+              fullWidth
+              type="password"
+              value={form.password}
+              placeholder="ít nhất 6 ký tự"
+              autoComplete="new-password"
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="user-role">
+              Vai trò
+            </label>
+            <AppSelect
+              id="user-role"
+              fullWidth
+              value={form.role}
+              disabled={isSelf}
+              options={[
+                { value: 'user', label: 'Người dùng' },
+                { value: 'admin', label: 'Admin' },
+              ]}
+              onChange={(value) => setForm({ ...form, role: value as UserRole })}
+            />
+          </div>
+
+          <label className="admin-checkbox-row">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              disabled={isSelf}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+            />
+            <span>Đang hoạt động (cho phép đăng nhập)</span>
+          </label>
+
+          {isSelf && (
+            <p className="chart-empty" style={{ marginBottom: 10 }}>
+              Không thể tự hạ quyền hoặc khóa tài khoản đang đăng nhập.
+            </p>
+          )}
+
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              marginTop: 16,
+            }}
+          >
+            <AppButton className="btn" type="button" onClick={requestCloseForm} disabled={saving}>
+              Hủy
+            </AppButton>
+            <AppButton className="btn btn-primary" type="submit" disabled={saving}>
+              {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Tạo'}
+            </AppButton>
+          </div>
+        </form>
+      </AppDialog>
+
+      <ConfirmModal
+        isOpen={discardConfirmOpen}
+        title="Bỏ thay đổi chưa lưu?"
+        message="Bạn có muốn bỏ thay đổi mà không lưu?"
+        confirmLabel="Bỏ thay đổi"
+        cancelLabel="Ở lại"
+        danger
+        onConfirm={closeForm}
+        onCancel={() => setDiscardConfirmOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title="Xóa tài khoản?"
+        message={
+          deleteTarget
+            ? `Xóa tài khoản "${deleteTarget.username}"? Toàn bộ bài học của tài khoản này cũng sẽ bị xóa.`
+            : undefined
+        }
+        confirmLabel="🗑️ Xóa"
+        cancelLabel="Hủy"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </section>
   );
 };

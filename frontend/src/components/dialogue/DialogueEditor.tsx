@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DialogueContent, DialogueTurn } from '../../types';
 import { generatePinyin } from '../../utils/chineseHelpers';
 import { translateDialogueLines } from '../../utils/apiClient';
@@ -10,6 +10,8 @@ interface DialogueEditorProps {
   /** Lưu nội dung hội thoại (App sẽ persist qua upsertLesson). */
   onChange: (next: DialogueContent) => void;
   onPlayAudio: (text: string) => void;
+  /** Báo trạng thái chưa lưu cho cha (dirty-guard khi đóng modal). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 function nextTurnId(turns: DialogueTurn[]): number {
@@ -52,6 +54,7 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
   value,
   onChange,
   onPlayAudio,
+  onDirtyChange,
 }) => {
   // Bản nháp cục bộ: chỉ lưu lên server khi bấm "Lưu hội thoại".
   const [draft, setDraft] = useState<DialogueContent>(value);
@@ -70,6 +73,12 @@ export const DialogueEditor: React.FC<DialogueEditorProps> = ({
     setDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valueKey]);
+
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  useEffect(() => {
+    onDirtyChangeRef.current?.(dirty);
+  }, [dirty]);
 
   const turns = draft.turns || [];
 

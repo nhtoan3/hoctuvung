@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { appPaths } from '../../routing';
 import {
   GlobalSearchResult,
@@ -29,12 +29,18 @@ function lessonPath(hit: { ownerId: string; lessonId: string; isOwn: boolean }):
  */
 export const SearchHitList: React.FC<SearchHitListProps> = ({ result, query, onNavigate }) => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (!result) return null;
 
   const go = (path: string) => {
     onNavigate?.();
-    navigate(path);
+    // Mở chi tiết từ tìm kiếm: nhớ trang hiện tại để đóng modal quay lại đúng chỗ.
+    const isDetail =
+      path.startsWith('/lessons/') ||
+      path.startsWith('/library/') ||
+      path.startsWith('/reading/');
+    navigate(path, isDetail ? { state: { from: location.pathname + location.search } } : undefined);
   };
 
   const { groups } = result;

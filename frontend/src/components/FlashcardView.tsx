@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { VocabItem, VocabStatus } from '../types';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { AppButton } from '../ui/AppButton';
+import { getTopDialogZIndex } from '../ui/dialogStack';
 
 interface FlashcardViewProps {
   items: VocabItem[];
@@ -318,6 +319,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
       {createPortal(
         <div
           className="fc-fullscreen"
+          style={{ zIndex: getTopDialogZIndex() + 5 }}
           role="dialog"
           aria-modal="true"
           aria-label="Flashcard toàn màn hình"

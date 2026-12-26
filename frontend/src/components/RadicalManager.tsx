@@ -11,6 +11,8 @@ import { usePagination } from '../utils/usePagination';
 import { TablePagination } from './TablePagination';
 import { AppButton } from '../ui/AppButton';
 import { AppTextField } from '../ui/AppTextField';
+import { AppDialog } from '../ui/AppDialog';
+import { ConfirmModal } from './ConfirmModal';
 import { Table, TableBody, TableCell, TableHead, TableRow, Alert } from '@mui/material';
 
 interface RadicalManagerProps {
@@ -59,6 +61,12 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editInitial, setEditInitial] = useState('');
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<
+    { kind: 'one'; row: Radical } | { kind: 'many'; ids: string[] } | null
+  >(null);
   const [saving, setSaving] = useState(false);
 
   const [manualText, setManualText] = useState('');
@@ -156,16 +164,45 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
     });
   };
 
+  const isDirty = formOpen && JSON.stringify(form) !== editInitial;
+
+  const openCreate = () => {
+    setForm(EMPTY_FORM);
+    setEditInitial(JSON.stringify(EMPTY_FORM));
+    setError('');
+    setNotice('');
+    setFormOpen(true);
+  };
+
   const startEdit = (row: Radical) => {
-    setForm({
+    const next: FormState = {
       id: row.id,
       radical: row.radical,
       variants: row.variants,
       name: row.name,
       meaning: row.meaning,
-    });
+    };
+    setForm(next);
+    setEditInitial(JSON.stringify(next));
     setError('');
     setNotice('');
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setDiscardConfirmOpen(false);
+    setFormOpen(false);
+    setForm(EMPTY_FORM);
+    setError('');
+  };
+
+  const requestCloseForm = () => {
+    if (saving) return;
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    closeForm();
   };
 
   const handleSave = async (event: React.FormEvent) => {
@@ -196,6 +233,7 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
       next.push(saved);
       commit(next);
       setForm(EMPTY_FORM);
+      setFormOpen(false);
       setNotice(form.id ? 'Đã cập nhật bộ thủ.' : 'Đã thêm bộ thủ.');
     } catch (err) {
       setError(adminErrorMessage(err));
@@ -204,40 +242,44 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
     }
   };
 
-  const handleDelete = async (row: Radical) => {
-    if (!window.confirm(`Xóa bộ thủ "${row.radical} (${row.name})"?`)) return;
-    setError('');
-    setNotice('');
-    try {
-      await deleteRadical(row.id);
-      commit(radicals.filter((item) => item.id !== row.id));
-      setSelectedIds((prev) => {
-        if (!prev.has(row.id)) return prev;
-        const next = new Set(prev);
-        next.delete(row.id);
-        return next;
-      });
-      if (form.id === row.id) setForm(EMPTY_FORM);
-      setNotice('Đã xóa bộ thủ.');
-    } catch (err) {
-      setError(adminErrorMessage(err));
-    }
+  const handleDelete = (row: Radical) => {
+    setDeleteConfirm({ kind: 'one', row });
   };
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteSelected = () => {
     const ids = [...selectedIds].filter((id) => radicals.some((row) => row.id === id));
     if (ids.length === 0) return;
-    if (!window.confirm(`Xóa ${ids.length} bộ thủ đã chọn?`)) return;
+    setDeleteConfirm({ kind: 'many', ids });
+  };
 
+  const confirmDelete = async () => {
+    const target = deleteConfirm;
+    if (!target) return;
+    setDeleteConfirm(null);
     setError('');
     setNotice('');
     try {
-      const count = await deleteRadicals(ids);
-      const removed = new Set(ids);
-      commit(radicals.filter((row) => !removed.has(row.id)));
-      if (form.id && removed.has(form.id)) setForm(EMPTY_FORM);
-      setSelectedIds(new Set());
-      setNotice(`Đã xóa ${count || ids.length} bộ thủ.`);
+      if (target.kind === 'one') {
+        const row = target.row;
+        await deleteRadical(row.id);
+        commit(radicals.filter((item) => item.id !== row.id));
+        setSelectedIds((prev) => {
+          if (!prev.has(row.id)) return prev;
+          const next = new Set(prev);
+          next.delete(row.id);
+          return next;
+        });
+        if (form.id === row.id) setForm(EMPTY_FORM);
+        setNotice('Đã xóa bộ thủ.');
+      } else {
+        const ids = target.ids;
+        const count = await deleteRadicals(ids);
+        const removed = new Set(ids);
+        commit(radicals.filter((row) => !removed.has(row.id)));
+        if (form.id && removed.has(form.id)) setForm(EMPTY_FORM);
+        setSelectedIds(new Set());
+        setNotice(`Đã xóa ${count || ids.length} bộ thủ.`);
+      }
     } catch (err) {
       setError(adminErrorMessage(err));
     }
@@ -296,6 +338,9 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <AppButton className="btn btn-primary" onClick={openCreate}>
+            ➕ Thêm bộ thủ
+          </AppButton>
           <AppButton className="btn" onClick={load} disabled={loading}>
             🔄 Tải lại
           </AppButton>
@@ -318,85 +363,6 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
       )}
 
       <div className="radical-admin-grid">
-        <form className="chart-card radical-form" onSubmit={handleSave}>
-          <div className="chart-title">
-            {form.id ? '✏️ Sửa bộ thủ' : '➕ Thêm bộ thủ'}
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="radical-char">
-              Bộ thủ *
-            </label>
-            <AppTextField
-              id="radical-char"
-              fullWidth
-              value={form.radical}
-              placeholder="ví dụ: 水"
-              slotProps={{ htmlInput: { maxLength: 8 } }}
-              onChange={(e) => setForm({ ...form, radical: e.target.value })}
-            />
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="radical-variants">
-              Biến thể
-            </label>
-            <AppTextField
-              id="radical-variants"
-              fullWidth
-              value={form.variants}
-              placeholder="ví dụ: 氵, 氺"
-              onChange={(e) => setForm({ ...form, variants: e.target.value })}
-            />
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="radical-name">
-              Tên Hán Việt *
-            </label>
-            <AppTextField
-              id="radical-name"
-              fullWidth
-              value={form.name}
-              placeholder="ví dụ: thủy"
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </div>
-
-          <div className="radical-form-row">
-            <label className="auth-label" htmlFor="radical-meaning">
-              Ý nghĩa cốt lõi
-            </label>
-            <AppTextField
-              id="radical-meaning"
-              fullWidth
-              multiline
-              minRows={2}
-              value={form.meaning}
-              placeholder="ví dụ: nước"
-              onChange={(e) => setForm({ ...form, meaning: e.target.value })}
-            />
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <AppButton className="btn btn-primary" type="submit" disabled={saving}>
-              {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Thêm'}
-            </AppButton>
-            {form.id && (
-              <AppButton
-                className="btn"
-                type="button"
-                onClick={() => {
-                  setForm(EMPTY_FORM);
-                  setError('');
-                }}
-              >
-                ✕ Hủy sửa
-              </AppButton>
-            )}
-          </div>
-        </form>
-
         <div className="chart-card radical-import">
           <div className="chart-title">📥 Nhập bộ thủ</div>
           <p className="chart-empty" style={{ marginBottom: 10 }}>
@@ -562,6 +528,144 @@ export const RadicalManager: React.FC<RadicalManagerProps> = ({ onClose, embedde
           itemLabel="bộ thủ"
         />
       </div>
+
+      <AppDialog
+        open={formOpen}
+        onClose={requestCloseForm}
+        width={520}
+        role="dialog"
+        labelledBy="radical-form-title"
+      >
+        <div className="modal-header">
+          <div>
+            <h2
+              id="radical-form-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
+              {form.id ? '✏️ Sửa bộ thủ' : '➕ Thêm bộ thủ'}
+            </h2>
+          </div>
+          <button
+            className="modal-close-btn"
+            type="button"
+            onClick={requestCloseForm}
+            title="Đóng"
+            disabled={saving}
+          >
+            ✕
+          </button>
+        </div>
+
+        <form className="modal-body" onSubmit={handleSave}>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="radical-char">
+              Bộ thủ *
+            </label>
+            <AppTextField
+              id="radical-char"
+              fullWidth
+              value={form.radical}
+              placeholder="ví dụ: 水"
+              slotProps={{ htmlInput: { maxLength: 8 } }}
+              onChange={(e) => setForm({ ...form, radical: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="radical-variants">
+              Biến thể
+            </label>
+            <AppTextField
+              id="radical-variants"
+              fullWidth
+              value={form.variants}
+              placeholder="ví dụ: 氵, 氺"
+              onChange={(e) => setForm({ ...form, variants: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="radical-name">
+              Tên Hán Việt *
+            </label>
+            <AppTextField
+              id="radical-name"
+              fullWidth
+              value={form.name}
+              placeholder="ví dụ: thủy"
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </div>
+
+          <div className="radical-form-row">
+            <label className="auth-label" htmlFor="radical-meaning">
+              Ý nghĩa cốt lõi
+            </label>
+            <AppTextField
+              id="radical-meaning"
+              fullWidth
+              multiline
+              minRows={2}
+              value={form.meaning}
+              placeholder="ví dụ: nước"
+              onChange={(e) => setForm({ ...form, meaning: e.target.value })}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              marginTop: 16,
+            }}
+          >
+            <AppButton className="btn" type="button" onClick={requestCloseForm} disabled={saving}>
+              Hủy
+            </AppButton>
+            <AppButton className="btn btn-primary" type="submit" disabled={saving}>
+              {saving ? 'Đang lưu…' : form.id ? '💾 Cập nhật' : '➕ Thêm'}
+            </AppButton>
+          </div>
+        </form>
+      </AppDialog>
+
+      <ConfirmModal
+        isOpen={discardConfirmOpen}
+        title="Bỏ thay đổi chưa lưu?"
+        message="Bạn có muốn bỏ thay đổi mà không lưu?"
+        confirmLabel="Bỏ thay đổi"
+        cancelLabel="Ở lại"
+        danger
+        onConfirm={closeForm}
+        onCancel={() => setDiscardConfirmOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(deleteConfirm)}
+        title={
+          deleteConfirm?.kind === 'many'
+            ? `Xóa ${deleteConfirm.ids.length} bộ thủ đã chọn?`
+            : 'Xóa bộ thủ?'
+        }
+        message={
+          deleteConfirm?.kind === 'one'
+            ? `Xóa bộ thủ "${deleteConfirm.row.radical} (${deleteConfirm.row.name})"?`
+            : undefined
+        }
+        confirmLabel="🗑️ Xóa"
+        cancelLabel="Hủy"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteConfirm(null)}
+      />
     </section>
   );
 };

@@ -7,6 +7,7 @@ import {
 } from '../utils/folderHelpers';
 import { MyLessonWidget } from './MyLessonsView';
 import { AppButton } from '../ui/AppButton';
+import { AppDialog } from '../ui/AppDialog';
 
 interface FolderDetailViewProps {
   user: AuthUser | null;
@@ -124,8 +125,6 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
       .filter((entry) => !inFolder.has(entry.key));
   }, [availableLessons, folder.items, folders]);
 
-  if (!isOpen) return null;
-
   const toggle = (key: string) => {
     setSelectedKeys((prev) => {
       const next = new Set(prev);
@@ -150,17 +149,19 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
   };
 
   return (
-    <div className="modal-backdrop open" onClick={handleClose}>
-      <div
-        className="modal-dialog"
-        role="dialog"
-        aria-modal="true"
-        style={{ maxWidth: 620 }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AppDialog
+      open={isOpen}
+      onClose={handleClose}
+      width={620}
+      role="dialog"
+      labelledBy="lesson-picker-title"
+    >
         <div className="modal-header">
           <div>
-            <h2 style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}>
+            <h2
+              id="lesson-picker-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
               ➕ Thêm bài vào “{folder.name}”
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -217,8 +218,7 @@ const LessonPicker: React.FC<LessonPickerProps> = ({
             {selectedKeys.size > 0 ? `Thêm (${selectedKeys.size})` : 'Chọn bài'}
           </AppButton>
         </div>
-      </div>
-    </div>
+    </AppDialog>
   );
 };
 

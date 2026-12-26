@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getTopDialogZIndex } from '../../ui/dialogStack';
 import { GrammarDoc, GrammarDocNode, GrammarMarkType } from '../../types';
 import {
   DEFAULT_GRAMMAR_CHUNK_SIZE,
@@ -246,6 +247,7 @@ export const GrammarDocPreview: React.FC<GrammarDocPreviewProps> = ({ doc }) => 
       {createPortal(
         <div
           className="grammar-fullscreen"
+          style={{ zIndex: getTopDialogZIndex() + 5 }}
           role="dialog"
           aria-modal="true"
           aria-label="Nội dung ngữ pháp toàn màn hình"

@@ -97,6 +97,7 @@ import {
   resolveFolderPassages,
 } from './utils/folderHelpers';
 import { AppButton } from './ui/AppButton';
+import { AppDialog } from './ui/AppDialog';
 
 /** CKEditor chỉ được tải khi chủ bài bấm ✏️ Sửa (chunk riêng, không kéo vào bundle chính). */
 const GrammarEditor = React.lazy(() =>
@@ -130,6 +131,13 @@ function normalizeItems(raw: VocabItem[]): VocabItem[] {
     radicals: item.radicals || detectRadicals(item.hanzi || ''),
     status: (item.status === 1 || item.status === 2 ? item.status : 0) as VocabStatus,
   }));
+}
+
+/** Tách query `q` từ đường dẫn `/search?q=...` (cho lớp modal tìm kiếm bên dưới). */
+function searchQueryFromPath(path: string): string {
+  const qIndex = path.indexOf('?');
+  if (qIndex < 0) return '';
+  return (new URLSearchParams(path.slice(qIndex + 1)).get('q') || '').trim();
 }
 
 export function App() {
@@ -185,6 +193,17 @@ export function App() {
     return { passage, from };
   }, [location.state, routePassageId]);
 
+  /** Đường dẫn trước đó (router state.from) khi mở modal chi tiết từ tìm kiếm/chỗ khác. */
+  const routeFrom = useMemo(() => {
+    const state = location.state as { from?: unknown } | null;
+    const from = state?.from;
+    if (typeof from !== 'string') return null;
+    if (!from.startsWith('/') || from.startsWith('//') || from.startsWith('/reading/')) {
+      return null;
+    }
+    return from;
+  }, [location.state]);
+
   const [ownLessons, setOwnLessons] = useState<Lesson[]>([]);
   const [sharedLessons, setSharedLessons] = useState<Lesson[]>([]);
   const [publicLessons, setPublicLessons] = useState<Lesson[]>([]);
@@ -197,6 +216,10 @@ export function App() {
   } | null>(null);
   const [activeKey, setActiveKey] = useState<string>('');
   const [loadingLessons, setLoadingLessons] = useState(true);
+  /** Trang nền gần nhất (Home / Bài học của tôi) để modal admin/quiz/search đóng về đúng chỗ. */
+  const [lastBasePath, setLastBasePath] = useState<string>(appPaths.home);
+  /** Editor/bản nháp trong modal chi tiết bài có thay đổi chưa lưu hay không. */
+  const [editorDirty, setEditorDirty] = useState(false);
 
   const [currentTab, setCurrentTab] = useState<AppTab>('table');
   /** Tab Câu hỏi của bài hội thoại: chủ bài chuyển giữa làm bài và soạn. */
@@ -281,6 +304,44 @@ export function App() {
     resolve?.(result);
   }, []);
 
+  const closeFolderModal = useCallback(() => {
+    navigate(routeFrom || appPaths.lessons);
+    setLeftMenuOpen(false);
+  }, [navigate, routeFrom]);
+
+  /** Đóng modal chi tiết bài học: hỏi trước nếu editor có dữ liệu chưa lưu. */
+  const requestCloseLessonModal = useCallback(async () => {
+    if (editorDirty) {
+      const choice = await requestDialog({
+        title: 'Bỏ thay đổi chưa lưu?',
+        message: 'Nội dung đang soạn sẽ không được lưu.',
+        confirmLabel: 'Bỏ thay đổi',
+        cancelLabel: 'Ở lại',
+        danger: true,
+      });
+      if (choice !== 'confirm') return;
+    }
+    setNoteEditing(false);
+    setQuestionEditMode(false);
+    setEditorDirty(false);
+    const target =
+      route.name === 'library'
+        ? routeFrom || appPaths.home
+        : routeFrom || (activeFolderId ? appPaths.folder(activeFolderId) : appPaths.lessons);
+    navigate(target);
+    setLeftMenuOpen(false);
+  }, [editorDirty, requestDialog, routeFrom, route.name, activeFolderId, navigate]);
+
+  const closeReadingModal = useCallback(() => {
+    navigate(routeFrom || appPaths.home);
+    setLeftMenuOpen(false);
+  }, [navigate, routeFrom]);
+
+  const closeBaseModal = useCallback(() => {
+    navigate(lastBasePath || appPaths.home);
+    setLeftMenuOpen(false);
+  }, [navigate, lastBasePath]);
+
   const reportSyncError = useCallback((err: unknown) => {
     let msg = '';
     if (err instanceof Error) {
@@ -317,6 +378,17 @@ export function App() {
   useEffect(() => {
     if (routeLessonKey) setActiveKey(routeLessonKey);
   }, [routeLessonKey, loadingLessons]);
+
+  // Ghi nhớ trang nền gần nhất cho các modal không có nền riêng (admin/quiz/search).
+  useEffect(() => {
+    if (route.name === 'home') setLastBasePath(appPaths.home);
+    else if (route.name === 'lessons') setLastBasePath(appPaths.lessons);
+  }, [route.name]);
+
+  // Đổi bài / đổi tab / thoát chế độ soạn: bỏ cờ dirty của editor.
+  useEffect(() => {
+    setEditorDirty(false);
+  }, [activeKey, currentTab, noteEditing, questionEditMode]);
 
   // Route lạ hoặc không đủ quyền thì quay về trang chủ.
   useEffect(() => {
@@ -757,8 +829,10 @@ export function App() {
   // "Bài học của tôi" xét bài của mình + bài được chia sẻ (vì folder có thể
   // chứa bài được chia sẻ); các màn hình khác xét toàn bộ bài công khai.
   const lessonPool = view === 'lessons' ? folderLessonsPool : allLessons;
-  const activeLesson =
-    lessonPool.find((lesson) => lessonKey(lesson) === activeKey) || lessonPool[0];
+  // Route chi tiết chỉ mở đúng bài trên URL; không có trong pool thì báo lỗi trong modal.
+  const activeLesson = routeLessonKey
+    ? lessonPool.find((lesson) => lessonKey(lesson) === routeLessonKey) || null
+    : lessonPool.find((lesson) => lessonKey(lesson) === activeKey) || lessonPool[0];
   const items = activeLesson?.items || [];
   const dialogueTurns = activeLesson?.dialogue?.turns.length ?? 0;
   const dialogueQuestions = activeLesson?.dialogue?.questions.length ?? 0;
@@ -766,6 +840,33 @@ export function App() {
   // Màn hình chi tiết (mở từ widget Trang chủ) luôn ở chế độ chỉ đọc.
   const canEdit = Boolean(user && isOwner && view === 'lessons');
   const scope = user?.id ?? 'guest';
+
+  // ===== Lớp modal theo route: trang nền (Home / Bài học của tôi) + modal =====
+  const routeFromSearch = Boolean(routeFrom && routeFrom.startsWith('/search'));
+  const basePath =
+    route.name === 'home'
+      ? appPaths.home
+      : route.name === 'lessons'
+        ? appPaths.lessons
+        : routeFromSearch
+          ? lastBasePath
+          : route.name === 'folder' || route.name === 'lesson'
+            ? appPaths.lessons
+            : route.name === 'library' || route.name === 'reading'
+              ? routeFrom && routeFrom.startsWith('/lessons')
+                ? appPaths.lessons
+                : appPaths.home
+              : lastBasePath;
+  const baseView: 'home' | 'lessons' = basePath === appPaths.lessons ? 'lessons' : 'home';
+  const lessonModalOpen = route.name === 'lesson' || route.name === 'library';
+  const lessonModalEditable = route.name === 'lesson';
+  const searchRouteQuery = route.name === 'search' ? route.query : null;
+  const searchUnderlayQuery =
+    route.name !== 'search' && routeFromSearch && routeFrom
+      ? searchQueryFromPath(routeFrom)
+      : null;
+  const searchModalOpen = searchRouteQuery !== null || searchUnderlayQuery !== null;
+  const searchModalQuery = searchRouteQuery ?? searchUnderlayQuery ?? '';
 
   // Đảm bảo tab đang mở hợp với loại bài (tránh tab sai giữa note / dialogue / vocab).
   useEffect(() => {
@@ -1398,15 +1499,15 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routePassageId, routePassageState.passage, configured, authLoading, user?.id]);
 
-  // Mở đoạn văn ở màn hình riêng; giữ trang trước để nút quay lại về đúng chỗ.
+  // Mở đoạn văn ở modal; giữ trang trước (kèm query tìm kiếm) để đóng modal về đúng chỗ.
   const handleOpenPassage = useCallback(
     (passage: ReadingPassage) => {
       navigate(appPaths.readingPassage(passage.id), {
-        state: { passage, from: location.pathname },
+        state: { passage, from: location.pathname + location.search },
       });
       setLeftMenuOpen(false);
     },
-    [navigate, location.pathname]
+    [navigate, location.pathname, location.search]
   );
 
   const handleSharePassage = useCallback((passage: ReadingPassage) => {
@@ -1543,6 +1644,15 @@ export function App() {
     }
   };
 
+  const syncErrorBanner = syncError ? (
+    <div className="sync-error-banner">
+      <span>⚠️ {syncError}</span>
+      <AppButton className="btn" onClick={() => setSyncError('')}>
+        Đóng
+      </AppButton>
+    </div>
+  ) : null;
+
   if (authLoading) {
     return (
       <div className="container">
@@ -1600,8 +1710,324 @@ export function App() {
         <div className="container">
       {pageNav && <PageNav {...pageNav} />}
 
+      {!configured && (
+        <div className="info-banner warn">
+          <span>
+            ⚠️ Không kết nối được máy chủ API hoặc backend chưa cấu hình Supabase. Kiểm tra
+            biến môi trường <code>SUPABASE_URL</code> / <code>SUPABASE_ANON_KEY</code> trên Render.
+          </span>
+          <AppButton className="btn" onClick={() => window.location.reload()}>
+            Thử lại
+          </AppButton>
+        </div>
+      )}
+
+      {/* Trang nền: Home hoặc Bài học của tôi luôn render phía sau lớp modal */}
+      {loadingLessons ? (
+        <div className="empty-state-card">Đang tải bài học...</div>
+      ) : baseView === 'lessons' ? (
+        <MyLessonsView
+          user={user}
+          folders={folders}
+          availableLessons={folderLessonsPool}
+          uncategorizedLessons={uncategorizedLessons}
+          foldersError={foldersError}
+          onOpenFolder={handleOpenFolder}
+          onOpenLesson={handleOpenMyLesson}
+          onCreateFolder={handleCreateFolder}
+          onGoQuiz={handleGoQuiz}
+          onSignIn={() => setAuthModalOpen(true)}
+          readingPassages={myPassages}
+        />
+      ) : (
+        <HomeView
+          user={user}
+          publicLessons={homePublicLessons}
+          sharedLessons={sharedLessons}
+          onOpenLesson={handleOpenHomeLesson}
+          onGoMyLessons={handleGoMyLessons}
+          onSignIn={() => setAuthModalOpen(true)}
+          publicPassages={publicPassages}
+          onOpenPassage={handleOpenPassage}
+        />
+      )}
+
+      {syncErrorBanner}
+
+      {/* ===== Lớp modal theo route ===== */}
+
+      {/* Tìm kiếm: modal kết quả; khi mở chi tiết từ /search thì giữ lại làm lớp dưới */}
+      {searchModalOpen && (
+        <AppDialog
+          open
+          onClose={closeBaseModal}
+          size="lg"
+          role="dialog"
+          labelledBy="search-modal-title"
+        >
+          <div className="modal-header">
+            <h2
+              id="search-modal-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
+              🔍 Kết quả tìm kiếm
+            </h2>
+            <button
+              className="modal-close-btn"
+              onClick={closeBaseModal}
+              aria-label="Đóng"
+              title="Đóng"
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="modal-body">
+            <SearchResultsView query={searchModalQuery} />
+          </div>
+        </AppDialog>
+      )}
+
+      {/* Folder bài học */}
+      {route.name === 'folder' && (
+        <AppDialog
+          open
+          onClose={closeFolderModal}
+          size="lg"
+          role="dialog"
+          labelledBy="folder-modal-title"
+        >
+          <div className="modal-header">
+            <div className="lesson-modal-title">
+              <h2
+                id="folder-modal-title"
+                className="lesson-modal-title-text"
+                style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700, margin: 0 }}
+              >
+                📁 {activeFolder?.name || 'Folder'}
+              </h2>
+            </div>
+            <button
+              className="modal-close-btn"
+              onClick={closeFolderModal}
+              aria-label="Đóng"
+              title="Đóng"
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="modal-body">
+            {syncErrorBanner}
+            {activeFolder ? (
+              <FolderDetailView
+                user={user}
+                folder={activeFolder}
+                lessons={activeFolderLessons}
+                passages={resolveFolderPassages(activeFolder, buildPassageMap(myPassages))}
+                availableLessons={folderLessonsPool}
+                folders={folders}
+                onOpenLesson={handleOpenMyLesson}
+                onOpenPassage={handleOpenPassage}
+                onCreateLesson={() => handleCreateLesson(activeFolder.id)}
+                onRename={handleRenameFolder}
+                onDelete={() => handleDeleteFolder(activeFolder)}
+                onAddLessons={(refs) => handleAddFolderLessons(activeFolder.id, refs)}
+                onRemoveLesson={(item) => handleRemoveFolderLesson(activeFolder.id, item)}
+                onRemovePassage={(passageId) =>
+                  handleRemoveFolderPassage(activeFolder.id, passageId)
+                }
+              />
+            ) : (
+              <div className="empty-state-card">
+                <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
+                  Không mở được folder
+                </h2>
+                <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+                  Folder không tồn tại hoặc bạn không có quyền xem folder này.
+                </p>
+                <AppButton className="btn btn-primary" onClick={closeFolderModal}>
+                  Đóng
+                </AppButton>
+              </div>
+            )}
+          </div>
+        </AppDialog>
+      )}
+
+      {/* Đoạn văn luyện đọc */}
+      {route.name === 'reading' && (
+        <AppDialog
+          open
+          onClose={closeReadingModal}
+          size="lg"
+          role="dialog"
+          labelledBy="reading-modal-title"
+        >
+          <div className="modal-header">
+            <div className="lesson-modal-title">
+              <h2
+                id="reading-modal-title"
+                className="lesson-modal-title-text"
+                style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700, margin: 0 }}
+              >
+                📖 {routePassage?.title || 'Đoạn văn luyện đọc'}
+              </h2>
+            </div>
+            <button
+              className="modal-close-btn"
+              onClick={closeReadingModal}
+              aria-label="Đóng"
+              title="Đóng"
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="modal-body">
+            {syncErrorBanner}
+            {routePassage ? (
+              <PassageReader
+                key={routePassage.id}
+                passage={routePassage}
+                onPlayAudio={(text) => handlePlayAudio(text)}
+                isOwn={Boolean(user) && routePassage.userId === user!.id}
+                onShare={handleSharePassage}
+                onDelete={handleDeletePassage}
+                canGrade={Boolean(user)}
+                onRequestLogin={() => setAuthModalOpen(true)}
+              />
+            ) : (
+              <div className="empty-state-card">
+                <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
+                  {routePassageLoading ? 'Đang tải đoạn văn…' : 'Không mở được đoạn văn'}
+                </h2>
+                <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+                  {routePassageLoading
+                    ? 'Đang tải đoạn văn luyện đọc…'
+                    : routePassageError ||
+                      'Đoạn văn không tồn tại hoặc bạn không có quyền xem đoạn văn này.'}
+                </p>
+                {!routePassageLoading && (
+                  <AppButton className="btn btn-primary" onClick={closeReadingModal}>
+                    Đóng
+                  </AppButton>
+                )}
+              </div>
+            )}
+          </div>
+        </AppDialog>
+      )}
+
+      {/* Quản lý hệ thống (chỉ admin) */}
+      {route.name === 'admin' && user && isAdmin && (
+        <AppDialog
+          open
+          onClose={closeBaseModal}
+          size="xl"
+          role="dialog"
+          labelledBy="admin-modal-title"
+        >
+          <div className="modal-header">
+            <h2
+              id="admin-modal-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
+              🛡️ Quản lý hệ thống
+            </h2>
+            <button
+              className="modal-close-btn"
+              onClick={closeBaseModal}
+              aria-label="Đóng"
+              title="Đóng"
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="modal-body">
+            {syncErrorBanner}
+            <AdminManager user={user} onClose={closeBaseModal} />
+          </div>
+        </AppDialog>
+      )}
+
+      {/* Quiz tổng hợp */}
+      {route.name === 'quiz' && (
+        <AppDialog
+          open
+          onClose={closeBaseModal}
+          size="full"
+          role="dialog"
+          labelledBy="quiz-modal-title"
+        >
+          <div className="modal-header">
+            <h2
+              id="quiz-modal-title"
+              style={{ fontSize: '1.12rem', color: 'var(--primary)', fontWeight: 700 }}
+            >
+              🎯 Quiz tổng hợp
+            </h2>
+            <button
+              className="modal-close-btn"
+              onClick={closeBaseModal}
+              aria-label="Đóng"
+              title="Đóng"
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="modal-body">
+            {syncErrorBanner}
+            <QuizSessionView
+              user={user}
+              onRequestLogin={() => setAuthModalOpen(true)}
+              onPlayAudio={(text) => handlePlayAudio(text)}
+            />
+          </div>
+        </AppDialog>
+      )}
+
+      {/* Chi tiết bài học (lesson/library) */}
+      {lessonModalOpen && (
+        <AppDialog
+          open
+          onClose={requestCloseLessonModal}
+          size="xl"
+          role="dialog"
+          labelledBy="lesson-modal-title"
+        >
+          <div className="modal-header">
+            <div className="lesson-modal-title">
+              <span aria-hidden="true">
+                {activeLesson?.kind === 'note'
+                  ? '📝'
+                  : activeLesson?.kind === 'dialogue'
+                    ? '💬'
+                    : '📚'}
+              </span>
+              <h2
+                id="lesson-modal-title"
+                className="lesson-modal-title-text"
+                style={{ fontSize: '1.05rem', color: 'var(--primary)', fontWeight: 700, margin: 0 }}
+              >
+                {activeLesson?.name || 'Bài học'}
+              </h2>
+            </div>
+            <button
+              className="modal-close-btn"
+              onClick={() => void requestCloseLessonModal()}
+              aria-label="Đóng"
+              title="Đóng"
+              type="button"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="modal-body lesson-modal-body">
       {/* Lesson Bar — chỉ hiển thị trong màn hình chi tiết "Bài học của tôi" */}
-      {view === 'lessons' && !myLessonsGrid && (
+      {view === 'lessons' && activeLesson && (
       <div className="lesson-bar">
         <div className="lesson-bar-left">
           <span className="lesson-label">📚 Bài học của tôi:</span>
@@ -1713,132 +2139,17 @@ export function App() {
         </div>
       )}
 
-      {route.name === 'reading' ? (
-        routePassage ? (
-          <PassageReader
-            key={routePassage.id}
-            passage={routePassage}
-            onPlayAudio={(text) => handlePlayAudio(text)}
-            isOwn={Boolean(user) && routePassage.userId === user!.id}
-            onShare={handleSharePassage}
-            onDelete={handleDeletePassage}
-            canGrade={Boolean(user)}
-            onRequestLogin={() => setAuthModalOpen(true)}
-          />
-        ) : (
-          <div className="empty-state-card">
-            <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
-              {routePassageLoading ? 'Đang tải đoạn văn…' : 'Không mở được đoạn văn'}
-            </h2>
-            <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-              {routePassageLoading
-                ? 'Đang tải đoạn văn luyện đọc…'
-                : routePassageError ||
-                  'Đoạn văn không tồn tại hoặc bạn không có quyền xem đoạn văn này.'}
-            </p>
-            {!routePassageLoading && (
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                <AppButton className="btn btn-primary" onClick={() => navigate(appPaths.home)}>
-                  🏠 Trang chủ
-                </AppButton>
-                {user && (
-                  <AppButton className="btn" onClick={() => navigate(appPaths.lessons)}>
-                    📚 Bài học của tôi
-                  </AppButton>
-                )}
-              </div>
-            )}
-          </div>
-        )
-      ) : view === 'admin' && user && isAdmin ? (
-        <AdminManager user={user} onClose={handleGoHome} />
-      ) : view === 'quiz' ? (
-        <QuizSessionView
-          user={user}
-          onRequestLogin={() => setAuthModalOpen(true)}
-          onPlayAudio={(text) => handlePlayAudio(text)}
-        />
-      ) : view === 'search' ? (
-        <SearchResultsView query={route.name === 'search' ? route.query : ''} />
-      ) : loadingLessons ? (
+      {loadingLessons ? (
         <div className="empty-state-card">Đang tải bài học...</div>
-      ) : view === 'home' ? (
-        <HomeView
-          user={user}
-          publicLessons={homePublicLessons}
-          sharedLessons={sharedLessons}
-          onOpenLesson={handleOpenHomeLesson}
-          onGoMyLessons={handleGoMyLessons}
-          onSignIn={() => setAuthModalOpen(true)}
-          publicPassages={publicPassages}
-          onOpenPassage={handleOpenPassage}
-        />
-      ) : view === 'lessons' && myLessonsGrid ? (
-        activeFolder ? (
-          <FolderDetailView
-            user={user}
-            folder={activeFolder}
-            lessons={activeFolderLessons}
-            passages={resolveFolderPassages(activeFolder, buildPassageMap(myPassages))}
-            availableLessons={folderLessonsPool}
-            folders={folders}
-            onOpenLesson={handleOpenMyLesson}
-            onOpenPassage={handleOpenPassage}
-            onCreateLesson={() => handleCreateLesson(activeFolder.id)}
-            onRename={handleRenameFolder}
-            onDelete={() => handleDeleteFolder(activeFolder)}
-            onAddLessons={(refs) => handleAddFolderLessons(activeFolder.id, refs)}
-            onRemoveLesson={(item) => handleRemoveFolderLesson(activeFolder.id, item)}
-            onRemovePassage={(passageId) => handleRemoveFolderPassage(activeFolder.id, passageId)}
-          />
-        ) : (
-          <MyLessonsView
-            user={user}
-            folders={folders}
-            availableLessons={folderLessonsPool}
-            uncategorizedLessons={uncategorizedLessons}
-            foldersError={foldersError}
-            onOpenFolder={handleOpenFolder}
-            onOpenLesson={handleOpenMyLesson}
-            onCreateFolder={handleCreateFolder}
-            onGoQuiz={handleGoQuiz}
-            onSignIn={() => setAuthModalOpen(true)}
-            readingPassages={myPassages}
-          />
-        )
       ) : !activeLesson ? (
         <div className="empty-state-card">
-          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>
-            {!configured
-              ? 'Máy chủ chưa sẵn sàng'
-              : !user
-                ? 'Bạn chưa đăng nhập'
-                : 'Bạn chưa có bài học nào'}
-          </h2>
+          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Không mở được bài học</h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-            {!configured
-              ? 'Không kết nối được API hoặc backend chưa cấu hình Supabase.'
-              : !user
-                ? 'Đăng nhập để tạo và quản lý bài học riêng của bạn.'
-                : 'Tạo bài học mới hoặc nhập từ Excel / Word.'}
+            Bài học không tồn tại hoặc bạn không có quyền xem bài học này.
           </p>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {!configured && (
-              <AppButton className="btn btn-primary" onClick={() => window.location.reload()}>
-                🔄 Thử lại
-              </AppButton>
-            )}
-            {configured && !user && (
-              <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
-                👤 Đăng nhập
-              </AppButton>
-            )}
-            {user && (
-              <AppButton className="btn btn-primary" onClick={() => handleCreateLesson()}>
-                ➕ Tạo bài
-              </AppButton>
-            )}
-          </div>
+          <AppButton className="btn btn-primary" onClick={() => void requestCloseLessonModal()}>
+            Đóng
+          </AppButton>
         </div>
       ) : (
         <div className="lesson-content-stage" ref={lessonStageRef}>
@@ -2009,6 +2320,7 @@ export function App() {
                   key={`${activeKey}:edit:${noteEditSeq}`}
                   doc={activeLesson.noteDoc}
                   readOnly={false}
+                  onDirtyChange={setEditorDirty}
                   onChange={(next) => {
                     handleSaveNoteDoc(next);
                     setNoteEditing(false);
@@ -2061,6 +2373,7 @@ export function App() {
             <DialogueEditor
               value={activeLesson.dialogue || { turns: [], questions: [] }}
               onChange={handleSaveDialogue}
+              onDirtyChange={setEditorDirty}
               onPlayAudio={(text) => handlePlayAudio(text)}
             />
           )}
@@ -2089,6 +2402,7 @@ export function App() {
                 <QuestionBuilder
                   value={activeLesson.dialogue?.questions || []}
                   onSave={handleSaveQuestions}
+                  onDirtyChange={setEditorDirty}
                 />
               ) : (
                 <DialogueQuizView
@@ -2205,6 +2519,9 @@ export function App() {
             </div>
           )}
         </div>
+      )}
+          </div>
+        </AppDialog>
       )}
 
       {/* Stroke Order Modal */}

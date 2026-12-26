@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ConfirmModal } from '../ConfirmModal';
 import { QuizQuestionType, QuizSet } from '../../types';
 import { AppButton } from '../../ui/AppButton';
 import { AppDialog } from '../../ui/AppDialog';
@@ -94,6 +95,7 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
     setModel(initial?.model ?? loadStoredReadingModel());
     setError('');
     setSubmitting(false);
+    setConfirmOpen(false);
   }, [open, initial]);
 
   useEffect(() => {
@@ -101,6 +103,19 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
       setModel((prev) => resolveValidReadingModel(prev, models));
     }
   }, [models]);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const isDirty = useMemo(() => {
+    const baseName = initial?.name || '';
+    const baseTypes = initial?.types?.length ? [...initial.types].sort().join(',') : 'mcq';
+    const baseCount = initial?.questionCount || 20;
+    return (
+      name !== baseName ||
+      [...types].sort().join(',') !== baseTypes ||
+      count !== baseCount
+    );
+  }, [initial, name, types, count]);
 
   const usesAi = useMemo(
     () => types.some((type) => type === 'ordering' || type === 'reading'),
@@ -118,6 +133,10 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
 
   const handleCancel = () => {
     if (submitting) return;
+    if (isDirty) {
+      setConfirmOpen(true);
+      return;
+    }
     onCancel();
   };
 
@@ -160,6 +179,19 @@ export const QuizSetEditorModal: React.FC<QuizSetEditorModalProps> = ({
       role="dialog"
       labelledBy="quiz-set-editor-title"
     >
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title="Bỏ thay đổi chưa lưu?"
+        message="Bạn có muốn bỏ thay đổi mà không lưu?"
+        confirmLabel="Bỏ thay đổi"
+        cancelLabel="Quay lại"
+        danger={false}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          onCancel();
+        }}
+        onCancel={() => setConfirmOpen(false)}
+      />
       <LoadingOverlay
         show={submitting}
         label={
