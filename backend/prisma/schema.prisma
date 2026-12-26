@@ -99,6 +99,7 @@ model LessonFolderItem {
   lesson_owner_id String   @db.Uuid
   lesson_id       String
   added_at        DateTime @default(now()) @db.Timestamptz(6)
+  sort_order      Int      @default(0)
 
   @@id([user_id, lesson_owner_id, lesson_id])
   @@map("lesson_folder_items")
@@ -161,6 +162,7 @@ model ReadingPassageFolderItem {
   folder_id  String
   passage_id String   @db.Uuid
   added_at   DateTime @default(now()) @db.Timestamptz(6)
+  sort_order Int      @default(0)
 
   @@id([user_id, passage_id])
   @@map("reading_passage_folder_items")

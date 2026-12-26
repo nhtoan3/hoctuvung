@@ -7,9 +7,11 @@ import {
   removeLessonFolderItem,
   removeReadingPassageFromFolder,
   saveLessonFolder,
+  updateFolderOrder,
 } from '../repositories/folderRepository.js';
 import { parseLessonRef } from './lessonService.js';
 import { asBody, str } from '../utils/validation.js';
+import { FolderOrderInput } from '../types.js';
 
 export function listFolders(userId: string) {
   return fetchLessonFolders(userId);
@@ -75,5 +77,48 @@ export async function removeFolderPassageItem(
   const passageId = str(body.passageId).trim();
   if (!passageId) throw new ApiError(400, 'Thiếu id đoạn văn.');
   await removeReadingPassageFromFolder(userId, folderId, passageId);
+  return fetchLessonFolders(userId);
+}
+
+/** Lưu thứ tự tự chọn cho bài học và/hoặc đoạn văn trong folder. */
+export async function reorderFolderItems(
+  userId: string,
+  rawFolderId: unknown,
+  rawBody: unknown
+) {
+  const folderId = str(rawFolderId).trim();
+  if (!folderId) throw new ApiError(400, 'Folder thiếu id.');
+
+  const body = asBody(rawBody);
+  const input: FolderOrderInput = {};
+
+  if (body.items !== undefined) {
+    if (!Array.isArray(body.items)) {
+      throw new ApiError(400, 'Danh sách bài học không hợp lệ.');
+    }
+    if (body.items.length > 500) {
+      throw new ApiError(400, 'Mỗi lần chỉ sắp xếp tối đa 500 bài.');
+    }
+    input.items = (body.items as unknown[]).map((item) => parseLessonRef(item));
+  }
+
+  if (body.passageIds !== undefined) {
+    if (!Array.isArray(body.passageIds)) {
+      throw new ApiError(400, 'Danh sách đoạn văn không hợp lệ.');
+    }
+    if (body.passageIds.length > 500) {
+      throw new ApiError(400, 'Mỗi lần chỉ sắp xếp tối đa 500 đoạn văn.');
+    }
+    const ids = (body.passageIds as unknown[])
+      .map((value) => (typeof value === 'string' ? value.trim() : ''))
+      .filter(Boolean);
+    input.passageIds = [...new Set(ids)];
+  }
+
+  if (!input.items && !input.passageIds) {
+    throw new ApiError(400, 'Thiếu danh sách thứ tự cần cập nhật.');
+  }
+
+  await updateFolderOrder(userId, folderId, input);
   return fetchLessonFolders(userId);
 }

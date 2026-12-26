@@ -6,6 +6,7 @@ import {
   AuthUser,
   ChatMessage,
   DialogueAttempt,
+  FolderOrderInput,
   GlobalSearchResult,
   Lesson,
   LessonFolder,
@@ -797,6 +798,18 @@ export async function removeReadingPassageFolderItem(
   const data = await request<{ folders: LessonFolder[] }>(
     `/api/folders/${encodeURIComponent(folderId)}/passage-items`,
     { method: 'DELETE', body: jsonBody({ passageId }) }
+  );
+  return data.folders || [];
+}
+
+/** Lưu thứ tự bài học / đoạn văn trong folder (sort_order); trả về danh sách folder mới nhất. */
+export async function reorderFolderItems(
+  folderId: string,
+  input: FolderOrderInput
+): Promise<LessonFolder[]> {
+  const data = await request<{ folders: LessonFolder[] }>(
+    `/api/folders/${encodeURIComponent(folderId)}/order`,
+    { method: 'PUT', body: jsonBody(input) }
   );
   return data.folders || [];
 }

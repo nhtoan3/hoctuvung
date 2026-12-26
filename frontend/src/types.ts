@@ -130,8 +130,15 @@ export interface LessonFolder {
   id: string;
   name: string;
   createdAt: number;
+  /** Thứ tự hiển thị theo `lesson_folder_items.sort_order` (0 = đầu). */
   items: LessonRef[];
-  /** id các đoạn văn luyện đọc đang nằm trong folder (thứ tự thêm cũ → mới). */
+  /** id các đoạn văn theo `reading_passage_folder_items.sort_order` (0 = đầu). */
+  passageIds?: string[];
+}
+
+/** Danh sách thứ tự tự chọn cho widget trong folder (bài học và/hoặc đoạn văn). */
+export interface FolderOrderInput {
+  items?: LessonRef[];
   passageIds?: string[];
 }
 

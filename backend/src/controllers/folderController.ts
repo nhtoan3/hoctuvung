@@ -8,6 +8,7 @@ import {
   listFolders,
   removeFolderItem,
   removeFolderPassageItem,
+  reorderFolderItems,
   saveFolder,
 } from '../services/folderService.js';
 
@@ -72,6 +73,17 @@ folderRouter.delete(
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json({
       folders: await removeFolderPassageItem(req.authUser!.id, req.params.id, req.body),
+    });
+  })
+);
+
+// Lưu thứ tự kéo thả / sắp xếp theo ngày tạo cho widget trong folder.
+folderRouter.put(
+  '/folders/:id/order',
+  requireAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({
+      folders: await reorderFolderItems(req.authUser!.id, req.params.id, req.body),
     });
   })
 );

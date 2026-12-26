@@ -6,6 +6,7 @@ import {
   DialogueContent,
   DialogueQuestion,
   EMPTY_GRAMMAR_DOC,
+  FolderOrderInput,
   GrammarDoc,
   Lesson,
   LessonFolder,
@@ -69,6 +70,7 @@ import {
   generateQuizReadingPassage,
   removeLessonFolderItem,
   removeReadingPassageFolderItem,
+  reorderFolderItems,
   saveLessonFolder,
   syncAllLessons,
   updateLessonSharing,
@@ -600,6 +602,18 @@ export function App() {
     }
   };
 
+  const handleReorderFolder = async (input: FolderOrderInput) => {
+    if (!activeFolderId) return;
+    try {
+      const next = await reorderFolderItems(activeFolderId, input);
+      setFolders(next);
+      setFoldersError('');
+    } catch (err) {
+      reportSyncError(err);
+      throw err;
+    }
+  };
+
   /** Mở một bài từ widget trang chủ: xem danh sách từ ở chế độ chỉ đọc. */
   const handleOpenHomeLesson = useCallback(
     (lesson: Lesson) => {
@@ -721,6 +735,11 @@ export function App() {
   const activeFolderLessons = useMemo(
     () => (activeFolder ? resolveFolderLessons(activeFolder, folderLessonMap) : []),
     [activeFolder, folderLessonMap]
+  );
+
+  const activeFolderPassages = useMemo(
+    () => (activeFolder ? resolveFolderPassages(activeFolder, buildPassageMap(myPassages)) : []),
+    [activeFolder, myPassages]
   );
 
   const lessonBarLessons = useMemo(
@@ -1776,10 +1795,11 @@ export function App() {
       ) : view === 'lessons' && myLessonsGrid ? (
         activeFolder ? (
           <FolderDetailView
+            key={activeFolder.id}
             user={user}
             folder={activeFolder}
             lessons={activeFolderLessons}
-            passages={resolveFolderPassages(activeFolder, buildPassageMap(myPassages))}
+            passages={activeFolderPassages}
             availableLessons={folderLessonsPool}
             folders={folders}
             onOpenLesson={handleOpenMyLesson}
@@ -1790,6 +1810,7 @@ export function App() {
             onAddLessons={(refs) => handleAddFolderLessons(activeFolder.id, refs)}
             onRemoveLesson={(item) => handleRemoveFolderLesson(activeFolder.id, item)}
             onRemovePassage={(passageId) => handleRemoveFolderPassage(activeFolder.id, passageId)}
+            onReorder={handleReorderFolder}
           />
         ) : (
           <MyLessonsView

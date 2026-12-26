@@ -247,8 +247,9 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
         <div className="info-banner warn">
           <span>
             ⚠️ Không tải được folder: {foldersError}. Nếu đây là lần đầu dùng tính
-            năng này, hãy chạy file <code>supabase-lesson-folders.sql</code> trong
-            Supabase SQL Editor.
+            năng này, hãy chạy các file <code>supabase-lesson-folders.sql</code>,{' '}
+            <code>supabase-reading-passage-folders.sql</code> và{' '}
+            <code>supabase-folder-item-order.sql</code> trong Supabase SQL Editor.
           </span>
         </div>
       )}
