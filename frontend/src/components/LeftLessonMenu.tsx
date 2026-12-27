@@ -37,7 +37,7 @@ interface LeftLessonMenuProps {
  * Menu điều hướng chính (sidebar).
  *   - Trang chủ: khám phá bài công khai + bài người khác chia sẻ cho mình.
  *   - Bài học của tôi: màn hình học / quản lý bài học của chính mình.
- *   - Đáy sidebar: Cài đặt (giao diện Sáng/Tối) + tài khoản/đăng nhập/đăng xuất.
+ *   - Đáy sidebar: Cài đặt (giao diện Sáng/Tối), Đăng xuất (khi đăng nhập), rồi hồ sơ tài khoản (username/email) ở dưới cùng; khách thấy Đăng nhập.
  *
  * Trên desktop có thể thu gọn thành dải icon; trên tablet/mobile menu là
  * drawer trượt nên luôn hiển thị đầy đủ nhãn.
@@ -173,33 +173,34 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           <span className="side-nav-label">Cài đặt</span>
         </button>
 
+        {user && (
+          <button
+            type="button"
+            className="side-nav-item side-nav-logout"
+            onClick={onSignOut}
+            aria-label="Đăng xuất"
+            title="Đăng xuất"
+          >
+            <span className="side-nav-icon" aria-hidden="true">
+              🚪
+            </span>
+            <span className="side-nav-label">Đăng xuất</span>
+          </button>
+        )}
+
         {user ? (
-          <>
-            <div
-              className="side-nav-user"
-              title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
-            >
-              <span className="side-nav-user-icon" aria-hidden="true">
-                👤
-              </span>
-              <div className="side-nav-user-text">
-                <strong>{user.username || 'Tài khoản'}</strong>
-                <small>{user.email || 'Đã đăng nhập'}</small>
-              </div>
+          <div
+            className="side-nav-user"
+            title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
+          >
+            <span className="side-nav-user-icon" aria-hidden="true">
+              👤
+            </span>
+            <div className="side-nav-user-text">
+              <strong>{user.username || 'Tài khoản'}</strong>
+              <small>{user.email || 'Đã đăng nhập'}</small>
             </div>
-            <button
-              type="button"
-              className="side-nav-item side-nav-logout"
-              onClick={onSignOut}
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
-            >
-              <span className="side-nav-icon" aria-hidden="true">
-                🚪
-              </span>
-              <span className="side-nav-label">Đăng xuất</span>
-            </button>
-          </>
+          </div>
         ) : (
           <AppButton
             type="button"
