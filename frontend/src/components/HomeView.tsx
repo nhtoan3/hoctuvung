@@ -2,6 +2,7 @@ import React from 'react';
 import { AuthUser, Lesson, ReadingPassage } from '../types';
 import { AppButton } from '../ui/AppButton';
 import { ReadingHistorySection } from './reading/ReadingHistorySection';
+import { PageHeader } from './PageHeader';
 
 interface HomeViewProps {
   user: AuthUser | null;
@@ -90,19 +91,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="home-view">
-      <div className="home-hero">
-        <div>
-          <h1>Khám phá</h1>
-          <p className="subtitle">
-            Bài học công khai của cộng đồng và bài được người khác chia sẻ riêng cho bạn.
-          </p>
-        </div>
-        {user && (
-          <AppButton type="button" className="btn" onClick={onGoMyLessons}>
-            📚 Bài học của tôi
-          </AppButton>
-        )}
-      </div>
+      <PageHeader
+        className="home-hero"
+        title="Khám phá"
+        subtitle="Bài học công khai của cộng đồng và bài được người khác chia sẻ riêng cho bạn."
+        actions={
+          user ? (
+            <AppButton type="button" className="btn" onClick={onGoMyLessons}>
+              📚 Bài học của tôi
+            </AppButton>
+          ) : undefined
+        }
+      />
 
       {!user && (
         <div className="info-banner">

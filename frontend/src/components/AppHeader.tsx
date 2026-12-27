@@ -1,39 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
-import Popover from '@mui/material/Popover';
-import { AuthUser } from '../types';
+import React, { useEffect, useRef } from 'react';
 import { AppButton } from '../ui/AppButton';
 import { GlobalSearchBar } from './search/GlobalSearchBar';
-import { useThemeMode } from './ThemeModeProvider';
 
 export interface AppHeaderProps {
-  user: AuthUser | null;
-  configured: boolean;
-  isAdmin: boolean;
   onOpenMenu: () => void;
-  onSignIn: () => void;
-  onSignOut: () => void;
 }
 
 /**
- * Header ngang trên cùng của app shell: logo, tên app, tìm kiếm toàn cục và
- * tài khoản. Header sticky nên chiều cao thực tế được đo lại bằng
- * `ResizeObserver` và ghi vào CSS var `--app-header-h` để sidebar đặt `top`
- * đúng bên dưới header (kể cả khi brand bar wrap trên mobile).
+ * Header ngang trên cùng của app shell: nút mở menu (mobile/tablet), logo,
+ * tên app và tìm kiếm toàn cục. Header sticky nên chiều cao thực tế được đo
+ * lại bằng `ResizeObserver` và ghi vào CSS var `--app-header-h` để sidebar
+ * đặt `top` đúng bên dưới header.
  */
-export const AppHeader: React.FC<AppHeaderProps> = ({
-  user,
-  configured,
-  isAdmin,
-  onOpenMenu,
-  onSignIn,
-  onSignOut,
-}) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ onOpenMenu }) => {
   const headerRef = useRef<HTMLElement | null>(null);
-  const { mode, toggleMode } = useThemeMode();
-  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
-  const accountOpen = Boolean(accountAnchor);
-  const isUserAdmin = isAdmin || user?.role === 'admin';
-  const roleLabel = isUserAdmin ? 'Admin' : 'Người dùng';
 
   useEffect(() => {
     const element = headerRef.current;
@@ -115,87 +95,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
           {/* Tìm kiếm toàn cục: ô trên header (desktop) / nút 🔍 (mobile) */}
           <GlobalSearchBar />
-
-          {/* Tài khoản: đăng nhập / hồ sơ / đăng xuất */}
-          <div className="brand-account">
-            <AppButton
-              type="button"
-              className="btn theme-toggle-btn"
-              onClick={toggleMode}
-              aria-label={mode === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-              aria-pressed={mode === 'dark'}
-              title={mode === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-            >
-              {mode === 'dark' ? '☀️' : '🌙'}
-            </AppButton>
-            {configured &&
-              (user ? (
-                <>
-                  <AppButton
-                    type="button"
-                    variant="text"
-                    color="inherit"
-                    className="account-trigger"
-                    onClick={(event) => setAccountAnchor(event.currentTarget)}
-                    aria-haspopup="dialog"
-                    aria-expanded={accountOpen}
-                    aria-controls={accountOpen ? 'account-popover' : undefined}
-                    title="Thông tin tài khoản"
-                  >
-                    <span className="account-trigger-icon" aria-hidden="true">
-                      👤
-                    </span>
-                    <span className="account-trigger-name">
-                      {user.username || 'Tài khoản'}
-                    </span>
-                  </AppButton>
-                  <Popover
-                    id="account-popover"
-                    open={accountOpen}
-                    anchorEl={accountAnchor}
-                    onClose={() => setAccountAnchor(null)}
-                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                    slotProps={{ paper: { className: 'account-popover' } }}
-                  >
-                    <div className="account-popover-body" role="dialog" aria-label="Thông tin tài khoản">
-                      <div className="account-popover-row">
-                        <span className="account-popover-label">Email</span>
-                        <span className="account-popover-value">
-                          {user.email || 'Chưa có email'}
-                        </span>
-                      </div>
-                      <div className="account-popover-row">
-                        <span className="account-popover-label">Vai trò</span>
-                        <span
-                          className={`role-badge account-role-badge ${
-                            isUserAdmin ? 'admin' : 'user'
-                          }`}
-                        >
-                          {roleLabel}
-                        </span>
-                      </div>
-                      <AppButton
-                        type="button"
-                        className="btn account-logout-btn"
-                        variant="outlined"
-                        color="inherit"
-                        onClick={() => {
-                          setAccountAnchor(null);
-                          onSignOut();
-                        }}
-                      >
-                        Đăng xuất
-                      </AppButton>
-                    </div>
-                  </Popover>
-                </>
-              ) : (
-                <AppButton className="btn btn-primary" onClick={onSignIn}>
-                  👤 Đăng nhập
-                </AppButton>
-              ))}
-          </div>
         </div>
       </div>
     </header>

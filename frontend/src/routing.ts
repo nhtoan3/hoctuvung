@@ -13,6 +13,7 @@ export type AppRoute =
   | { name: 'quiz' }
   | { name: 'search'; query: string }
   | { name: 'admin' }
+  | { name: 'settings' }
   | { name: 'unknown' };
 
 const encode = encodeURIComponent;
@@ -34,6 +35,8 @@ export const appPaths = {
   quiz: '/quiz',
   /** Trang kết quả tìm kiếm toàn hệ thống. */
   search: (query: string) => `/search?q=${encode(query)}`,
+  /** Trang cài đặt giao diện. */
+  settings: '/settings',
 };
 
 /**
@@ -54,6 +57,7 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
 
   if (segments.length === 0) return { name: 'home' };
   if (segments[0] === 'admin') return { name: 'admin' };
+  if (segments[0] === 'settings') return { name: 'settings' };
 
   if (segments[0] === 'library' && segments.length >= 3) {
     return { name: 'library', ownerId: segments[1], lessonId: segments[2] };

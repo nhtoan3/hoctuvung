@@ -3,6 +3,7 @@ import { GlobalSearchResult } from '../../types';
 import { searchAll } from '../../utils/apiClient';
 import { SearchHitList } from './SearchHitList';
 import { isSearchableQuery } from './searchUtils';
+import { PageHeader } from '../PageHeader';
 
 const PAGE_LIMIT = 50;
 
@@ -55,16 +56,19 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({ query }) =
 
   return (
     <div className="search-results-view">
-      <div className="search-results-head">
-        <h2>🔍 Kết quả tìm kiếm</h2>
-        {trimmed ? (
-          <p>
-            Từ khoá: <strong>“{trimmed}”</strong>
-          </p>
-        ) : (
-          <p>Nhập từ khoá ở ô tìm kiếm trên thanh trên cùng để bắt đầu.</p>
-        )}
-      </div>
+      <PageHeader
+        className="search-results-head"
+        title="🔍 Kết quả tìm kiếm"
+        subtitle={
+          trimmed ? (
+            <>
+              Từ khoá: <strong>“{trimmed}”</strong>
+            </>
+          ) : (
+            'Nhập từ khoá ở ô tìm kiếm trên thanh trên cùng để bắt đầu.'
+          )
+        }
+      />
 
       {!searchable ? (
         <p className="search-empty">

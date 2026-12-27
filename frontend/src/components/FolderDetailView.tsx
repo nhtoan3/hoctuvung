@@ -15,6 +15,7 @@ import {
 import { MyLessonWidget } from './MyLessonsView';
 import { AppButton } from '../ui/AppButton';
 import { AppDialog } from '../ui/AppDialog';
+import { PageHeader } from './PageHeader';
 
 interface FolderDetailViewProps {
   user: AuthUser | null;
@@ -510,43 +511,46 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
   return (
     <div className="my-lessons-view">
       <div className="folder-detail-head">
-        <div className="folder-detail-title-row">
-          <div>
-            <h1>
+        <PageHeader
+          className="folder-detail-title-row"
+          title={
+            <>
               <span aria-hidden="true">📁</span> {folder.name}
-            </h1>
-            <p className="subtitle">
-              {totalItems > 0
-                ? `${totalItems} bài học trong folder`
-                : 'Folder chưa có bài học nào'}
-            </p>
-          </div>
-          <div className="my-lessons-actions">
-            <AppButton type="button" className="btn btn-primary" onClick={onCreateLesson}>
-              ➕ Tạo bài
-            </AppButton>
-            <AppButton type="button" className="btn" onClick={() => setPickerOpen(true)}>
-              📥 Thêm bài
-            </AppButton>
-            {canReorder && totalItems > 1 && (
-              <AppButton
-                type="button"
-                className="btn"
-                onClick={() => void handleSortByCreatedAt()}
-                disabled={reordering}
-                title="Sắp xếp lại theo ngày tạo (mới nhất trước)"
-              >
-                ↕️ Sắp xếp theo ngày tạo
+            </>
+          }
+          subtitle={
+            totalItems > 0
+              ? `${totalItems} bài học trong folder`
+              : 'Folder chưa có bài học nào'
+          }
+          actions={
+            <div className="my-lessons-actions">
+              <AppButton type="button" className="btn btn-primary" onClick={onCreateLesson}>
+                ➕ Tạo bài
               </AppButton>
-            )}
-            <AppButton type="button" className="btn" onClick={onRename}>
-              ✏️ Đổi tên
-            </AppButton>
-            <AppButton type="button" className="btn btn-danger" onClick={onDelete}>
-              🗑️ Xóa folder
-            </AppButton>
-          </div>
-        </div>
+              <AppButton type="button" className="btn" onClick={() => setPickerOpen(true)}>
+                📥 Thêm bài
+              </AppButton>
+              {canReorder && totalItems > 1 && (
+                <AppButton
+                  type="button"
+                  className="btn"
+                  onClick={() => void handleSortByCreatedAt()}
+                  disabled={reordering}
+                  title="Sắp xếp lại theo ngày tạo (mới nhất trước)"
+                >
+                  ↕️ Sắp xếp theo ngày tạo
+                </AppButton>
+              )}
+              <AppButton type="button" className="btn" onClick={onRename}>
+                ✏️ Đổi tên
+              </AppButton>
+              <AppButton type="button" className="btn btn-danger" onClick={onDelete}>
+                🗑️ Xóa folder
+              </AppButton>
+            </div>
+          }
+        />
       </div>
 
       {totalItems > 0 ? (

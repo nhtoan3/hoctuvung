@@ -13,6 +13,7 @@ import {
   gradeReadingPassage,
 } from '../../utils/apiClient';
 import { generatePinyin } from '../../utils/chineseHelpers';
+import { PageHeader } from '../PageHeader';
 
 interface PassageReaderProps {
   passage: ReadingPassage;
@@ -184,28 +185,10 @@ export const PassageReader: React.FC<PassageReaderProps> = ({
 
   return (
     <article className="reading-result passage-reader">
-      <header className="reading-result-head">
-        <div className="passage-reader-headline">
-          <div className="passage-reader-titlewrap">
-            <h4>{passage.title || 'Đoạn văn luyện đọc'}</h4>
-            {passage.titleMeaning && (
-              <p
-                className={`reading-title-meaning ${
-                  hideMeaning && !revealed['title'] ? 'masked reading-meaning' : ''
-                }`}
-                onClick={() =>
-                  hideMeaning && !revealed['title'] && toggleReveal('title')
-                }
-                title={
-                  hideMeaning && !revealed['title']
-                    ? 'Bấm để hiện nghĩa tiêu đề'
-                    : undefined
-                }
-              >
-                {passage.titleMeaning}
-              </p>
-            )}
-          </div>
+      <PageHeader
+        className="reading-result-head"
+        title={passage.title || 'Đoạn văn luyện đọc'}
+        actions={
           <div className="passage-reader-chips">
             {passage.isPublic ? (
               <span className="passage-chip is-public">🌐 Công khai</span>
@@ -223,7 +206,25 @@ export const PassageReader: React.FC<PassageReaderProps> = ({
               </AppButton>
             )}
           </div>
-        </div>
+        }
+      >
+        {passage.titleMeaning && (
+          <p
+            className={`reading-title-meaning ${
+              hideMeaning && !revealed['title'] ? 'masked reading-meaning' : ''
+            }`}
+            onClick={() =>
+              hideMeaning && !revealed['title'] && toggleReveal('title')
+            }
+            title={
+              hideMeaning && !revealed['title']
+                ? 'Bấm để hiện nghĩa tiêu đề'
+                : undefined
+            }
+          >
+            {passage.titleMeaning}
+          </p>
+        )}
         <p className="reading-result-meta">
           {passage.sentences.length} câu • {passage.sourceWords.length} từ vựng
           {author && !isOwn ? ` • 👤 ${author}` : ''}
@@ -235,7 +236,7 @@ export const PassageReader: React.FC<PassageReaderProps> = ({
             Nguồn: {sourceNames.join(', ')}
           </p>
         )}
-      </header>
+      </PageHeader>
 
       <div className="toolbar-card passage-reader-toolbar">
         <div className="toolbar-group">

@@ -3,6 +3,7 @@ import { AuthUser } from '../types';
 import { AdminReports } from './AdminReports';
 import { RadicalManager } from './RadicalManager';
 import { UserManager } from './UserManager';
+import { PageHeader } from './PageHeader';
 
 interface AdminManagerProps {
   user: AuthUser;
@@ -22,14 +23,11 @@ export const AdminManager: React.FC<AdminManagerProps> = ({ user, onClose }) => 
 
   return (
     <section className="admin-manager">
-      <div className="admin-header">
-        <div>
-          <h1 style={{ fontSize: '1.35rem' }}>🛡️ Hệ thống</h1>
-          <p className="subtitle">
-            Quản lý báo cáo bài học, tài khoản đăng nhập và thư viện bộ thủ.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        className="admin-header"
+        title="🛡️ Hệ thống"
+        subtitle="Quản lý báo cáo bài học, tài khoản đăng nhập và thư viện bộ thủ."
+      />
 
       <nav className="nav-tabs admin-tabs" aria-label="Chức năng admin">
         {TABS.map((item) => (

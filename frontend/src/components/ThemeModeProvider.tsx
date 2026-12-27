@@ -6,6 +6,7 @@ import { ColorMode, loadColorMode, saveColorMode } from '../utils/uiPrefs';
 
 interface ThemeModeContextValue {
   mode: ColorMode;
+  setMode: (mode: ColorMode) => void;
   toggleMode: () => void;
 }
 
@@ -29,7 +30,7 @@ function resolveInitialMode(): ColorMode {
  * CSS thuần lẫn các portal ngoài `#root` (dialog MUI, flashcard) ăn màu.
  */
 export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [mode, setMode] = useState<ColorMode>(resolveInitialMode);
+  const [mode, setModeState] = useState<ColorMode>(resolveInitialMode);
   const [hasStoredChoice, setHasStoredChoice] = useState<boolean>(() => loadColorMode() !== null);
 
   useEffect(() => {
@@ -41,24 +42,28 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (hasStoredChoice) return;
     const media = window.matchMedia(SYSTEM_DARK_QUERY);
     const handleChange = (event: MediaQueryListEvent) => {
-      setMode(event.matches ? 'dark' : 'light');
+      setModeState(event.matches ? 'dark' : 'light');
     };
     media.addEventListener('change', handleChange);
     return () => media.removeEventListener('change', handleChange);
   }, [hasStoredChoice]);
 
-  const toggleMode = useCallback(() => {
-    setMode((prev) => {
-      const next: ColorMode = prev === 'dark' ? 'light' : 'dark';
-      saveColorMode(next);
-      return next;
-    });
+  const setMode = useCallback((next: ColorMode) => {
+    setModeState(next);
+    saveColorMode(next);
     setHasStoredChoice(true);
   }, []);
 
+  const toggleMode = useCallback(() => {
+    setMode(mode === 'dark' ? 'light' : 'dark');
+  }, [mode, setMode]);
+
   const theme = useMemo(() => createAppTheme(mode), [mode]);
 
-  const value = useMemo<ThemeModeContextValue>(() => ({ mode, toggleMode }), [mode, toggleMode]);
+  const value = useMemo<ThemeModeContextValue>(
+    () => ({ mode, setMode, toggleMode }),
+    [mode, setMode, toggleMode],
+  );
 
   return (
     <ThemeModeContext.Provider value={value}>

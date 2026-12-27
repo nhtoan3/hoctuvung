@@ -17,6 +17,7 @@ import {
 import { AppButton } from '../../ui/AppButton';
 import { AppTextField } from '../../ui/AppTextField';
 import { LoadingOverlay } from '../LoadingOverlay';
+import { PageHeader } from '../PageHeader';
 import { QuizLibraryView } from './QuizLibraryView';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -725,17 +726,17 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
 
   if (!user) {
     return (
-      <div className="empty-state-card quiz-login-card">
-        <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>🎯 Quiz tổng hợp</h2>
-        <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-          Đăng nhập để tạo folder quiz và bài quiz chọn dạng câu hỏi (trắc nghiệm từ vựng, sắp xếp
-          câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa) từ toàn bộ từ vựng trong các bài học của
-          bạn, đồng thời lưu lịch sử và điểm mỗi lượt.
-        </p>
-        <AppButton className="btn btn-primary" onClick={onRequestLogin}>
-          👤 Đăng nhập
-        </AppButton>
-      </div>
+      <section className="quiz-session-view">
+        <PageHeader
+          title="🎯 Quiz tổng hợp"
+          subtitle="Đăng nhập để tạo folder quiz và bài quiz chọn dạng câu hỏi (trắc nghiệm từ vựng, sắp xếp câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa) từ toàn bộ từ vựng trong các bài học của bạn, đồng thời lưu lịch sử và điểm mỗi lượt."
+        />
+        <div className="empty-state-card quiz-login-card">
+          <AppButton className="btn btn-primary" onClick={onRequestLogin}>
+            👤 Đăng nhập
+          </AppButton>
+        </div>
+      </section>
     );
   }
 
@@ -752,17 +753,15 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
               : 'Đang chấm bài…'
           }
         />
-        <div className="quiz-play-head">
-          <h2>
-            🎯 {session.quizSetName || modeLabel(session.mode)} — {total} câu
-          </h2>
-          <span>
-            Đã trả lời {answeredCount}/{total} câu
-          </span>
+        <PageHeader
+          className="quiz-play-head"
+          title={`🎯 ${session.quizSetName || modeLabel(session.mode)} — ${total} câu`}
+          subtitle={`Đã trả lời ${answeredCount}/${total} câu`}
+        >
           <div className="quiz-progress" aria-hidden="true">
             <div className="quiz-progress-bar" style={{ width: `${progress}%` }} />
           </div>
-        </div>
+        </PageHeader>
         {createMeta && createMeta.poolSize < createMeta.requestedCount && notice && (
           <div className="info-banner warn">
             <span>⚠️ {notice}</span>
@@ -811,6 +810,11 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
                 ? `Đang mở bài quiz “${startingInfo.name}”…`
                 : 'Đang chuẩn bị bài làm…'
           }
+        />
+        <PageHeader
+          className="quiz-result-head"
+          title="🎯 Kết quả làm bài"
+          subtitle={`${percent}% • Đúng ${correctCount}/${total} câu`}
         />
         <div className="quiz-result-card">
           <div className="quiz-result-score">

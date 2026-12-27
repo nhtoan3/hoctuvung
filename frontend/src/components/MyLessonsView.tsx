@@ -7,6 +7,7 @@ import {
   resolveFolderPassages,
 } from '../utils/folderHelpers';
 import { AppButton } from '../ui/AppButton';
+import { PageHeader } from './PageHeader';
 
 interface MyLessonsViewProps {
   user: AuthUser | null;
@@ -204,14 +205,21 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
 }) => {
   if (!user) {
     return (
-      <div className="empty-state-card">
-        <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Bạn chưa đăng nhập</h2>
-        <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-          Đăng nhập để tạo folder và quản lý bài học riêng của bạn.
-        </p>
-        <AppButton className="btn btn-primary" onClick={onSignIn}>
-          👤 Đăng nhập
-        </AppButton>
+      <div className="my-lessons-view">
+        <PageHeader
+          className="home-hero"
+          title="📚 Bài học của tôi"
+          subtitle="Đăng nhập để tạo folder và quản lý bài học riêng của bạn."
+        />
+        <div className="empty-state-card">
+          <h2 style={{ color: 'var(--primary)', marginBottom: 8 }}>Bạn chưa đăng nhập</h2>
+          <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+            Đăng nhập để tạo folder và quản lý bài học riêng của bạn.
+          </p>
+          <AppButton className="btn btn-primary" onClick={onSignIn}>
+            👤 Đăng nhập
+          </AppButton>
+        </div>
       </div>
     );
   }
@@ -222,26 +230,27 @@ export const MyLessonsView: React.FC<MyLessonsViewProps> = ({
 
   return (
     <div className="my-lessons-view">
-      <div className="home-hero">
-        <div>
-          <h1>📚 Bài học của tôi</h1>
-          <p className="subtitle">
-            {folders.length > 0
-              ? `Bạn có ${folders.length} folder. Mở folder để xem hoặc thêm bài học.`
-              : 'Tạo folder để lưu trữ và sắp xếp các bài học của bạn.'}
-          </p>
-        </div>
-        <div className="my-lessons-actions">
-          {onGoQuiz && (
-            <AppButton type="button" className="btn" onClick={onGoQuiz}>
-              🎯 Quiz tổng hợp
+      <PageHeader
+        className="home-hero"
+        title="📚 Bài học của tôi"
+        subtitle={
+          folders.length > 0
+            ? `Bạn có ${folders.length} folder. Mở folder để xem hoặc thêm bài học.`
+            : 'Tạo folder để lưu trữ và sắp xếp các bài học của bạn.'
+        }
+        actions={
+          <div className="my-lessons-actions">
+            {onGoQuiz && (
+              <AppButton type="button" className="btn" onClick={onGoQuiz}>
+                🎯 Quiz tổng hợp
+              </AppButton>
+            )}
+            <AppButton type="button" className="btn btn-primary" onClick={onCreateFolder}>
+              📁 Tạo folder
             </AppButton>
-          )}
-          <AppButton type="button" className="btn btn-primary" onClick={onCreateFolder}>
-            📁 Tạo folder
-          </AppButton>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {foldersError && (
         <div className="info-banner warn">

@@ -41,6 +41,8 @@ import { HomeView } from './components/HomeView';
 import { MyLessonsView } from './components/MyLessonsView';
 import { FolderDetailView } from './components/FolderDetailView';
 import { PageNav, BreadcrumbItem } from './components/PageNav';
+import { PageHeader } from './components/PageHeader';
+import { SettingsView } from './components/SettingsView';
 import { LessonDropdown } from './components/LessonDropdown';
 import { TextPromptModal } from './components/TextPromptModal';
 import { CreateLessonModal, CreateLessonKind } from './components/CreateLessonModal';
@@ -147,17 +149,19 @@ export function App() {
   const view: AppView =
     route.name === 'admin'
       ? 'admin'
-      : route.name === 'reading'
-        ? 'reading'
-        : route.name === 'quiz'
-          ? 'quiz'
-          : route.name === 'search'
-            ? 'search'
-            : route.name === 'library'
-              ? 'detail'
-              : route.name === 'home' || route.name === 'unknown'
-                ? 'home'
-                : 'lessons';
+      : route.name === 'settings'
+        ? 'settings'
+        : route.name === 'reading'
+          ? 'reading'
+          : route.name === 'quiz'
+            ? 'quiz'
+            : route.name === 'search'
+              ? 'search'
+              : route.name === 'library'
+                ? 'detail'
+                : route.name === 'home' || route.name === 'unknown'
+                  ? 'home'
+                  : 'lessons';
   const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
   const activeFolderId =
     route.name === 'folder'
@@ -666,6 +670,11 @@ export function App() {
     navigate(appPaths.quiz);
   }, [navigate]);
 
+  const handleGoSettings = useCallback(() => {
+    setLeftMenuOpen(false);
+    navigate(appPaths.settings);
+  }, [navigate]);
+
   const handleOpenMixedQuiz = useCallback(() => {
     if (!user) return;
     const own = ownLessonsRef.current.filter((l) => (l.items?.length ?? 0) > 0);
@@ -904,6 +913,12 @@ export function App() {
       case 'admin':
         return {
           items: [home, { label: 'Quản lý hệ thống' }],
+          backTo: appPaths.home,
+          backLabel: 'Trang chủ',
+        };
+      case 'settings':
+        return {
+          items: [home, { label: 'Cài đặt' }],
           backTo: appPaths.home,
           backLabel: 'Trang chủ',
         };
@@ -1572,14 +1587,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <AppHeader
-        user={user}
-        configured={configured}
-        isAdmin={isAdmin}
-        onOpenMenu={() => setLeftMenuOpen(true)}
-        onSignIn={() => setAuthModalOpen(true)}
-        onSignOut={handleSignOut}
-      />
+      <AppHeader onOpenMenu={() => setLeftMenuOpen(true)} />
 
       <div className="app-body">
       <LeftLessonMenu
@@ -1600,10 +1608,12 @@ export function App() {
         onGoMyLessons={handleGoMyLessons}
         onGoQuiz={handleGoQuiz}
         onGoAdmin={handleGoAdmin}
+        onGoSettings={handleGoSettings}
         onSignIn={() => {
           setLeftMenuOpen(false);
           setAuthModalOpen(true);
         }}
+        onSignOut={handleSignOut}
         onClose={() => setLeftMenuOpen(false)}
         onToggleCollapse={() => setLeftMenuCollapsed((prev) => !prev)}
       />
@@ -1697,7 +1707,7 @@ export function App() {
         </div>
       )}
 
-      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'search' && (
+      {configured && !user && view !== 'home' && view !== 'lessons' && view !== 'reading' && view !== 'quiz' && view !== 'search' && view !== 'settings' && (
         <div className="info-banner">
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
@@ -1769,6 +1779,8 @@ export function App() {
             )}
           </div>
         )
+      ) : view === 'settings' ? (
+        <SettingsView />
       ) : view === 'admin' && user && isAdmin ? (
         <AdminManager user={user} onClose={handleGoHome} />
       ) : view === 'quiz' ? (
@@ -1864,78 +1876,79 @@ export function App() {
       ) : (
         <div className="lesson-content-stage" ref={lessonStageRef}>
           <LoadingOverlay show={lessonLoading} label="Đang tải bài học…" contained />
-          <header>
-            <div className="header-top">
-              <div>
-                <h1>{activeLesson.name}</h1>
-                <p className="subtitle">
-                  {activeLesson.kind === 'dialogue'
+          <div className="lesson-header-card">
+            <PageHeader
+              className="header-top"
+              title={activeLesson.name}
+              subtitle={
+                activeLesson.kind === 'dialogue'
+                  ? canEdit
+                    ? 'Bài khoá hội thoại • Nghe từng lượt • Soạn nội dung và câu hỏi'
+                    : activeLesson.isPublic
+                      ? 'Bài hội thoại công khai • Chế độ chỉ đọc'
+                      : 'Bài hội thoại được chia sẻ • Chế độ chỉ đọc'
+                  : activeLesson.kind === 'note'
                     ? canEdit
-                      ? 'Bài khoá hội thoại • Nghe từng lượt • Soạn nội dung và câu hỏi'
+                      ? 'Bài ngữ pháp • Bấm ✏️ Sửa để chỉnh sửa • Lưu thủ công'
                       : activeLesson.isPublic
-                        ? 'Bài hội thoại công khai • Chế độ chỉ đọc'
-                        : 'Bài hội thoại được chia sẻ • Chế độ chỉ đọc'
-                    : activeLesson.kind === 'note'
-                      ? canEdit
-                        ? 'Bài ngữ pháp • Bấm ✏️ Sửa để chỉnh sửa • Lưu thủ công'
-                        : activeLesson.isPublic
-                          ? 'Bài ngữ pháp công khai • Chế độ chỉ đọc'
-                          : 'Bài ngữ pháp được chia sẻ • Chế độ chỉ đọc'
-                      : canEdit
-                        ? 'Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm 3 kỹ năng'
-                        : activeLesson.isPublic
-                          ? 'Bài công khai của cộng đồng • Chế độ chỉ đọc'
-                          : 'Bài được chia sẻ với bạn • Chế độ chỉ đọc'}
-                </p>
-              </div>
-              <div className="header-right">
-                <div className="global-audio-controls">
-                  <AppButton
-                    className={`btn ${speechRate !== 1.0 ? 'active' : ''}`}
-                    title="Chuyển tốc độ đọc"
-                    onClick={() => setSpeechRate((r) => (r === 1.0 ? 0.75 : 1.0))}
-                  >
-                    Tốc độ: {speechRate === 1.0 ? '1.0x' : '0.75x'}
-                  </AppButton>
-                  <AppButton
-                    className="btn"
-                    title="Chọn nguồn giọng đọc"
-                    onClick={() => setAudioMode((m) => ((m + 1) % 3) as AudioMode)}
-                  >
-                    Nguồn: {AUDIO_MODES[audioMode]}
-                  </AppButton>
-                </div>
-                {canEdit &&
-                (!activeLesson.kind || activeLesson.kind === 'vocab') ? (
-                  <div className="progress-box">
-                    <div className="progress-stats">
-                      <span>
-                        Đã thuộc: {learned} / {total} ({learnedPct}%)
-                      </span>
-                      <span>Đang ôn: {reviewing}</span>
-                    </div>
-                    <div className="progress-bar-bg">
-                      <div
-                        className="bar-learned"
-                        style={{ width: `${total > 0 ? (learned / total) * 100 : 0}%` }}
-                      />
-                      <div
-                        className="bar-reviewing"
-                        style={{ width: `${total > 0 ? (reviewing / total) * 100 : 0}%` }}
-                      />
-                    </div>
+                        ? 'Bài ngữ pháp công khai • Chế độ chỉ đọc'
+                        : 'Bài ngữ pháp được chia sẻ • Chế độ chỉ đọc'
+                    : canEdit
+                      ? 'Bảng tra cứu bộ thủ & bút thuận chuẩn Hán giản thể • Flashcard • Kiểm tra trắc nghiệm 3 kỹ năng'
+                      : activeLesson.isPublic
+                        ? 'Bài công khai của cộng đồng • Chế độ chỉ đọc'
+                        : 'Bài được chia sẻ với bạn • Chế độ chỉ đọc'
+              }
+              actions={
+                <div className="header-right">
+                  <div className="global-audio-controls">
+                    <AppButton
+                      className={`btn ${speechRate !== 1.0 ? 'active' : ''}`}
+                      title="Chuyển tốc độ đọc"
+                      onClick={() => setSpeechRate((r) => (r === 1.0 ? 0.75 : 1.0))}
+                    >
+                      Tốc độ: {speechRate === 1.0 ? '1.0x' : '0.75x'}
+                    </AppButton>
+                    <AppButton
+                      className="btn"
+                      title="Chọn nguồn giọng đọc"
+                      onClick={() => setAudioMode((m) => ((m + 1) % 3) as AudioMode)}
+                    >
+                      Nguồn: {AUDIO_MODES[audioMode]}
+                    </AppButton>
                   </div>
-                ) : canEdit && activeLesson.kind === 'dialogue' ? (
-                  <span className="readonly-badge">
-                    💬 {activeLesson.dialogue?.turns.length ?? 0} lượt hội thoại
-                  </span>
-                ) : canEdit && activeLesson.kind === 'note' ? (
-                  <span className="readonly-badge">📝 Ngữ pháp</span>
-                ) : (
-                  <span className="readonly-badge">👀 Chỉ đọc</span>
-                )}
-              </div>
-            </div>
+                  {canEdit &&
+                  (!activeLesson.kind || activeLesson.kind === 'vocab') ? (
+                    <div className="progress-box">
+                      <div className="progress-stats">
+                        <span>
+                          Đã thuộc: {learned} / {total} ({learnedPct}%)
+                        </span>
+                        <span>Đang ôn: {reviewing}</span>
+                      </div>
+                      <div className="progress-bar-bg">
+                        <div
+                          className="bar-learned"
+                          style={{ width: `${total > 0 ? (learned / total) * 100 : 0}%` }}
+                        />
+                        <div
+                          className="bar-reviewing"
+                          style={{ width: `${total > 0 ? (reviewing / total) * 100 : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : canEdit && activeLesson.kind === 'dialogue' ? (
+                    <span className="readonly-badge">
+                      💬 {activeLesson.dialogue?.turns.length ?? 0} lượt hội thoại
+                    </span>
+                  ) : canEdit && activeLesson.kind === 'note' ? (
+                    <span className="readonly-badge">📝 Ngữ pháp</span>
+                  ) : (
+                    <span className="readonly-badge">👀 Chỉ đọc</span>
+                  )}
+                </div>
+              }
+            />
 
             <nav className="nav-tabs">
               {activeLesson.kind === 'note' ? (
@@ -2017,7 +2030,7 @@ export function App() {
                 </>
               )}
             </nav>
-          </header>
+          </div>
 
           {currentTab === 'note' && activeLesson.kind === 'note' && (
             canEdit && noteEditing ? (

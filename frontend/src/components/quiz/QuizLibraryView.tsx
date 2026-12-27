@@ -11,6 +11,7 @@ import { AppButton } from '../../ui/AppButton';
 import { AppDialog } from '../../ui/AppDialog';
 import { AppTextField } from '../../ui/AppTextField';
 import { QuizSetEditorModal, quizTypeShortLabel } from './QuizSetEditorModal';
+import { PageHeader } from '../PageHeader';
 
 interface QuizLibraryViewProps {
   user: AuthUser;
@@ -272,42 +273,50 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
     <div className="my-lessons-view">
       {activeFolder ? (
         <>
-          <div className="home-hero">
-            <div>
-              <button
-                type="button"
-                className="quiz-back-link"
-                onClick={() => setActiveFolderId(null)}
-              >
-                ← Thư viện quiz
-              </button>
-              <h1>📁 {activeFolder.name}</h1>
-              <p className="subtitle">
-                {(setsByFolder.get(activeFolder.id) || []).length} bài quiz trong folder này. Bấm một
-                bài quiz để làm ngay.
-              </p>
-            </div>
-            <div className="my-lessons-actions">
-              <AppButton
-                type="button"
-                className="btn btn-primary"
-                onClick={() =>
-                  setSetEditor({ open: true, folderId: activeFolder.id, initial: null })
-                }
-              >
-                ➕ Tạo bài quiz
-              </AppButton>
-              <AppButton type="button" className="btn" onClick={() => openRenameFolder(activeFolder)}>
-                ✏️ Đổi tên
-              </AppButton>
-              <AppButton
-                type="button"
-                className="btn btn-danger"
-                onClick={() => setDeleteFolderTarget(activeFolder)}
-              >
-                🗑️ Xóa folder
-              </AppButton>
-            </div>
+          <div className="quiz-folder-head">
+            <button
+              type="button"
+              className="quiz-back-link"
+              onClick={() => setActiveFolderId(null)}
+            >
+              ← Thư viện quiz
+            </button>
+            <PageHeader
+              className="home-hero"
+              title={
+                <>
+                  <span aria-hidden="true">📁</span> {activeFolder.name}
+                </>
+              }
+              subtitle={`${(setsByFolder.get(activeFolder.id) || []).length} bài quiz trong folder này. Bấm một bài quiz để làm ngay.`}
+              actions={
+                <div className="my-lessons-actions">
+                  <AppButton
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() =>
+                      setSetEditor({ open: true, folderId: activeFolder.id, initial: null })
+                    }
+                  >
+                    ➕ Tạo bài quiz
+                  </AppButton>
+                  <AppButton
+                    type="button"
+                    className="btn"
+                    onClick={() => openRenameFolder(activeFolder)}
+                  >
+                    ✏️ Đổi tên
+                  </AppButton>
+                  <AppButton
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => setDeleteFolderTarget(activeFolder)}
+                  >
+                    🗑️ Xóa folder
+                  </AppButton>
+                </div>
+              }
+            />
           </div>
 
           {actionError && (
@@ -348,28 +357,29 @@ export const QuizLibraryView: React.FC<QuizLibraryViewProps> = ({
         </>
       ) : (
         <>
-          <div className="home-hero">
-            <div>
-              <h1>🎯 Quiz tổng hợp</h1>
-              <p className="subtitle">
-                {folders.length > 0 || sets.length > 0
-                  ? `Bạn có ${folders.length} folder và ${sets.length} bài quiz. Tạo folder → tạo bài quiz → chọn dạng câu hỏi, bấm lưu để AI soạn sẵn câu hỏi; lần sau chỉ cần bấm vào bài quiz để làm.`
-                  : 'Tạo folder quiz và các bài quiz: chọn dạng câu hỏi (trắc nghiệm, sắp xếp câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa), số câu và model AI. Khi lưu, AI soạn sẵn toàn bộ câu hỏi và lưu lại để lần sau bấm vào là làm được ngay.'}
-              </p>
-            </div>
-            <div className="my-lessons-actions">
-              <AppButton
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setSetEditor({ open: true, folderId: null, initial: null })}
-              >
-                ➕ Tạo bài quiz
-              </AppButton>
-              <AppButton type="button" className="btn" onClick={openCreateFolder}>
-                📁 Tạo folder
-              </AppButton>
-            </div>
-          </div>
+          <PageHeader
+            className="home-hero"
+            title="🎯 Quiz tổng hợp"
+            subtitle={
+              folders.length > 0 || sets.length > 0
+                ? `Bạn có ${folders.length} folder và ${sets.length} bài quiz. Tạo folder → tạo bài quiz → chọn dạng câu hỏi, bấm lưu để AI soạn sẵn câu hỏi; lần sau chỉ cần bấm vào bài quiz để làm.`
+                : 'Tạo folder quiz và các bài quiz: chọn dạng câu hỏi (trắc nghiệm, sắp xếp câu, đoạn văn đọc hiểu, tự luận dịch Hán ↔ Nghĩa), số câu và model AI. Khi lưu, AI soạn sẵn toàn bộ câu hỏi và lưu lại để lần sau bấm vào là làm được ngay.'
+            }
+            actions={
+              <div className="my-lessons-actions">
+                <AppButton
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setSetEditor({ open: true, folderId: null, initial: null })}
+                >
+                  ➕ Tạo bài quiz
+                </AppButton>
+                <AppButton type="button" className="btn" onClick={openCreateFolder}>
+                  📁 Tạo folder
+                </AppButton>
+              </div>
+            }
+          />
 
           {actionError && (
             <div className="auth-message error" role="alert">

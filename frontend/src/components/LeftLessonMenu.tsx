@@ -2,7 +2,15 @@ import React from 'react';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
 
-export type AppView = 'home' | 'lessons' | 'detail' | 'admin' | 'reading' | 'quiz' | 'search';
+export type AppView =
+  | 'home'
+  | 'lessons'
+  | 'detail'
+  | 'admin'
+  | 'reading'
+  | 'quiz'
+  | 'search'
+  | 'settings';
 
 interface LeftLessonMenuProps {
   /** Màn hình đang mở, dùng để tô đậm mục menu tương ứng. */
@@ -18,7 +26,9 @@ interface LeftLessonMenuProps {
   onGoMyLessons: () => void;
   onGoQuiz: () => void;
   onGoAdmin: () => void;
+  onGoSettings: () => void;
   onSignIn: () => void;
+  onSignOut: () => void;
   onClose: () => void;
   onToggleCollapse: () => void;
 }
@@ -27,6 +37,7 @@ interface LeftLessonMenuProps {
  * Menu điều hướng chính (sidebar).
  *   - Trang chủ: khám phá bài công khai + bài người khác chia sẻ cho mình.
  *   - Bài học của tôi: màn hình học / quản lý bài học của chính mình.
+ *   - Đáy sidebar: Cài đặt (giao diện Sáng/Tối) + tài khoản/đăng nhập/đăng xuất.
  *
  * Trên desktop có thể thu gọn thành dải icon; trên tablet/mobile menu là
  * drawer trượt nên luôn hiển thị đầy đủ nhãn.
@@ -43,7 +54,9 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   onGoMyLessons,
   onGoQuiz,
   onGoAdmin,
+  onGoSettings,
   onSignIn,
+  onSignOut,
   onClose,
   onToggleCollapse,
 }) => {
@@ -54,110 +67,139 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
       className={`side-nav ${isOpen ? 'open' : ''} ${isCollapsed ? 'is-collapsed' : ''}`}
       aria-label="Menu chính"
     >
-      <div className="side-nav-head">
-        <div className="side-nav-brand">
-          <span className="side-nav-logo" aria-hidden="true">
-            文
-          </span>
-          <div className="side-nav-brand-text">
-            <strong>Tuvung</strong>
-            <small>Từ vựng tiếng Trung</small>
-          </div>
-        </div>
-        <div className="side-nav-head-actions">
-          <button
-            type="button"
-            className="side-nav-collapse"
-            onClick={onToggleCollapse}
-            aria-label={collapseLabel}
-            aria-expanded={!isCollapsed}
-            title={collapseLabel}
-          >
-            {isCollapsed ? '»' : '«'}
-          </button>
-          <button
-            type="button"
-            className="side-nav-close"
-            onClick={onClose}
-            aria-label="Đóng menu"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-
-      <nav className="side-nav-items">
-        <button
-          type="button"
-          className={`side-nav-item ${view === 'home' || view === 'detail' ? 'active' : ''}`}
-          onClick={onGoHome}
-          aria-label="Trang chủ"
-          title="Trang chủ"
-        >
-          <span className="side-nav-icon" aria-hidden="true">
-            🏠
-          </span>
-          <span className="side-nav-label">Trang chủ</span>
-          <span className="side-nav-count">{publicCount + sharedCount}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`side-nav-item ${view === 'lessons' ? 'active' : ''}`}
-          onClick={onGoMyLessons}
-          aria-label="Bài học của tôi"
-          title="Bài học của tôi"
-        >
-          <span className="side-nav-icon" aria-hidden="true">
-            📚
-          </span>
-          <span className="side-nav-label">Bài học của tôi</span>
-          <span className="side-nav-count">{ownCount}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`side-nav-item ${view === 'quiz' ? 'active' : ''}`}
-          onClick={onGoQuiz}
-          aria-label="Quiz tổng hợp"
-          title="Quiz tổng hợp"
-        >
-          <span className="side-nav-icon" aria-hidden="true">
-            🎯
-          </span>
-          <span className="side-nav-label">Quiz tổng hợp</span>
-        </button>
-
-        {user?.role === 'admin' && (
-          <button
-            type="button"
-            className={`side-nav-item ${view === 'admin' ? 'active' : ''}`}
-            onClick={onGoAdmin}
-            aria-label="Quản lý hệ thống"
-            title="Quản lý hệ thống"
-          >
-            <span className="side-nav-icon" aria-hidden="true">
-              🛡️
+      <div className="side-nav-top">
+        <div className="side-nav-head">
+          <div className="side-nav-brand">
+            <span className="side-nav-logo" aria-hidden="true">
+              文
             </span>
-            <span className="side-nav-label">Quản lý hệ thống</span>
-          </button>
-        )}
-      </nav>
-
-      <div className="side-nav-foot">
-        {user ? (
-          <div
-            className="side-nav-user"
-            title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
-          >
-            <span className="side-nav-user-icon" aria-hidden="true">
-              👤
-            </span>
-            <div className="side-nav-user-text">
-              <strong>{user.username || 'Tài khoản'}</strong>
-              <small>{user.email || 'Đã đăng nhập'}</small>
+            <div className="side-nav-brand-text">
+              <strong>Tuvung</strong>
+              <small>Từ vựng tiếng Trung</small>
             </div>
           </div>
+          <div className="side-nav-head-actions">
+            <button
+              type="button"
+              className="side-nav-collapse"
+              onClick={onToggleCollapse}
+              aria-label={collapseLabel}
+              aria-expanded={!isCollapsed}
+              title={collapseLabel}
+            >
+              {isCollapsed ? '»' : '«'}
+            </button>
+            <button
+              type="button"
+              className="side-nav-close"
+              onClick={onClose}
+              aria-label="Đóng menu"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <nav className="side-nav-items">
+          <button
+            type="button"
+            className={`side-nav-item ${view === 'home' || view === 'detail' ? 'active' : ''}`}
+            onClick={onGoHome}
+            aria-label="Trang chủ"
+            title="Trang chủ"
+          >
+            <span className="side-nav-icon" aria-hidden="true">
+              🏠
+            </span>
+            <span className="side-nav-label">Trang chủ</span>
+            <span className="side-nav-count">{publicCount + sharedCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`side-nav-item ${view === 'lessons' ? 'active' : ''}`}
+            onClick={onGoMyLessons}
+            aria-label="Bài học của tôi"
+            title="Bài học của tôi"
+          >
+            <span className="side-nav-icon" aria-hidden="true">
+              📚
+            </span>
+            <span className="side-nav-label">Bài học của tôi</span>
+            <span className="side-nav-count">{ownCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`side-nav-item ${view === 'quiz' ? 'active' : ''}`}
+            onClick={onGoQuiz}
+            aria-label="Quiz tổng hợp"
+            title="Quiz tổng hợp"
+          >
+            <span className="side-nav-icon" aria-hidden="true">
+              🎯
+            </span>
+            <span className="side-nav-label">Quiz tổng hợp</span>
+          </button>
+
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              className={`side-nav-item ${view === 'admin' ? 'active' : ''}`}
+              onClick={onGoAdmin}
+              aria-label="Quản lý hệ thống"
+              title="Quản lý hệ thống"
+            >
+              <span className="side-nav-icon" aria-hidden="true">
+                🛡️
+              </span>
+              <span className="side-nav-label">Quản lý hệ thống</span>
+            </button>
+          )}
+        </nav>
+      </div>
+
+      <div className="side-nav-bottom">
+        <button
+          type="button"
+          className={`side-nav-item ${view === 'settings' ? 'active' : ''}`}
+          onClick={onGoSettings}
+          aria-label="Cài đặt"
+          title="Cài đặt"
+        >
+          <span className="side-nav-icon" aria-hidden="true">
+            ⚙️
+          </span>
+          <span className="side-nav-label">Cài đặt</span>
+        </button>
+
+        {user ? (
+          <>
+            <div
+              className="side-nav-user"
+              title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
+            >
+              <span className="side-nav-user-icon" aria-hidden="true">
+                👤
+              </span>
+              <div className="side-nav-user-text">
+                <strong>{user.username || 'Tài khoản'}</strong>
+                <small>{user.email || 'Đã đăng nhập'}</small>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="side-nav-item side-nav-logout"
+              onClick={onSignOut}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+            >
+              <span className="side-nav-icon" aria-hidden="true">
+                🚪
+              </span>
+              <span className="side-nav-label">Đăng xuất</span>
+            </button>
+          </>
         ) : (
           <AppButton
             type="button"

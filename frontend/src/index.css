@@ -200,21 +200,6 @@ body {
   font-weight: 500;
 }
 
-/* Cụm tài khoản ở góc phải header */
-.brand-account {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-/* Nút chuyển chế độ sáng/tối trên header */
-.theme-toggle-btn {
-  flex: 0 0 auto;
-}
-
 /* Vòng tiến trình tròn (chuyển bài, cập nhật bộ thủ) */
 .progress-ring {
   display: inline-flex;
@@ -487,6 +472,33 @@ header {
   padding: 18px 24px 0;
   margin-bottom: 16px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+/* Đầu trang dùng chung cho các màn cấp trang (`PageHeader`). */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  margin-bottom: 0;
+}
+
+.page-header-main {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.page-header-main h1 {
+  margin-bottom: 4px;
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .header-top {
@@ -2039,96 +2051,6 @@ td {
   letter-spacing: 0.03em;
 }
 
-/* Menu tài khoản trên header: nút icon + tên, popover email/vai trò/đăng xuất */
-.account-trigger.MuiButton-root {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 200px;
-  min-width: 0;
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1.2;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-.account-trigger.MuiButton-root:hover {
-  background: color-mix(in srgb, var(--primary) 16%, transparent);
-}
-
-.account-trigger.MuiButton-root:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  outline-offset: 2px;
-}
-
-.account-trigger-icon {
-  flex: 0 0 auto;
-  line-height: 1;
-}
-
-.account-trigger-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.account-popover.MuiPaper-root {
-  margin-top: 6px;
-  min-width: 260px;
-  max-width: min(340px, calc(100vw - 32px));
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 18%, transparent);
-  overflow: hidden;
-}
-
-.account-popover-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-}
-
-.account-popover-row {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.account-popover-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.account-popover-value {
-  font-size: 0.86rem;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.account-role-badge {
-  align-self: flex-start;
-}
-
-.account-logout-btn.MuiButton-root {
-  width: 100%;
-  margin-top: 2px;
-}
-
 .readonly-badge {
   display: inline-flex;
   align-items: center;
@@ -2767,8 +2689,17 @@ td {
   padding: 20px 16px;
   background: var(--surface);
   border-right: 1px solid var(--border);
-  overflow-y: auto;
+  overflow: hidden;
   z-index: 150;
+}
+
+.side-nav-top {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .side-nav-head {
@@ -2913,10 +2844,22 @@ td {
   color: #fff;
 }
 
-.side-nav-foot {
+.side-nav-bottom {
   margin-top: auto;
-  padding-top: 14px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.side-nav-logout {
+  color: var(--red-text);
+}
+
+.side-nav-logout:hover {
+  background: var(--red-bg);
 }
 
 .side-nav-user {
@@ -3638,6 +3581,22 @@ header {
   margin-bottom: 12px;
 }
 
+.page-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.page-header-main {
+  flex: 0 1 auto;
+  width: 100%;
+}
+
+.page-header-actions {
+  width: 100%;
+}
+
 .header-top {
   flex-direction: column;
   align-items: stretch;
@@ -3683,12 +3642,6 @@ h1 {
 
 .brand-sub {
   font-size: 0.76rem;
-}
-
-.brand-account {
-  margin-left: 0;
-  width: 100%;
-  justify-content: flex-start;
 }
 
 .user-chip {
@@ -4094,6 +4047,20 @@ table.vocab-table {
     padding: 14px 14px 40px;
   }
 
+  .page-header {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .page-header-main {
+    flex: 1 1 260px;
+    width: auto;
+  }
+
+  .page-header-actions {
+    width: auto;
+  }
+
   .brand-title {
     font-size: 1.28rem;
   }
@@ -4189,14 +4156,12 @@ table.vocab-table {
     font-size: 0.82rem;
   }
 
-  .brand-account {
-    margin-left: auto;
-    width: auto;
-    justify-content: flex-end;
-  }
-
   header {
     padding: 18px 24px 0;
+  }
+
+  .page-header {
+    padding: 18px 22px;
   }
 
   .tab-btn {
@@ -4520,8 +4485,9 @@ table.vocab-table {
     justify-content: center;
   }
 
-  .side-nav.is-collapsed .side-nav-foot {
+  .side-nav.is-collapsed .side-nav-bottom {
     padding-top: 12px;
+    align-items: center;
   }
 
   .side-nav.is-collapsed .side-nav-signin {
@@ -5728,7 +5694,17 @@ button.fc-expand-btn.btn {
   border-radius: 12px;
 }
 
-.reading-result-head h4 {
+/* Article đã là card; header bên trong không lặp thêm viền/đổ bóng. */
+.reading-result .page-header {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 12px;
+  margin-bottom: 0;
+}
+
+.reading-result-head h1 {
   color: var(--primary);
   font-size: 1.15rem;
 }
@@ -5871,18 +5847,6 @@ button.fc-expand-btn.btn {
 /* ============================================================
    Luyện đọc mở rộng — đa bài, ẩn/hiện, chia sẻ, hiển thị
    ============================================================ */
-
-.passage-reader-headline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.passage-reader-titlewrap {
-  min-width: 0;
-}
 
 .passage-reader-chips {
   display: flex;
@@ -6278,7 +6242,6 @@ button.fc-expand-btn.btn {
 
 .quiz-setup-card,
 .quiz-result-card,
-.quiz-play-head,
 .quiz-question-card {
   background: var(--surface, #fff);
   border: 1px solid var(--border);
@@ -6389,12 +6352,22 @@ button.fc-expand-btn.btn {
 .quiz-play-head {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 8px;
 }
 
-.quiz-play-head h2 {
+.quiz-play-head .page-header-main {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.quiz-play-head h1 {
   margin: 0;
   color: var(--primary);
+}
+
+.quiz-play-head .quiz-progress {
+  margin-top: 8px;
 }
 
 .quiz-progress {
@@ -6833,7 +6806,7 @@ button.fc-expand-btn.btn {
   gap: 14px;
 }
 
-.search-results-head h2 {
+.search-results-head h1 {
   font-size: 1.2rem;
   color: var(--primary);
 }
@@ -6920,12 +6893,9 @@ html {
   min-width: 0;
 }
 
-/* Đăng nhập / thông tin user dồn hết về mép phải. */
-.app-header .brand-account {
+/* Tìm kiếm toàn cục: ô trên header (desktop) / nút 🔍 (mobile), đẩy sát phải. */
+.app-header .global-search {
   margin-left: auto;
-  margin-right: 0;
-  width: auto;
-  justify-content: flex-end;
 }
 
 .app-body {
@@ -6981,10 +6951,6 @@ html {
   .app-header .brand-logo svg {
     width: 34px;
     height: 34px;
-  }
-
-  .account-trigger.MuiButton-root {
-    max-width: 140px;
   }
 }
 
@@ -7525,7 +7491,8 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 8px;
+  align-self: flex-start;
+  margin-bottom: 0;
   padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -7538,6 +7505,12 @@ html {
 
 .quiz-back-link:hover {
   background: var(--hover);
+}
+
+.quiz-folder-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .quiz-set-grid {
@@ -8064,5 +8037,80 @@ html {
   .modal-dialog.modal-dialog--mobile-full .modal-footer {
     border-radius: 0;
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ============================================================
+   Trang Cài đặt (/settings) + khung đầu trang bài học
+   ============================================================ */
+
+.settings-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.section-block-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.section-block-head h2 {
+  font-size: 1.05rem;
+  color: var(--primary);
+}
+
+.section-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.theme-choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.theme-choice-group .btn {
+  min-width: 120px;
+}
+
+/* Khung card bao PageHeader + thanh tab của màn chi tiết bài học. */
+.lesson-header-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--primary);
+  border-radius: 10px;
+  padding: 14px 14px 0;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+.lesson-header-card .page-header {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 768px) {
+  .lesson-header-card {
+    padding: 18px 24px 0;
+    margin-bottom: 16px;
   }
 }
