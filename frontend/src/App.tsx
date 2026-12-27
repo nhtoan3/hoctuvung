@@ -36,6 +36,7 @@ import { AppHeader } from './components/AppHeader';
 import { AuthModal } from './components/AuthModal';
 import { AiChatPanel } from './components/chat/AiChatPanel';
 import { ShareModal } from './components/ShareModal';
+import { LoginPage } from './components/LoginPage';
 import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
 import { HomeView } from './components/HomeView';
 import { MyLessonsView } from './components/MyLessonsView';
@@ -137,7 +138,7 @@ function normalizeItems(raw: VocabItem[]): VocabItem[] {
 }
 
 export function App() {
-  const { user, loading: authLoading, configured, isAdmin, signOut } = useAuth();
+  const { user, loading: authLoading, configured, isAdmin, signIn, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -159,7 +160,7 @@ export function App() {
               ? 'search'
               : route.name === 'library'
                 ? 'detail'
-                : route.name === 'home' || route.name === 'unknown'
+                : route.name === 'home' || route.name === 'unknown' || route.name === 'login'
                   ? 'home'
                   : 'lessons';
   const myLessonsGrid = route.name === 'lessons' || route.name === 'folder';
@@ -1577,6 +1578,14 @@ export function App() {
     }
   };
 
+  const handleLoginSubmit = async (username: string, password: string) => {
+    try {
+      await signIn(username, password);
+    } catch {
+      // Lỗi hiển thị trong LoginPage nếu cần.
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="container">
@@ -1779,6 +1788,11 @@ export function App() {
             )}
           </div>
         )
+      ) : route.name === 'login' ? (
+        <LoginPage
+          onSubmit={handleLoginSubmit}
+          onClose={() => navigate(appPaths.home)}
+        />
       ) : view === 'settings' ? (
         <SettingsView />
       ) : view === 'admin' && user && isAdmin ? (

@@ -14,6 +14,7 @@ export type AppRoute =
   | { name: 'search'; query: string }
   | { name: 'admin' }
   | { name: 'settings' }
+  | { name: 'login' }
   | { name: 'unknown' };
 
 const encode = encodeURIComponent;
@@ -37,6 +38,8 @@ export const appPaths = {
   search: (query: string) => `/search?q=${encode(query)}`,
   /** Trang cài đặt giao diện. */
   settings: '/settings',
+  /** Trang đăng nhập riêng (theo template login.html). */
+  login: '/login',
 };
 
 /**
@@ -58,6 +61,7 @@ export function parseAppRoute(pathname: string, search = ''): AppRoute {
   if (segments.length === 0) return { name: 'home' };
   if (segments[0] === 'admin') return { name: 'admin' };
   if (segments[0] === 'settings') return { name: 'settings' };
+  if (segments[0] === 'login') return { name: 'login' };
 
   if (segments[0] === 'library' && segments.length >= 3) {
     return { name: 'library', ownerId: segments[1], lessonId: segments[2] };
