@@ -33,7 +33,6 @@ import { ImportModal } from './components/ImportModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
 import { AdminManager } from './components/AdminManager';
 import { AppHeader } from './components/AppHeader';
-import { AuthModal } from './components/AuthModal';
 import { AiChatPanel } from './components/chat/AiChatPanel';
 import { ShareModal } from './components/ShareModal';
 import { LoginPage } from './components/LoginPage';
@@ -221,7 +220,6 @@ export function App() {
 
   const [strokeModalItem, setStrokeModalItem] = useState<VocabItem | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   /** Đoạn văn luyện đọc: danh sách của tôi, công khai, đoạn đang mở ở route riêng/đang chia sẻ. */
   const [myPassages, setMyPassages] = useState<ReadingPassage[]>([]);
@@ -1579,6 +1577,13 @@ export function App() {
     }
   };
 
+  const goToLogin = useCallback(() => {
+    setLeftMenuOpen(false);
+    navigate(appPaths.login, {
+      state: { from: `${location.pathname}${location.search}` },
+    });
+  }, [navigate, location.pathname, location.search]);
+
   const loginRedirectTo = useMemo(
     () => resolveLoginRedirect(location.state, appPaths.home),
     [location.state]
@@ -1633,12 +1638,7 @@ export function App() {
         onGoQuiz={handleGoQuiz}
         onGoAdmin={handleGoAdmin}
         onGoSettings={handleGoSettings}
-        onSignIn={() => {
-          setLeftMenuOpen(false);
-          navigate(appPaths.login, {
-            state: { from: `${location.pathname}${location.search}` },
-          });
-        }}
+        onSignIn={goToLogin}
         onSignOut={handleSignOut}
         onClose={() => setLeftMenuOpen(false)}
         onToggleCollapse={() => setLeftMenuCollapsed((prev) => !prev)}
@@ -1738,7 +1738,7 @@ export function App() {
           <span>
             👀 Bạn đang ở chế độ khách — chỉ xem được các bài học được chia sẻ công khai.
           </span>
-          <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+          <AppButton className="btn btn-primary" onClick={goToLogin}>
             Đăng nhập
           </AppButton>
         </div>
@@ -1778,7 +1778,7 @@ export function App() {
             onShare={handleSharePassage}
             onDelete={handleDeletePassage}
             canGrade={Boolean(user)}
-            onRequestLogin={() => setAuthModalOpen(true)}
+            onRequestLogin={goToLogin}
           />
         ) : (
           <div className="empty-state-card">
@@ -1812,7 +1812,7 @@ export function App() {
       ) : view === 'quiz' ? (
         <QuizSessionView
           user={user}
-          onRequestLogin={() => setAuthModalOpen(true)}
+          onRequestLogin={goToLogin}
           onPlayAudio={(text) => handlePlayAudio(text)}
         />
       ) : view === 'search' ? (
@@ -1826,7 +1826,7 @@ export function App() {
           sharedLessons={sharedLessons}
           onOpenLesson={handleOpenHomeLesson}
           onGoMyLessons={handleGoMyLessons}
-          onSignIn={() => setAuthModalOpen(true)}
+          onSignIn={goToLogin}
           publicPassages={publicPassages}
           onOpenPassage={handleOpenPassage}
         />
@@ -1861,7 +1861,7 @@ export function App() {
             onOpenLesson={handleOpenMyLesson}
             onCreateFolder={handleCreateFolder}
             onGoQuiz={handleGoQuiz}
-            onSignIn={() => setAuthModalOpen(true)}
+            onSignIn={goToLogin}
             readingPassages={myPassages}
           />
         )
@@ -1888,7 +1888,7 @@ export function App() {
               </AppButton>
             )}
             {configured && !user && (
-              <AppButton className="btn btn-primary" onClick={() => setAuthModalOpen(true)}>
+              <AppButton className="btn btn-primary" onClick={goToLogin}>
                 👤 Đăng nhập
               </AppButton>
             )}
@@ -2188,7 +2188,7 @@ export function App() {
               canGenerate={Boolean(user)}
               currentUserId={user?.id}
               onPlayAudio={(text) => handlePlayAudio(text)}
-              onRequestLogin={() => setAuthModalOpen(true)}
+              onRequestLogin={goToLogin}
               onSharePassage={handleSharePassage}
               onOpenPassage={handleOpenPassage}
               onPassagesChanged={() => {
@@ -2204,7 +2204,7 @@ export function App() {
               ownerId={activeLesson.ownerId || ''}
               lessonId={activeLesson.id}
               canAnalyze={Boolean(user)}
-              onRequestLogin={() => setAuthModalOpen(true)}
+              onRequestLogin={goToLogin}
             />
           )}
 
@@ -2282,11 +2282,8 @@ export function App() {
         onSaveRows={handleSaveImportedRows}
       />
 
-      {/* Auth Modal */}
-      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
-
       {/* Chat AI toàn cục: hội thoại chỉ trong phiên app */}
-      <AiChatPanel user={user} onRequestLogin={() => setAuthModalOpen(true)} />
+      <AiChatPanel user={user} onRequestLogin={goToLogin} />
 
       {/* Chia sẻ bài học: mọi người hoặc theo tài khoản */}
       <ShareModal
