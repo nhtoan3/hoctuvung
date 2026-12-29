@@ -19,6 +19,7 @@
     "local": "npm run build && npm run start:all"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "playwright": "^1.66.1"
   }
 }

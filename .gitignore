@@ -16,3 +16,4 @@ plan/
 !.env.example
 /.codegraph/
 /.opencode/
+.agents/
