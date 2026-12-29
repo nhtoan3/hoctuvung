@@ -57,6 +57,7 @@ import { GrammarDocPreview } from './components/grammar/GrammarDocPreview';
 import { grammarDocToPlainText, isGrammarDocEmpty } from './utils/grammarDocText';
 import { SearchResultsView } from './components/search/SearchResultsView';
 import { useAuth } from './auth/AuthProvider';
+import { resolveLoginRedirect } from './auth/authHelpers';
 import {
   addLessonFolderItems,
   analyzeVocabWords,
@@ -138,7 +139,7 @@ function normalizeItems(raw: VocabItem[]): VocabItem[] {
 }
 
 export function App() {
-  const { user, loading: authLoading, configured, isAdmin, signIn, signOut } = useAuth();
+  const { user, loading: authLoading, configured, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -1578,13 +1579,16 @@ export function App() {
     }
   };
 
-  const handleLoginSubmit = async (username: string, password: string) => {
-    try {
-      await signIn(username, password);
-    } catch {
-      // Lỗi hiển thị trong LoginPage nếu cần.
+  const loginRedirectTo = useMemo(
+    () => resolveLoginRedirect(location.state, appPaths.home),
+    [location.state]
+  );
+
+  useEffect(() => {
+    if (!authLoading && route.name === 'login' && user) {
+      navigate(loginRedirectTo, { replace: true });
     }
-  };
+  }, [authLoading, route.name, user, loginRedirectTo, navigate]);
 
   if (authLoading) {
     return (
@@ -1592,6 +1596,17 @@ export function App() {
         <div className="empty-state-card">Đang kiểm tra đăng nhập...</div>
       </div>
     );
+  }
+
+  if (route.name === 'login') {
+    if (user) {
+      return (
+        <div className="container">
+          <div className="empty-state-card">Đang chuyển hướng...</div>
+        </div>
+      );
+    }
+    return <LoginPage />;
   }
 
   return (
@@ -1620,7 +1635,9 @@ export function App() {
         onGoSettings={handleGoSettings}
         onSignIn={() => {
           setLeftMenuOpen(false);
-          setAuthModalOpen(true);
+          navigate(appPaths.login, {
+            state: { from: `${location.pathname}${location.search}` },
+          });
         }}
         onSignOut={handleSignOut}
         onClose={() => setLeftMenuOpen(false)}
@@ -1788,11 +1805,6 @@ export function App() {
             )}
           </div>
         )
-      ) : route.name === 'login' ? (
-        <LoginPage
-          onSubmit={handleLoginSubmit}
-          onClose={() => navigate(appPaths.home)}
-        />
       ) : view === 'settings' ? (
         <SettingsView />
       ) : view === 'admin' && user && isAdmin ? (

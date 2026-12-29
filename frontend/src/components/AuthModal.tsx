@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import {
+  AuthMode,
+  authErrorMessage,
+  validateAuthCredentials,
+} from '../auth/authHelpers';
 import { AppButton } from '../ui/AppButton';
 import { AppDialog } from '../ui/AppDialog';
 import { AppTextField } from '../ui/AppTextField';
@@ -7,59 +12,6 @@ import { AppTextField } from '../ui/AppTextField';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-}
-
-type AuthMode = 'login' | 'signup';
-
-function authErrorMessage(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-
-  if (/sai tên đăng nhập hoặc mật khẩu/i.test(message)) {
-    return 'Sai tên đăng nhập hoặc mật khẩu.';
-  }
-  if (/duplicate key|23505|already exists/i.test(message)) {
-    return 'Tên đăng nhập này đã có người dùng.';
-  }
-  if (/email này đã được dùng/i.test(message)) {
-    return 'Email này đã được dùng cho tài khoản khác.';
-  }
-  if (/đang chờ xác thực/i.test(message)) {
-    return 'Tên đăng nhập hoặc email đang chờ xác thực. Kiểm tra hộp thư hoặc thử lại sau vài phút.';
-  }
-  if (/nhập email hợp lệ/i.test(message)) {
-    return 'Nhập email hợp lệ để nhận mã xác nhận.';
-  }
-  if (/tên đăng nhập vừa được người khác sử dụng/i.test(message)) {
-    return 'Tên đăng nhập vừa được người khác sử dụng. Hãy chọn tên khác.';
-  }
-  if (/ít nhất 6 ký tự/i.test(message)) {
-    return 'Mật khẩu phải có ít nhất 6 ký tự.';
-  }
-  if (/ít nhất 3 ký tự/i.test(message)) {
-    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
-  }
-  if (/mã xác nhận không đúng|mã xác thực không đúng/i.test(message)) {
-    return 'Mã không đúng. Kiểm tra lại email.';
-  }
-  if (/mã đã hết hạn|mã này đã được dùng|nhập sai quá nhiều lần/i.test(message)) {
-    return 'Mã đã hết hiệu lực. Bấm "Gửi lại mã" để nhận mã mới.';
-  }
-  if (/phiên xác thực|phiên đăng ký/i.test(message)) {
-    return 'Phiên đã hết hạn. Hãy thử lại từ đầu.';
-  }
-  if (/gửi được mã xác thực|gmail/i.test(message)) {
-    return 'Không gửi được mã xác thực tới email. Thử lại sau ít phút.';
-  }
-  if (/could not find the function|does not exist/i.test(message)) {
-    return 'Chưa cài đủ SQL. Hãy chạy supabase-login-users.sql và supabase-auth-2fa.sql trên Supabase.';
-  }
-  if (/supabase chưa được cấu hình|máy chủ chưa cấu hình/i.test(message)) {
-    return 'Máy chủ chưa cấu hình Supabase. Kiểm tra biến môi trường backend.';
-  }
-  if (/không kết nối được máy chủ api/i.test(message)) {
-    return 'Không kết nối được máy chủ API. Kiểm tra backend hoặc VITE_API_URL.';
-  }
-  return message;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
@@ -124,16 +76,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     setInfo('');
 
     const cleanUsername = username.trim();
-    if (!cleanUsername) {
-      setError('Vui lòng nhập tên đăng nhập.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Mật khẩu phải có ít nhất 6 ký tự.');
-      return;
-    }
-    if (mode === 'signup' && twoFactorEnabled && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email.trim())) {
-      setError('Nhập email hợp lệ để nhận mã xác nhận.');
+    const validationError = validateAuthCredentials({
+      mode,
+      username: cleanUsername,
+      email,
+      password,
+      twoFactorEnabled,
+    });
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
