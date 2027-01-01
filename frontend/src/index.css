@@ -1,7 +1,7 @@
 :root {
-  --primary: #316A70;
-  --primary-light: #3A7E85;
-  --primary-soft: #EBF3F3;
+  --primary: #171717;
+  --primary-light: #262626;
+  --primary-soft: #F5F5F5;
   --bg: #FAFAFA;
   --surface: #FFFFFF;
   --text: #171717;
@@ -25,11 +25,11 @@
   --overlay: rgba(255, 255, 255, 0.55);
   --overlay-strong: rgba(255, 255, 255, 0.7);
   --ink-2: #262626;
-  --teal-line: #C5DCDC;
-  --teal-line-soft: #D3E4E4;
-  --teal-line-strong: #A3C4C4;
-  --teal-hover: #DFECEC;
-  --progress-track: #D5E2E2;
+  --teal-line: #E5E5E5;
+  --teal-line-soft: #EEEEEE;
+  --teal-line-strong: #D4D4D4;
+  --teal-hover: #EBEBEB;
+  --progress-track: #E5E5E5;
   --purple-soft: #F0E6F5;
   --purple-soft-2: #F7F1FA;
   --purple-border: #E4D5EC;
@@ -43,9 +43,9 @@
 /* Chế độ tối: định nghĩa lại toàn bộ biến màu ở trên (gắn trên <html> qua data-theme). */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --primary: #5FA8B1;
-  --primary-light: #6FB6BE;
-  --primary-soft: #1E3336;
+  --primary: #E5E5E5;
+  --primary-light: #FAFAFA;
+  --primary-soft: #262626;
   --bg: #0A0A0A;
   --surface: #171717;
   --text: #FAFAFA;
@@ -69,11 +69,11 @@
   --overlay: rgba(10, 10, 10, 0.65);
   --overlay-strong: rgba(10, 10, 10, 0.8);
   --ink-2: #D4D4D4;
-  --teal-line: #33565E;
-  --teal-line-soft: #2A454D;
-  --teal-line-strong: #4A6572;
-  --teal-hover: #2A3F47;
-  --progress-track: #24333C;
+  --teal-line: rgba(255, 255, 255, 0.12);
+  --teal-line-soft: rgba(255, 255, 255, 0.08);
+  --teal-line-strong: rgba(255, 255, 255, 0.22);
+  --teal-hover: #2E2E2E;
+  --progress-track: #262626;
   --purple-soft: #2E2138;
   --purple-soft-2: #241A2E;
   --purple-border: #4A3560;
@@ -86,7 +86,7 @@
 
 /*
  * Ở chế độ tối, --primary là bản sáng để chữ đọc được trên nền tối, nhưng các
- * phần tử dùng --primary làm NỀN với chữ trắng phải giữ teal đậm #316A70.
+ * phần tử dùng --primary làm NỀN với chữ trắng giữ nền trung tính tối #262626.
  */
 :root[data-theme='dark'] .btn.active,
 :root[data-theme='dark'] .btn-primary,
@@ -102,17 +102,18 @@
 :root[data-theme='dark'] .quiz-count-btn.active,
 :root[data-theme='dark'] .quiz-piece.is-selected,
 :root[data-theme='dark'] .dialogue-speaker {
-  background-color: #316A70;
+  background-color: #262626;
+  color: #FAFAFA;
 }
 
 :root[data-theme='dark'] .btn.active,
 :root[data-theme='dark'] .btn-primary,
 :root[data-theme='dark'] .quiz-count-btn.active {
-  border-color: #316A70;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 :root[data-theme='dark'] .btn-primary:hover:not(:disabled) {
-  background-color: #3A7E85;
+  background-color: #333333;
 }
 
 /* Nút luyện viết: nền vàng kem ở bản sáng → nền hổ phách đậm ở bản tối. */
@@ -8283,7 +8284,7 @@ html {
   top: 0;
   overflow: hidden;
   padding: 48px;
-  background: linear-gradient(145deg, #255257 0%, #316A70 55%, #3A7E85 100%);
+  background: linear-gradient(145deg, #171717 0%, #262626 55%, #333333 100%);
   color: #FFFFFF;
 }
 
@@ -8387,7 +8388,7 @@ html {
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: #316A70;
+  background: #171717;
   color: #FFFFFF;
   font-size: 1.25rem;
   font-weight: 700;
@@ -8439,7 +8440,7 @@ html {
 }
 
 .login-mode-btn.btn.active {
-  background: #316A70;
+  background: #171717;
   color: #FFFFFF;
 }
 

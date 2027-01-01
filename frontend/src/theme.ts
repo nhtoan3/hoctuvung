@@ -25,8 +25,8 @@ export function createAppTheme(mode: 'light' | 'dark') {
     divider: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E5E5E5',
     softHover: isDark ? '#262626' : '#F5F5F5',
     primaryFocusShadow: isDark
-      ? '0 0 0 3px rgba(95, 168, 177, 0.25)'
-      : '0 0 0 3px rgba(49, 106, 112, 0.12)',
+      ? '0 0 0 3px rgba(255, 255, 255, 0.16)'
+      : '0 0 0 3px rgba(23, 23, 23, 0.12)',
     inputHoverBorder: isDark ? '#525252' : '#D4D4D4',
     inputDisabledBg: isDark ? '#0A0A0A' : '#FAFAFA',
     tooltipBg: isDark ? '#262626' : '#171717',
@@ -44,20 +44,20 @@ export function createAppTheme(mode: 'light' | 'dark') {
       mode,
       primary: isDark
         ? {
-            main: '#5FA8B1',
-            light: '#6FB6BE',
-            dark: '#316A70',
-            contrastText: '#FFFFFF',
+            main: '#E5E5E5',
+            light: '#FAFAFA',
+            dark: '#262626',
+            contrastText: '#171717',
           }
         : {
-            main: '#316A70',
-            light: '#3A7E85',
-            dark: '#28575C',
+            main: '#171717',
+            light: '#262626',
+            dark: '#0A0A0A',
             contrastText: '#FFFFFF',
           },
       secondary: {
-        main: isDark ? '#6FB6BE' : '#3A7E85',
-        contrastText: '#FFFFFF',
+        main: isDark ? '#A3A3A3' : '#525252',
+        contrastText: isDark ? '#171717' : '#FFFFFF',
       },
       error: isDark
         ? {
