@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import {
   AppTab,
   AudioMode,
@@ -37,6 +38,7 @@ import { AiChatPanel } from './components/chat/AiChatPanel';
 import { ShareModal } from './components/ShareModal';
 import { LoginPage } from './components/LoginPage';
 import { AppView, LeftLessonMenu } from './components/LeftLessonMenu';
+import { NavUser } from './components/NavUser';
 import { HomeView } from './components/HomeView';
 import { MyLessonsView } from './components/MyLessonsView';
 import { FolderDetailView } from './components/FolderDetailView';
@@ -141,12 +143,30 @@ export function App() {
   const { user, loading: authLoading, configured, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isTabletUp = useMediaQuery('(min-width:768px)');
+  const topbarRef = useRef<HTMLElement | null>(null);
 
   // URL là nguồn sự thật cho màn hình đang mở.
   const route = useMemo(
     () => parseAppRoute(location.pathname, location.search),
     [location.pathname, location.search]
   );
+
+  useEffect(() => {
+    const el = topbarRef.current;
+    if (!el) return;
+    const sync = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--app-header-h', `${h}px`);
+      }
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [authLoading, route.name]);
   const view: AppView =
     route.name === 'admin'
       ? 'admin'
@@ -1640,8 +1660,6 @@ export function App() {
           setLeftMenuOpen(false);
           handleCreateLesson();
         }}
-        onSignIn={goToLogin}
-        onSignOut={handleSignOut}
         onClose={() => setLeftMenuOpen(false)}
         onToggleCollapse={() => setLeftMenuCollapsed((prev) => !prev)}
       />
@@ -1654,24 +1672,36 @@ export function App() {
       )}
 
       <div className="app-main-col">
+      <header ref={topbarRef} className="main-topbar">
+        <div className="main-topbar-left">
+          <AppButton
+            type="button"
+            className="btn nav-toggle"
+            onClick={() => setLeftMenuOpen(true)}
+            aria-label="Mở menu"
+          >
+            ☰
+          </AppButton>
+          <span className="main-topbar-brand">
+            <span className="side-nav-logo main-topbar-logo" aria-hidden="true">文</span>
+            <strong className="main-topbar-brand-text">Tuvung</strong>
+          </span>
+          {isTabletUp && pageNav && (
+            <>
+              <span className="topbar-divider topbar-divider-tablet" aria-hidden="true" />
+              <PageNav {...pageNav} />
+            </>
+          )}
+        </div>
+        <div className="main-topbar-right">
+          <GlobalSearchBar />
+          <span className="topbar-divider" aria-hidden="true" />
+          <NavUser user={user} onSignIn={goToLogin} onSignOut={handleSignOut} />
+        </div>
+      </header>
       <main className="app-main">
         <div className="container">
-      <div className="main-topbar">
-        <AppButton
-          type="button"
-          className="btn nav-toggle"
-          onClick={() => setLeftMenuOpen(true)}
-          aria-label="Mở menu"
-        >
-          ☰
-        </AppButton>
-        <span className="main-topbar-brand">
-          <span className="side-nav-logo" aria-hidden="true">文</span>
-          <strong>Tuvung</strong>
-        </span>
-        <GlobalSearchBar />
-      </div>
-      {pageNav && <PageNav {...pageNav} />}
+      {!isTabletUp && pageNav && <PageNav {...pageNav} />}
 
       {/* Lesson Bar — chỉ hiển thị trong màn hình chi tiết "Bài học của tôi" */}
       {view === 'lessons' && !myLessonsGrid && (
@@ -2400,9 +2430,6 @@ export function App() {
       />
         </div>
       </main>
-      <footer className="app-footer">
-        © {new Date().getFullYear()} Tuvung · Học từ vựng tiếng Trung
-      </footer>
       </div>
       </div>
     </div>

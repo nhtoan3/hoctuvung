@@ -4,12 +4,10 @@ import { AppButton } from '../ui/AppButton';
 import {
   IconBookOpen,
   IconHome,
-  IconLogOut,
   IconPlus,
   IconSettings,
   IconShield,
   IconTarget,
-  IconUser,
 } from '../ui/SidebarIcons';
 
 export type AppView =
@@ -38,8 +36,6 @@ interface LeftLessonMenuProps {
   onGoAdmin: () => void;
   onGoSettings: () => void;
   onCreateLesson?: () => void;
-  onSignIn: () => void;
-  onSignOut: () => void;
   onClose: () => void;
   onToggleCollapse: () => void;
 }
@@ -48,7 +44,7 @@ interface LeftLessonMenuProps {
  * Menu điều hướng chính (sidebar).
  *   - Trang chủ: khám phá bài công khai + bài người khác chia sẻ cho mình.
  *   - Bài học của tôi: màn hình học / quản lý bài học của chính mình.
- *   - Đáy sidebar: Cài đặt (giao diện Sáng/Tối), Đăng xuất (khi đăng nhập), rồi hồ sơ tài khoản (username/email) ở dưới cùng; khách thấy Đăng nhập.
+ *   - Nhóm cuối (Hệ thống): Cài đặt (giao diện Sáng/Tối).
  *
  * Trên desktop có thể thu gọn thành dải icon; trên tablet/mobile menu là
  * drawer trượt nên luôn hiển thị đầy đủ nhãn.
@@ -67,8 +63,6 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   onGoAdmin,
   onGoSettings,
   onCreateLesson,
-  onSignIn,
-  onSignOut,
   onClose,
   onToggleCollapse,
 }) => {
@@ -190,63 +184,23 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
               </button>
             </div>
           )}
-        </nav>
-      </div>
 
-      <div className="side-nav-bottom">
-        <button
-          type="button"
-          className={`side-nav-item ${view === 'settings' ? 'active' : ''}`}
-          onClick={onGoSettings}
-          aria-label="Cài đặt"
-          title="Cài đặt"
-        >
-          <span className="side-nav-icon" aria-hidden="true">
-            <IconSettings className="side-nav-svg" />
-          </span>
-          <span className="side-nav-label">Cài đặt</span>
-        </button>
-
-        {user && (
-          <button
-            type="button"
-            className="side-nav-item side-nav-logout"
-            onClick={onSignOut}
-            aria-label="Đăng xuất"
-            title="Đăng xuất"
-          >
-            <span className="side-nav-icon" aria-hidden="true">
-              <IconLogOut className="side-nav-svg" />
-            </span>
-            <span className="side-nav-label">Đăng xuất</span>
-          </button>
-        )}
-
-        {user ? (
-          <div
-            className="side-nav-user"
-            title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
-          >
-            <span className="side-nav-user-icon" aria-hidden="true">
-              <IconUser className="side-nav-svg" />
-            </span>
-            <div className="side-nav-user-text">
-              <strong>{user.username || 'Tài khoản'}</strong>
-              <small>{user.email || 'Đã đăng nhập'}</small>
-            </div>
+          <div className="side-nav-group">
+            <div className="side-nav-group-label">Hệ thống</div>
+            <button
+              type="button"
+              className={`side-nav-item ${view === 'settings' ? 'active' : ''}`}
+              onClick={onGoSettings}
+              aria-label="Cài đặt"
+              title="Cài đặt"
+            >
+              <span className="side-nav-icon" aria-hidden="true">
+                <IconSettings className="side-nav-svg" />
+              </span>
+              <span className="side-nav-label">Cài đặt</span>
+            </button>
           </div>
-        ) : (
-          <AppButton
-            type="button"
-            className="btn btn-primary side-nav-signin"
-            onClick={onSignIn}
-            aria-label="Đăng nhập"
-            title="Đăng nhập"
-          >
-            <IconUser className="side-nav-svg" />
-            <span className="side-nav-signin-label">Đăng nhập</span>
-          </AppButton>
-        )}
+        </nav>
       </div>
     </aside>
   );

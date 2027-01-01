@@ -18,7 +18,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
 
   const tokens = {
-    backgroundDefault: isDark ? '#0A0A0A' : '#FAFAFA',
+    backgroundDefault: isDark ? '#0A0A0A' : '#FFFFFF',
     backgroundPaper: isDark ? '#171717' : '#FFFFFF',
     textPrimary: isDark ? '#FAFAFA' : '#171717',
     textSecondary: isDark ? '#A3A3A3' : '#737373',
@@ -53,7 +53,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
             main: '#171717',
             light: '#262626',
             dark: '#0A0A0A',
-            contrastText: '#FFFFFF',
+            contrastText: '#FAFAFA',
           },
       secondary: {
         main: isDark ? '#A3A3A3' : '#525252',
@@ -300,7 +300,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
             fontWeight: 600,
             color: tokens.textSecondary,
             '&.Mui-focused': {
-              color: isDark ? '#5FA8B1' : '#316A70',
+              color: isDark ? '#5FA8B1' : '#171717',
             },
           },
         },
