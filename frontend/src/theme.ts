@@ -18,18 +18,18 @@ export function createAppTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
 
   const tokens = {
-    backgroundDefault: isDark ? '#12181D' : '#F6F8F9',
-    backgroundPaper: isDark ? '#1B232B' : '#FFFFFF',
-    textPrimary: isDark ? '#E6EEF2' : '#1C2833',
-    textSecondary: isDark ? '#9FB3BC' : '#566573',
-    divider: isDark ? 'rgba(255, 255, 255, 0.11)' : '#DCE3E6',
-    softHover: isDark ? '#24333C' : '#EBF3F3',
+    backgroundDefault: isDark ? '#0A0A0A' : '#FAFAFA',
+    backgroundPaper: isDark ? '#171717' : '#FFFFFF',
+    textPrimary: isDark ? '#FAFAFA' : '#171717',
+    textSecondary: isDark ? '#A3A3A3' : '#737373',
+    divider: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E5E5E5',
+    softHover: isDark ? '#262626' : '#F5F5F5',
     primaryFocusShadow: isDark
       ? '0 0 0 3px rgba(95, 168, 177, 0.25)'
       : '0 0 0 3px rgba(49, 106, 112, 0.12)',
-    inputHoverBorder: isDark ? '#4A6572' : '#A9BFC4',
-    inputDisabledBg: isDark ? '#12181D' : '#F6F8F9',
-    tooltipBg: isDark ? '#2A3742' : '#1C2833',
+    inputHoverBorder: isDark ? '#525252' : '#D4D4D4',
+    inputDisabledBg: isDark ? '#0A0A0A' : '#FAFAFA',
+    tooltipBg: isDark ? '#262626' : '#171717',
     errorOutlined: {
       color: isDark ? '#F1948A' : '#922B21',
       border: isDark ? '#7B2D26' : '#F1948A',
