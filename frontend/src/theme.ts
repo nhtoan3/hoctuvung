@@ -156,14 +156,15 @@ export function createAppTheme(mode: 'light' | 'dark') {
             backgroundColor: tokens.backgroundPaper,
             color: tokens.textPrimary,
             '&:hover': {
-              borderColor: isDark ? '#5FA8B1' : '#3A7E85',
+              borderColor: isDark ? '#525252' : '#D4D4D4',
               backgroundColor: tokens.softHover,
             },
           },
           contained: {
-            backgroundColor: '#316A70',
+            backgroundColor: isDark ? '#262626' : '#171717',
+            color: '#FAFAFA',
             '&:hover': {
-              backgroundColor: '#3A7E85',
+              backgroundColor: isDark ? '#333333' : '#262626',
             },
           },
           text: {
@@ -219,8 +220,8 @@ export function createAppTheme(mode: 'light' | 'dark') {
             fontSize: '0.94rem',
           },
           head: {
-            backgroundColor: '#316A70',
-            color: '#FFFFFF',
+            backgroundColor: isDark ? '#262626' : '#171717',
+            color: '#FAFAFA',
             fontSize: '0.88rem',
             fontWeight: 600,
             whiteSpace: 'nowrap',
@@ -232,7 +233,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
           paper: {
             borderRadius: 14,
             border: `1px solid ${tokens.divider}`,
-            borderTop: '4px solid #316A70',
+            borderTop: isDark ? '4px solid #525252' : '4px solid #171717',
             backgroundImage: 'none',
             boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
           },
@@ -275,7 +276,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
               borderColor: tokens.inputHoverBorder,
             },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-              borderColor: isDark ? '#5FA8B1' : '#316A70',
+              borderColor: isDark ? '#737373' : '#171717',
               borderWidth: 1,
               boxShadow: tokens.primaryFocusShadow,
             },
