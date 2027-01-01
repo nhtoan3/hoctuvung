@@ -50,7 +50,7 @@
   --surface: #1B232B;
   --text: #E6EEF2;
   --text-muted: #9FB3BC;
-  --border: #2E3D46;
+  --border: rgba(255, 255, 255, 0.11);
   --zebra: #1E2A31;
   --hover: #24333C;
   --red-bg: #4A2320;
@@ -2787,10 +2787,31 @@ td {
   cursor: pointer;
 }
 
+.side-nav-cta {
+  width: 100%;
+  justify-content: center;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
 .side-nav-items {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
+}
+
+.side-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-nav-group-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0 10px 2px;
+  letter-spacing: 0.02em;
 }
 
 .side-nav-item {
@@ -2798,7 +2819,7 @@ td {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 11px 12px;
+  padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
@@ -2821,7 +2842,16 @@ td {
 }
 
 .side-nav-icon {
-  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.side-nav-svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .side-nav-label {
@@ -2925,12 +2955,62 @@ td {
   border-top: 4px solid var(--primary);
   border-radius: 10px;
   padding: 18px 22px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  box-shadow: none;
 }
 
 .home-hero h1 {
   font-size: 1.32rem;
   margin-bottom: 4px;
+}
+
+/* KPI Summary Grid (mobile-first: 1 cột -> 2 cột >=576px -> 4 cột >=1024px) */
+.home-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.home-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.home-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.home-kpi-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-kpi-foot {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+@media (min-width: 576px) {
+  .home-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
 }
 
 .home-section {
@@ -2956,7 +3036,13 @@ td {
 
 .home-section-count {
   font-size: 0.75rem;
+  font-weight: 600;
   color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
 
 .lesson-widget-grid {
@@ -2974,17 +3060,17 @@ td {
   border: 1px solid var(--border);
   border-left: 4px solid var(--primary);
   border-radius: 10px;
+  box-shadow: none;
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .lesson-widget:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.07);
-  border-color: var(--primary-light);
+  background: var(--hover);
+  border-color: var(--teal-line-strong);
 }
 
 .lesson-widget.is-shared {
@@ -4465,6 +4551,8 @@ table.vocab-table {
   }
 
   .side-nav.is-collapsed .side-nav-brand-text,
+  .side-nav.is-collapsed .side-nav-group-label,
+  .side-nav.is-collapsed .side-nav-cta-label,
   .side-nav.is-collapsed .side-nav-label,
   .side-nav.is-collapsed .side-nav-count,
   .side-nav.is-collapsed .side-nav-user-text,
@@ -4472,13 +4560,22 @@ table.vocab-table {
     display: none;
   }
 
+  .side-nav.is-collapsed .side-nav-cta {
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    margin: 0 auto;
+    justify-content: center;
+  }
+
   .side-nav.is-collapsed .side-nav-item {
     justify-content: center;
     padding: 11px 0;
   }
 
-  .side-nav.is-collapsed .side-nav-icon {
-    font-size: 1.35rem;
+  .side-nav.is-collapsed .side-nav-svg {
+    width: 20px;
+    height: 20px;
   }
 
   .side-nav.is-collapsed .side-nav-user {
@@ -8096,7 +8193,7 @@ html {
   border-radius: 10px;
   padding: 14px 14px 0;
   margin-bottom: 12px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  box-shadow: none;
 }
 
 .lesson-header-card .page-header {

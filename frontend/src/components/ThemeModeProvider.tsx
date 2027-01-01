@@ -14,6 +14,15 @@ const ThemeModeContext = createContext<ThemeModeContextValue | null>(null);
 
 const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
 
+/** Kiểm tra phần tử đang focus có phải là vùng nhập liệu hay không. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return Boolean(target.closest('[contenteditable="true"]'));
+}
+
 function resolveInitialMode(): ColorMode {
   const stored = loadColorMode();
   if (stored) return stored;
@@ -57,6 +66,19 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const toggleMode = useCallback(() => {
     setMode(mode === 'dark' ? 'light' : 'dark');
   }, [mode, setMode]);
+
+  // Phím tắt `d` để chuyển nhanh Sáng/Tối khi không gõ trong ô nhập liệu.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== 'd' && event.key !== 'D') return;
+      if (isTypingTarget(event.target)) return;
+      toggleMode();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleMode]);
 
   const theme = useMemo(() => createAppTheme(mode), [mode]);
 

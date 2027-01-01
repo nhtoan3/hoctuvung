@@ -1638,6 +1638,10 @@ export function App() {
         onGoQuiz={handleGoQuiz}
         onGoAdmin={handleGoAdmin}
         onGoSettings={handleGoSettings}
+        onCreateLesson={() => {
+          setLeftMenuOpen(false);
+          handleCreateLesson();
+        }}
         onSignIn={goToLogin}
         onSignOut={handleSignOut}
         onClose={() => setLeftMenuOpen(false)}
@@ -1824,6 +1828,7 @@ export function App() {
           user={user}
           publicLessons={homePublicLessons}
           sharedLessons={sharedLessons}
+          ownCount={ownLessons.length}
           onOpenLesson={handleOpenHomeLesson}
           onGoMyLessons={handleGoMyLessons}
           onSignIn={goToLogin}

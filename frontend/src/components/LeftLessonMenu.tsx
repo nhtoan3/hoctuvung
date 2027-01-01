@@ -1,6 +1,16 @@
 import React from 'react';
 import { AuthUser } from '../types';
 import { AppButton } from '../ui/AppButton';
+import {
+  IconBookOpen,
+  IconHome,
+  IconLogOut,
+  IconPlus,
+  IconSettings,
+  IconShield,
+  IconTarget,
+  IconUser,
+} from '../ui/SidebarIcons';
 
 export type AppView =
   | 'home'
@@ -27,6 +37,7 @@ interface LeftLessonMenuProps {
   onGoQuiz: () => void;
   onGoAdmin: () => void;
   onGoSettings: () => void;
+  onCreateLesson?: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onClose: () => void;
@@ -55,6 +66,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
   onGoQuiz,
   onGoAdmin,
   onGoSettings,
+  onCreateLesson,
   onSignIn,
   onSignOut,
   onClose,
@@ -100,61 +112,83 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           </div>
         </div>
 
+        {user && onCreateLesson && (
+          <AppButton
+            type="button"
+            className="btn btn-primary side-nav-cta"
+            onClick={onCreateLesson}
+            aria-label="Tạo bài học"
+            title="Tạo bài học"
+          >
+            <IconPlus className="side-nav-svg" />
+            <span className="side-nav-cta-label">Tạo bài học</span>
+          </AppButton>
+        )}
+
         <nav className="side-nav-items">
-          <button
-            type="button"
-            className={`side-nav-item ${view === 'home' || view === 'detail' ? 'active' : ''}`}
-            onClick={onGoHome}
-            aria-label="Trang chủ"
-            title="Trang chủ"
-          >
-            <span className="side-nav-icon" aria-hidden="true">
-              🏠
-            </span>
-            <span className="side-nav-label">Trang chủ</span>
-            <span className="side-nav-count">{publicCount + sharedCount}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`side-nav-item ${view === 'lessons' ? 'active' : ''}`}
-            onClick={onGoMyLessons}
-            aria-label="Bài học của tôi"
-            title="Bài học của tôi"
-          >
-            <span className="side-nav-icon" aria-hidden="true">
-              📚
-            </span>
-            <span className="side-nav-label">Bài học của tôi</span>
-            <span className="side-nav-count">{ownCount}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`side-nav-item ${view === 'quiz' ? 'active' : ''}`}
-            onClick={onGoQuiz}
-            aria-label="Quiz tổng hợp"
-            title="Quiz tổng hợp"
-          >
-            <span className="side-nav-icon" aria-hidden="true">
-              🎯
-            </span>
-            <span className="side-nav-label">Quiz tổng hợp</span>
-          </button>
-
-          {user?.role === 'admin' && (
+          <div className="side-nav-group">
+            <div className="side-nav-group-label">Khám phá</div>
             <button
               type="button"
-              className={`side-nav-item ${view === 'admin' ? 'active' : ''}`}
-              onClick={onGoAdmin}
-              aria-label="Quản lý hệ thống"
-              title="Quản lý hệ thống"
+              className={`side-nav-item ${view === 'home' || view === 'detail' ? 'active' : ''}`}
+              onClick={onGoHome}
+              aria-label="Trang chủ"
+              title="Trang chủ"
             >
               <span className="side-nav-icon" aria-hidden="true">
-                🛡️
+                <IconHome className="side-nav-svg" />
               </span>
-              <span className="side-nav-label">Quản lý hệ thống</span>
+              <span className="side-nav-label">Trang chủ</span>
+              <span className="side-nav-count">{publicCount + sharedCount}</span>
             </button>
+          </div>
+
+          <div className="side-nav-group">
+            <div className="side-nav-group-label">Học tập</div>
+            <button
+              type="button"
+              className={`side-nav-item ${view === 'lessons' ? 'active' : ''}`}
+              onClick={onGoMyLessons}
+              aria-label="Bài học của tôi"
+              title="Bài học của tôi"
+            >
+              <span className="side-nav-icon" aria-hidden="true">
+                <IconBookOpen className="side-nav-svg" />
+              </span>
+              <span className="side-nav-label">Bài học của tôi</span>
+              <span className="side-nav-count">{ownCount}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`side-nav-item ${view === 'quiz' ? 'active' : ''}`}
+              onClick={onGoQuiz}
+              aria-label="Quiz tổng hợp"
+              title="Quiz tổng hợp"
+            >
+              <span className="side-nav-icon" aria-hidden="true">
+                <IconTarget className="side-nav-svg" />
+              </span>
+              <span className="side-nav-label">Quiz tổng hợp</span>
+            </button>
+          </div>
+
+          {user?.role === 'admin' && (
+            <div className="side-nav-group">
+              <div className="side-nav-group-label">Quản trị</div>
+              <button
+                type="button"
+                className={`side-nav-item ${view === 'admin' ? 'active' : ''}`}
+                onClick={onGoAdmin}
+                aria-label="Quản lý hệ thống"
+                title="Quản lý hệ thống"
+              >
+                <span className="side-nav-icon" aria-hidden="true">
+                  <IconShield className="side-nav-svg" />
+                </span>
+                <span className="side-nav-label">Quản lý hệ thống</span>
+              </button>
+            </div>
           )}
         </nav>
       </div>
@@ -168,7 +202,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
           title="Cài đặt"
         >
           <span className="side-nav-icon" aria-hidden="true">
-            ⚙️
+            <IconSettings className="side-nav-svg" />
           </span>
           <span className="side-nav-label">Cài đặt</span>
         </button>
@@ -182,7 +216,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             title="Đăng xuất"
           >
             <span className="side-nav-icon" aria-hidden="true">
-              🚪
+              <IconLogOut className="side-nav-svg" />
             </span>
             <span className="side-nav-label">Đăng xuất</span>
           </button>
@@ -194,7 +228,7 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             title={`${user.username || 'Tài khoản'} — ${user.email || 'Đã đăng nhập'}`}
           >
             <span className="side-nav-user-icon" aria-hidden="true">
-              👤
+              <IconUser className="side-nav-svg" />
             </span>
             <div className="side-nav-user-text">
               <strong>{user.username || 'Tài khoản'}</strong>
@@ -209,7 +243,8 @@ export const LeftLessonMenu: React.FC<LeftLessonMenuProps> = ({
             aria-label="Đăng nhập"
             title="Đăng nhập"
           >
-            👤 <span className="side-nav-signin-label">Đăng nhập</span>
+            <IconUser className="side-nav-svg" />
+            <span className="side-nav-signin-label">Đăng nhập</span>
           </AppButton>
         )}
       </div>

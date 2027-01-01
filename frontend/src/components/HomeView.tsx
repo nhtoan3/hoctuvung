@@ -8,6 +8,8 @@ interface HomeViewProps {
   user: AuthUser | null;
   publicLessons: Lesson[];
   sharedLessons: Lesson[];
+  /** Số bài học cá nhân của người dùng đang đăng nhập. */
+  ownCount?: number;
   onOpenLesson: (lesson: Lesson) => void;
   onGoMyLessons: () => void;
   onSignIn: () => void;
@@ -80,6 +82,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   user,
   publicLessons,
   sharedLessons,
+  ownCount = 0,
   onOpenLesson,
   onGoMyLessons,
   onSignIn,
@@ -88,6 +91,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const empty =
     publicLessons.length === 0 && sharedLessons.length === 0 && publicPassages.length === 0;
+
+  const kpiCards = [
+    {
+      label: 'Bài công khai',
+      value: publicLessons.length,
+      foot: 'Sẵn sàng học ngay',
+    },
+    {
+      label: 'Được chia sẻ',
+      value: sharedLessons.length,
+      foot: user ? 'Chia sẻ riêng với bạn' : 'Đăng nhập để xem',
+    },
+    {
+      label: 'Bài học của tôi',
+      value: user ? ownCount : '—',
+      foot: user ? 'Bài tự tạo của bạn' : 'Đăng nhập để tạo bài',
+    },
+    {
+      label: 'Đoạn văn công khai',
+      value: publicPassages.length,
+      foot: 'Luyện đọc cộng đồng',
+    },
+  ];
 
   return (
     <div className="home-view">
@@ -114,6 +140,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </AppButton>
         </div>
       )}
+
+      <section className="home-kpi-grid" aria-label="Tổng quan thư viện">
+        {kpiCards.map((card) => (
+          <div key={card.label} className="home-kpi-card">
+            <span className="home-kpi-label">{card.label}</span>
+            <strong className="home-kpi-value">{card.value}</strong>
+            <span className="home-kpi-foot">{card.foot}</span>
+          </div>
+        ))}
+      </section>
 
       {sharedLessons.length > 0 && (
         <section className="home-section">

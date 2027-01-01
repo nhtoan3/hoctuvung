@@ -22,7 +22,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
     backgroundPaper: isDark ? '#1B232B' : '#FFFFFF',
     textPrimary: isDark ? '#E6EEF2' : '#1C2833',
     textSecondary: isDark ? '#9FB3BC' : '#566573',
-    divider: isDark ? '#2E3D46' : '#DCE3E6',
+    divider: isDark ? 'rgba(255, 255, 255, 0.11)' : '#DCE3E6',
     softHover: isDark ? '#24333C' : '#EBF3F3',
     primaryFocusShadow: isDark
       ? '0 0 0 3px rgba(95, 168, 177, 0.25)'
@@ -235,6 +235,28 @@ export function createAppTheme(mode: 'light' | 'dark') {
             borderTop: '4px solid #316A70',
             backgroundImage: 'none',
             boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
+          },
+        },
+      },
+      MuiPaper: {
+        defaultProps: {
+          elevation: 0,
+        },
+        styleOverrides: {
+          root: {
+            backgroundImage: 'none',
+          },
+        },
+      },
+      MuiCard: {
+        defaultProps: {
+          elevation: 0,
+        },
+        styleOverrides: {
+          root: {
+            boxShadow: 'none',
+            border: `1px solid ${tokens.divider}`,
+            borderRadius: 10,
           },
         },
       },
