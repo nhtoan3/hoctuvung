@@ -32,7 +32,7 @@ import { StrokeOrderModal } from './components/StrokeOrderModal';
 import { ImportModal } from './components/ImportModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
 import { AdminManager } from './components/AdminManager';
-import { AppHeader } from './components/AppHeader';
+import { GlobalSearchBar } from './components/search/GlobalSearchBar';
 import { AiChatPanel } from './components/chat/AiChatPanel';
 import { ShareModal } from './components/ShareModal';
 import { LoginPage } from './components/LoginPage';
@@ -1616,8 +1616,6 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <AppHeader onOpenMenu={() => setLeftMenuOpen(true)} />
-
       <div className="app-body">
       <LeftLessonMenu
         view={
@@ -1655,8 +1653,24 @@ export function App() {
         />
       )}
 
+      <div className="app-main-col">
       <main className="app-main">
         <div className="container">
+      <div className="main-topbar">
+        <AppButton
+          type="button"
+          className="btn nav-toggle"
+          onClick={() => setLeftMenuOpen(true)}
+          aria-label="Mở menu"
+        >
+          ☰
+        </AppButton>
+        <span className="main-topbar-brand">
+          <span className="side-nav-logo" aria-hidden="true">文</span>
+          <strong>Tuvung</strong>
+        </span>
+        <GlobalSearchBar />
+      </div>
       {pageNav && <PageNav {...pageNav} />}
 
       {/* Lesson Bar — chỉ hiển thị trong màn hình chi tiết "Bài học của tôi" */}
@@ -2386,11 +2400,11 @@ export function App() {
       />
         </div>
       </main>
-      </div>
-
       <footer className="app-footer">
         © {new Date().getFullYear()} Tuvung · Học từ vựng tiếng Trung
       </footer>
+      </div>
+      </div>
     </div>
   );
 }

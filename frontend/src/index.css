@@ -7001,6 +7001,45 @@ html {
   min-width: 0;
 }
 
+.app-main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-main-col .app-main {
+  flex: 1 0 auto;
+}
+
+.main-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.main-topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  color: var(--primary);
+}
+
+.main-topbar-brand .side-nav-logo {
+  width: 32px;
+  height: 32px;
+  font-size: 1rem;
+  border-radius: 8px;
+}
+
+.main-topbar .global-search {
+  margin-left: auto;
+}
+
 .app-footer {
   flex-shrink: 0;
   padding: 14px 16px;
@@ -7011,17 +7050,17 @@ html {
   text-align: center;
 }
 
-/* Hàng tiêu đề bảng giữ `top: 0` của rule gốc: mọi bảng đều nằm trong khung
-   cuộn riêng (`.table-wrap` / `.radical-table-wrap` / `.preview-table-wrap`),
-   nên sticky neo theo khung đó chứ không theo viewport. Đặt `top` theo chiều
-   cao header ở đây sẽ đẩy hàng tiêu đề xuống đè lên các dòng đầu bảng. */
-
-/* Sidebar desktop nằm ngay dưới header thay vì đè lên header. */
+/* Sidebar desktop full-height (100dvh) theo bố cục dashboard-3-v1 */
 @media (min-width: 1024px) {
   .side-nav {
-    top: var(--app-header-h, 0px);
-    height: calc(100dvh - var(--app-header-h, 0px));
-    max-height: calc(100dvh - var(--app-header-h, 0px));
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .main-topbar-brand {
+    display: none;
   }
 }
 
