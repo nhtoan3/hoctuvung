@@ -10,7 +10,10 @@ export const READING_MODEL_STORAGE_KEY = 'tuvung_reading_model_v1';
  * Danh sách dự phòng khi chưa tải được API (backend cũ/chưa deploy):
  * giữ đúng các model free trong backend/src/reading.ts.
  */
-/** Model mặc định của dropdown khi chưa có lựa chọn đã lưu: Gemini 3.5 Flash-Lite. */
+/**
+ * Model mặc định của dropdown khi chưa có lựa chọn đã lưu:
+ * phần tử đầu tiên trong danh sách model.
+ */
 export const DEFAULT_READING_MODEL_ID = 'gemini-3.5-flash-lite';
 
 export const FALLBACK_READING_MODELS: ReadingModelOption[] = [
@@ -22,20 +25,23 @@ export const FALLBACK_READING_MODELS: ReadingModelOption[] = [
   { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', description: 'Bản cũ — chỉ còn với project đã dùng trước đây' },
 ];
 
+/** Lấy ID model đầu tiên trong danh sách (fallback về DEFAULT_READING_MODEL_ID). */
+export function getFirstReadingModelId(models: ReadingModelOption[]): string {
+  return models[0]?.id || DEFAULT_READING_MODEL_ID;
+}
+
 /**
- * Model đã lưu; chưa có (hoặc giá trị cũ không còn trong danh sách dự phòng)
- * thì mặc định Gemini 3.5 Flash-Lite. Lưu ý: chọn “Tự động” ('') trong phiên
- * vẫn giữ nguyên qua state — chỉ khi tải lại trang mới quay về mặc định này
- * vì lựa chọn Tự động không ghi xuống localStorage.
+ * Model đã lưu; chưa có (hoặc giá trị cũ rỗng / không còn trong danh sách dự phòng)
+ * thì mặc định phần tử đầu tiên của danh sách.
  */
 export function loadStoredReadingModel(): string {
   try {
     const stored = localStorage.getItem(READING_MODEL_STORAGE_KEY) || '';
     return stored && FALLBACK_READING_MODELS.some((option) => option.id === stored)
       ? stored
-      : DEFAULT_READING_MODEL_ID;
+      : getFirstReadingModelId(FALLBACK_READING_MODELS);
   } catch {
-    return DEFAULT_READING_MODEL_ID;
+    return getFirstReadingModelId(FALLBACK_READING_MODELS);
   }
 }
 
@@ -50,18 +56,14 @@ export function saveStoredReadingModel(model: string): void {
 
 /**
  * Model đã lưu chỉ giữ lại khi còn nằm trong danh sách hiện tại.
- * Giá trị khác rỗng nhưng không còn hợp lệ → về mặc định Gemini 3.5 Flash-Lite;
- * '' là “Tự động” do người dùng chủ động chọn trong phiên nên giữ nguyên ''.
+ * Giá trị rỗng ('') hoặc không còn hợp lệ → chuẩn hoá về phần tử đầu tiên của danh sách.
  */
 export function resolveValidReadingModel(
   model: string,
   models: ReadingModelOption[]
 ): string {
   if (model && models.some((option) => option.id === model)) return model;
-  if (!model) return '';
-  return models.some((option) => option.id === DEFAULT_READING_MODEL_ID)
-    ? DEFAULT_READING_MODEL_ID
-    : '';
+  return getFirstReadingModelId(models);
 }
 
 /** Tải danh sách model free từ backend; lỗi thì dùng danh sách dự phòng ở trên. */
@@ -93,7 +95,7 @@ export function useReadingModels(enabled = true): {
 }
 
 interface ReadingModelSelectProps {
-  /** Model đã chọn ('' = tự động theo mặc định máy chủ). */
+  /** Model đã chọn (nếu rỗng hoặc không hợp lệ sẽ tự chuẩn hoá về model đầu tiên). */
   value: string;
   onChange: (model: string) => void;
   models: ReadingModelOption[];
@@ -106,42 +108,29 @@ interface ReadingModelSelectProps {
 }
 
 /**
- * Ô chọn model Gemini free để sinh đoạn văn. Giá trị '' là chế độ tự động:
- * server thử model mặc định rồi lần lượt chuyển sang các model free khác
- * khi model chính lỗi/quá tải.
+ * Ô chọn model Gemini free để sinh đoạn văn / phân tích / quiz AI.
+ * Không còn lựa chọn "Tự động"; luôn mặc định phần tử đầu tiên trong danh sách.
  */
 export const ReadingModelSelect: React.FC<ReadingModelSelectProps> = ({
   value,
   onChange,
   models,
-  defaultModel = '',
+  defaultModel: _defaultModel,
   disabled = false,
   label = '🤖 Model AI:',
   ariaLabel = 'Chọn model AI sinh đoạn văn',
 }) => {
-  const selected = models.find((option) => option.id === value);
-  const options = [
-    {
-      value: '',
-      label: defaultModel ? `Tự động (${defaultModel})` : 'Tự động — model mặc định',
-    },
-    ...models.map((model) => ({ value: model.id, label: model.label })),
-  ];
-  // Luôn hiện rõ lúc này sẽ dùng model nào: model đã chọn, hoặc mặc định khi để Tự động.
-  const hint =
-    selected?.description ||
-    (value === ''
-      ? defaultModel
-        ? `Tự động dùng ${defaultModel} trước — model bận sẽ tự chuyển sang model free khác`
-        : 'Tự động dùng model mặc định của máy chủ'
-      : undefined);
+  const safeValue = resolveValidReadingModel(value, models);
+  const selected = models.find((option) => option.id === safeValue) ?? models[0];
+  const options = models.map((model) => ({ value: model.id, label: model.label }));
+  const hint = selected?.description;
 
   return (
     <span className="reading-model-select">
       <span className="reading-model-label">{label}</span>
       <AppSelect
         className="reading-model-control"
-        value={value}
+        value={safeValue}
         options={options}
         onChange={onChange}
         disabled={disabled}

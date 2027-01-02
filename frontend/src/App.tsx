@@ -608,6 +608,46 @@ export function App() {
     }
   };
 
+  /** Di chuyển bài học (từ mục lưu trữ tạm) vào một folder đích. */
+  const handleMoveLessonToFolder = useCallback(
+    async (lesson: Lesson, folderId: string) => {
+      if (!user) return;
+      try {
+        const next = await addLessonFolderItems(folderId, [
+          { ownerId: lesson.ownerId || user.id, lessonId: lesson.id },
+        ]);
+        setFolders(next);
+        setFoldersError('');
+        setSyncError('');
+      } catch (err) {
+        reportSyncError(err);
+        throw err;
+      }
+    },
+    [user, reportSyncError]
+  );
+
+  /** Tạo nhanh folder mới rồi chuyển bài học vào folder vừa tạo. */
+  const handleCreateAndMoveLessonToFolder = useCallback(
+    async (lesson: Lesson, folderName: string) => {
+      if (!user) return;
+      const folder = await saveLessonFolder({ name: folderName });
+      setFolders((prev) => [...prev, folder]);
+      setFoldersError('');
+      try {
+        const next = await addLessonFolderItems(folder.id, [
+          { ownerId: lesson.ownerId || user.id, lessonId: lesson.id },
+        ]);
+        setFolders(next);
+        setSyncError('');
+      } catch (err) {
+        reportSyncError(err);
+        throw err;
+      }
+    },
+    [user, reportSyncError]
+  );
+
   const handleRemoveFolderLesson = async (folderId: string, item: LessonRef) => {
     try {
       const next = await removeLessonFolderItem(folderId, item);
@@ -1301,7 +1341,7 @@ export function App() {
       kind === 'dialogue' ? 'dialogueEdit' : kind === 'note' ? 'note' : 'table'
     );
     navigate(
-      appPaths.lesson(user.id, newLesson.id, targetFolderId ?? activeFolderId ?? undefined)
+      appPaths.lesson(user.id, newLesson.id, targetFolderId ?? undefined)
     );
     // Bài từ vựng mở luôn hộp nhập từ; bài hội thoại mở trình soạn hội thoại.
     if (kind === 'vocab') setImportModalOpen(true);
@@ -1909,6 +1949,8 @@ export function App() {
             onOpenFolder={handleOpenFolder}
             onOpenLesson={handleOpenMyLesson}
             onCreateFolder={handleCreateFolder}
+            onMoveLessonToFolder={handleMoveLessonToFolder}
+            onCreateAndMoveLessonToFolder={handleCreateAndMoveLessonToFolder}
             onGoQuiz={handleGoQuiz}
             onSignIn={goToLogin}
             readingPassages={myPassages}

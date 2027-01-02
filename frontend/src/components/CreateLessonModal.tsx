@@ -106,7 +106,7 @@ export const CreateLessonModal: React.FC<CreateLessonModalProps> = ({
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
             {folderName
               ? `Bài mới sẽ được thêm vào folder “${folderName}”.`
-              : 'Bài học mới sẽ được lưu vào tài khoản của bạn.'}
+              : 'Bài mới sẽ được lưu vào mục lưu trữ tạm (Chưa xếp folder). Bạn có thể di chuyển hoặc kéo thả vào thư mục sau.'}
           </p>
         </div>
         <button

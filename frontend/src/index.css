@@ -3398,6 +3398,129 @@ td {
   font-style: italic;
 }
 
+.my-lesson-widget[draggable='true'] {
+  cursor: grab;
+}
+
+.my-lesson-widget.is-dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+
+.my-lesson-widget.is-moving {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.my-lesson-widget-actions {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.my-lesson-move-btn {
+  width: 100%;
+  min-height: 36px;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 576px) {
+  .my-lesson-move-btn {
+    width: auto;
+    min-height: 32px;
+  }
+}
+
+.folder-widget.is-drop-target {
+  border-color: var(--primary);
+  border-style: dashed;
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+  transform: translateY(-2px);
+}
+
+.folder-widget-drop-hint {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 2px;
+}
+
+.move-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.move-folder-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid #d4a017;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.move-folder-option:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.move-folder-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.move-folder-option-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.move-folder-option-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.move-folder-option-body strong {
+  font-size: 0.92rem;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-folder-option-body span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.move-folder-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
 .folder-empty-card {
   text-align: center;
   border-style: dashed;
