@@ -25,8 +25,8 @@ export function createAppTheme(mode: 'light' | 'dark') {
     divider: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E5E5E5',
     softHover: isDark ? '#262626' : '#F5F5F5',
     primaryFocusShadow: isDark
-      ? '0 0 0 3px rgba(255, 255, 255, 0.16)'
-      : '0 0 0 3px rgba(23, 23, 23, 0.12)',
+      ? '0 0 0 3px rgba(255, 255, 255, 0.2)'
+      : '0 0 0 3px rgba(43, 150, 192, 0.18)',
     inputHoverBorder: isDark ? '#525252' : '#D4D4D4',
     inputDisabledBg: isDark ? '#0A0A0A' : '#FAFAFA',
     tooltipBg: isDark ? '#262626' : '#171717',
@@ -44,16 +44,16 @@ export function createAppTheme(mode: 'light' | 'dark') {
       mode,
       primary: isDark
         ? {
-            main: '#E5E5E5',
-            light: '#FAFAFA',
-            dark: '#262626',
-            contrastText: '#171717',
+            main: '#FFFFFF',
+            light: '#FFFFFF',
+            dark: '#E5E5E5',
+            contrastText: '#0A0A0A',
           }
         : {
-            main: '#171717',
-            light: '#262626',
-            dark: '#0A0A0A',
-            contrastText: '#FAFAFA',
+            main: '#2B96C0',
+            light: '#4DB0D6',
+            dark: '#237B9E',
+            contrastText: '#FFFFFF',
           },
       secondary: {
         main: isDark ? '#A3A3A3' : '#525252',
@@ -161,10 +161,10 @@ export function createAppTheme(mode: 'light' | 'dark') {
             },
           },
           contained: {
-            backgroundColor: isDark ? '#262626' : '#171717',
-            color: '#FAFAFA',
+            backgroundColor: isDark ? '#FFFFFF' : '#2B96C0',
+            color: isDark ? '#0A0A0A' : '#FFFFFF',
             '&:hover': {
-              backgroundColor: isDark ? '#333333' : '#262626',
+              backgroundColor: isDark ? '#E5E5E5' : '#237B9E',
             },
           },
           text: {
@@ -220,7 +220,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
             fontSize: '0.94rem',
           },
           head: {
-            backgroundColor: isDark ? '#262626' : '#171717',
+            backgroundColor: isDark ? '#262626' : '#2B96C0',
             color: '#FAFAFA',
             fontSize: '0.88rem',
             fontWeight: 600,
@@ -233,7 +233,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
           paper: {
             borderRadius: 14,
             border: `1px solid ${tokens.divider}`,
-            borderTop: isDark ? '4px solid #525252' : '4px solid #171717',
+            borderTop: isDark ? '4px solid #FFFFFF' : '4px solid #2B96C0',
             backgroundImage: 'none',
             boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
           },
@@ -276,7 +276,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
               borderColor: tokens.inputHoverBorder,
             },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-              borderColor: isDark ? '#737373' : '#171717',
+              borderColor: isDark ? '#FFFFFF' : '#2B96C0',
               borderWidth: 1,
               boxShadow: tokens.primaryFocusShadow,
             },
@@ -300,7 +300,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
             fontWeight: 600,
             color: tokens.textSecondary,
             '&.Mui-focused': {
-              color: isDark ? '#5FA8B1' : '#171717',
+              color: isDark ? '#FFFFFF' : '#2B96C0',
             },
           },
         },

@@ -1,7 +1,7 @@
 :root {
-  --primary: #171717;
-  --primary-light: #262626;
-  --primary-soft: #F5F5F5;
+  --primary: #2B96C0;
+  --primary-light: #237B9E;
+  --primary-soft: #EAF6FA;
   --bg: #FFFFFF;
   --sidebar-bg: #FAFAFA;
   --surface: #FFFFFF;
@@ -44,8 +44,8 @@
 /* Chế độ tối: định nghĩa lại toàn bộ biến màu ở trên (gắn trên <html> qua data-theme). */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --primary: #E5E5E5;
-  --primary-light: #FAFAFA;
+  --primary: #FFFFFF;
+  --primary-light: #E5E5E5;
   --primary-soft: #262626;
   --bg: #0A0A0A;
   --sidebar-bg: #171717;
@@ -87,12 +87,11 @@
 }
 
 /*
- * Ở chế độ tối, --primary là bản sáng để chữ đọc được trên nền tối, nhưng các
- * phần tử dùng --primary làm NỀN với chữ trắng giữ nền trung tính tối #262626.
+ * Ở chế độ tối, --primary là #FFFFFF nên các phần tử dùng --primary làm NỀN
+ * sẽ đi kèm chữ tối #0A0A0A để giữ độ tương phản cao; riêng thead th giữ #262626.
  */
 :root[data-theme='dark'] .btn.active,
 :root[data-theme='dark'] .btn-primary,
-:root[data-theme='dark'] thead th,
 :root[data-theme='dark'] .audio-btn:hover,
 :root[data-theme='dark'] .audio-btn.playing,
 :root[data-theme='dark'] .char-tab.active,
@@ -104,7 +103,14 @@
 :root[data-theme='dark'] .ai-chat-row.is-user .ai-chat-bubble,
 :root[data-theme='dark'] .quiz-count-btn.active,
 :root[data-theme='dark'] .quiz-piece.is-selected,
-:root[data-theme='dark'] .dialogue-speaker {
+:root[data-theme='dark'] .dialogue-speaker,
+:root[data-theme='dark'] .login-logo,
+:root[data-theme='dark'] .login-mode-btn.btn.active {
+  background-color: #FFFFFF;
+  color: #0A0A0A;
+}
+
+:root[data-theme='dark'] thead th {
   background-color: #262626;
   color: #FAFAFA;
 }
@@ -112,11 +118,12 @@
 :root[data-theme='dark'] .btn.active,
 :root[data-theme='dark'] .btn-primary,
 :root[data-theme='dark'] .quiz-count-btn.active {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: #FFFFFF;
 }
 
 :root[data-theme='dark'] .btn-primary:hover:not(:disabled) {
-  background-color: #333333;
+  background-color: #E5E5E5;
+  color: #0A0A0A;
 }
 
 /* Nút luyện viết: nền vàng kem ở bản sáng → nền hổ phách đậm ở bản tối. */
@@ -8271,7 +8278,7 @@ html {
   top: 0;
   overflow: hidden;
   padding: 48px;
-  background: linear-gradient(145deg, #171717 0%, #262626 55%, #333333 100%);
+  background: linear-gradient(145deg, #1E6D8C 0%, #2B96C0 55%, #4DB0D6 100%);
   color: #FFFFFF;
 }
 
@@ -8375,7 +8382,7 @@ html {
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: #171717;
+  background: var(--primary);
   color: #FFFFFF;
   font-size: 1.25rem;
   font-weight: 700;
@@ -8427,7 +8434,7 @@ html {
 }
 
 .login-mode-btn.btn.active {
-  background: #171717;
+  background: var(--primary);
   color: #FFFFFF;
 }
 
