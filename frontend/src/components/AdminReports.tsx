@@ -50,7 +50,7 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
   const [rows, setRows] = useState<AdminReportRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
