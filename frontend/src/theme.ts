@@ -26,7 +26,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
     softHover: isDark ? '#262626' : '#F5F5F5',
     primaryFocusShadow: isDark
       ? '0 0 0 3px rgba(255, 255, 255, 0.2)'
-      : '0 0 0 3px rgba(26, 84, 214, 0.18)',
+      : '0 0 0 3px rgba(58, 115, 161, 0.18)',
     inputHoverBorder: isDark ? '#525252' : '#D4D4D4',
     inputDisabledBg: isDark ? '#0A0A0A' : '#FAFAFA',
     tooltipBg: isDark ? '#262626' : '#171717',
@@ -50,9 +50,9 @@ export function createAppTheme(mode: 'light' | 'dark') {
             contrastText: '#0A0A0A',
           }
         : {
-            main: '#1A54D6',
-            light: '#4876E0',
-            dark: '#1443AD',
+            main: '#3A73A1',
+            light: '#5E90B8',
+            dark: '#2F5D82',
             contrastText: '#FFFFFF',
           },
       secondary: {
@@ -161,10 +161,10 @@ export function createAppTheme(mode: 'light' | 'dark') {
             },
           },
           contained: {
-            backgroundColor: isDark ? '#FFFFFF' : '#1A54D6',
+            backgroundColor: isDark ? '#FFFFFF' : '#3A73A1',
             color: isDark ? '#0A0A0A' : '#FFFFFF',
             '&:hover': {
-              backgroundColor: isDark ? '#E5E5E5' : '#1443AD',
+              backgroundColor: isDark ? '#E5E5E5' : '#2F5D82',
             },
           },
           text: {
@@ -220,7 +220,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
             fontSize: '0.94rem',
           },
           head: {
-            backgroundColor: isDark ? '#262626' : '#1A54D6',
+            backgroundColor: isDark ? '#262626' : '#3A73A1',
             color: '#FAFAFA',
             fontSize: '0.88rem',
             fontWeight: 600,
@@ -233,7 +233,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
           paper: {
             borderRadius: 14,
             border: `1px solid ${tokens.divider}`,
-            borderTop: isDark ? '4px solid #FFFFFF' : '4px solid #1A54D6',
+            borderTop: isDark ? '4px solid #FFFFFF' : '4px solid #3A73A1',
             backgroundImage: 'none',
             boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
           },
@@ -276,7 +276,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
               borderColor: tokens.inputHoverBorder,
             },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-              borderColor: isDark ? '#FFFFFF' : '#1A54D6',
+              borderColor: isDark ? '#FFFFFF' : '#3A73A1',
               borderWidth: 1,
               boxShadow: tokens.primaryFocusShadow,
             },
@@ -300,7 +300,7 @@ export function createAppTheme(mode: 'light' | 'dark') {
             fontWeight: 600,
             color: tokens.textSecondary,
             '&.Mui-focused': {
-              color: isDark ? '#FFFFFF' : '#1A54D6',
+              color: isDark ? '#FFFFFF' : '#3A73A1',
             },
           },
         },

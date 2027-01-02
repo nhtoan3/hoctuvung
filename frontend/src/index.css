@@ -1,7 +1,7 @@
 :root {
-  --primary: #1A54D6;
-  --primary-light: #1443AD;
-  --primary-soft: #EBF1FC;
+  --primary: #3A73A1;
+  --primary-light: #2F5D82;
+  --primary-soft: #ECF3F9;
   --bg: #FFFFFF;
   --sidebar-bg: #FAFAFA;
   --surface: #FFFFFF;
@@ -8278,7 +8278,7 @@ html {
   top: 0;
   overflow: hidden;
   padding: 48px;
-  background: linear-gradient(145deg, #113894 0%, #1A54D6 55%, #4876E0 100%);
+  background: linear-gradient(145deg, #274E6E 0%, #3A73A1 55%, #5E90B8 100%);
   color: #FFFFFF;
 }
 
