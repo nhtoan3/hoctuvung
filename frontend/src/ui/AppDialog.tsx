@@ -23,6 +23,8 @@ export interface AppDialogProps {
   role?: string;
   /** id của tiêu đề, để trình đọc màn hình đọc đúng tên hộp thoại. */
   labelledBy?: string;
+  /** Class tuỳ chọn nối thêm vào `.modal-dialog` (Paper). */
+  className?: string;
   children: React.ReactNode;
 }
 
@@ -45,6 +47,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
   closeOnBackdrop = true,
   role,
   labelledBy,
+  className: customClassName,
   children,
 }) => {
   const openOrderRef = useRef(0);
@@ -63,6 +66,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
     'modal-dialog',
     `modal-dialog--${size}`,
     mobileFull ? 'modal-dialog--mobile-full' : '',
+    customClassName || '',
   ]
     .filter(Boolean)
     .join(' ');

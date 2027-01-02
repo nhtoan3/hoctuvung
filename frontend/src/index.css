@@ -39,6 +39,18 @@
   --gold-text: #8A6D1A;
   --correct-bg: #E8F5E9;
   --wrong-bg: #FDECEA;
+  /* Token màu học thuật độc lập cho Viết Hán tự & Bộ thủ chữ Hán */
+  --hanzi-teal: #316A70;
+  --hanzi-teal-solid: #316A70;
+  --hanzi-teal-solid-hover: #27575C;
+  --hanzi-teal-soft: #EBF3F3;
+  --hanzi-teal-border: #C5DCDC;
+  --hanzi-teal-border-soft: #D3E4E4;
+  --radical-bg: #EEF3F4;
+  --radical-border: #DCE3E6;
+  --radical-char: #316A70;
+  --radical-name: #2E4053;
+  --radical-meaning: #566573;
 }
 
 /* Chế độ tối: định nghĩa lại toàn bộ biến màu ở trên (gắn trên <html> qua data-theme). */
@@ -84,6 +96,18 @@
   --gold-text: #D9B44A;
   --correct-bg: #1E3327;
   --wrong-bg: #3A2220;
+  /* Token màu học thuật độc lập cho Viết Hán tự & Bộ thủ chữ Hán (Dark) */
+  --hanzi-teal: #5FA8B1;
+  --hanzi-teal-solid: #316A70;
+  --hanzi-teal-solid-hover: #27575C;
+  --hanzi-teal-soft: #1E3336;
+  --hanzi-teal-border: #33565E;
+  --hanzi-teal-border-soft: #2A454D;
+  --radical-bg: #232F38;
+  --radical-border: rgba(255, 255, 255, 0.11);
+  --radical-char: #5FA8B1;
+  --radical-name: #C7D5DE;
+  --radical-meaning: #9FB3BC;
 }
 
 /*
@@ -94,7 +118,6 @@
 :root[data-theme='dark'] .btn-primary,
 :root[data-theme='dark'] .audio-btn:hover,
 :root[data-theme='dark'] .audio-btn.playing,
-:root[data-theme='dark'] .char-tab.active,
 :root[data-theme='dark'] .quiz-big-audio-btn,
 :root[data-theme='dark'] .side-nav-logo,
 :root[data-theme='dark'] .nav-user-avatar,
@@ -823,8 +846,8 @@ td {
 
 .radical-tag {
   display: inline-block;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--radical-bg);
+  border: 1px solid var(--radical-border);
   border-radius: 4px;
   padding: 1px 6px;
   margin: 2px 3px 2px 0;
@@ -834,26 +857,26 @@ td {
 .radical-tag span {
   font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--radical-char);
 }
 
 .radical-tag .radical-char {
   font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--radical-char);
 }
 
 .radical-tag .radical-name {
   font-family: inherit;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--radical-name);
   margin-left: 4px;
 }
 
 .radical-tag .radical-meaning {
   font-family: inherit;
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--radical-meaning);
   font-size: 0.78rem;
   margin-left: 5px;
 }
@@ -1213,13 +1236,32 @@ td {
 }
 
 .char-tab:hover {
-  border-color: var(--primary-light);
-  background: var(--primary-soft);
+  border-color: var(--hanzi-teal);
+  background: var(--hanzi-teal-soft);
 }
 
 .char-tab.active {
-  border-color: var(--primary);
-  background: var(--primary);
+  border-color: var(--hanzi-teal-solid);
+  background: var(--hanzi-teal-solid);
+  color: #FFFFFF;
+}
+
+/* Nút MUI bên trong StrokeOrderModal luôn giữ màu teal gốc, không ăn theo theme chung */
+.stroke-order-dialog .MuiButton-root.btn-primary,
+.stroke-order-dialog .MuiButton-root.btn.active,
+:root[data-theme='dark'] .stroke-order-dialog .MuiButton-root.btn-primary,
+:root[data-theme='dark'] .stroke-order-dialog .MuiButton-root.btn.active {
+  background-color: var(--hanzi-teal-solid);
+  color: #FFFFFF;
+  border-color: var(--hanzi-teal-solid);
+}
+
+.stroke-order-dialog .MuiButton-root.btn-primary:hover:not(:disabled),
+.stroke-order-dialog .MuiButton-root.btn.active:hover:not(:disabled),
+:root[data-theme='dark'] .stroke-order-dialog .MuiButton-root.btn-primary:hover:not(:disabled),
+:root[data-theme='dark'] .stroke-order-dialog .MuiButton-root.btn.active:hover:not(:disabled) {
+  background-color: var(--hanzi-teal-solid-hover);
+  border-color: var(--hanzi-teal-solid-hover);
   color: #FFFFFF;
 }
 
@@ -1245,13 +1287,13 @@ td {
   width: 210px;
   height: 210px;
   background-color: #FFFFFF;
-  border: 2px solid var(--primary);
+  border: 2px solid var(--hanzi-teal-solid);
   border-radius: 8px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 0 0 1px rgba(23, 23, 23, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(49, 106, 112, 0.08);
   background-image:
     linear-gradient(to right, transparent 49.5%, rgba(192, 57, 43, 0.22) 49.5%, rgba(192, 57, 43, 0.22) 50.5%, transparent 50.5%),
     linear-gradient(to bottom, transparent 49.5%, rgba(192, 57, 43, 0.22) 49.5%, rgba(192, 57, 43, 0.22) 50.5%, transparent 50.5%),
@@ -1262,7 +1304,7 @@ td {
 .stroke-status-text {
   font-size: 0.83rem;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--hanzi-teal);
   text-align: center;
   min-height: 20px;
 }
@@ -1301,13 +1343,13 @@ td {
 .sequence-title {
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--hanzi-teal);
 }
 
 .stroke-count-badge {
-  background: var(--primary-soft);
-  color: var(--primary);
-  border: 1px solid var(--teal-line);
+  background: var(--hanzi-teal-soft);
+  color: var(--hanzi-teal);
+  border: 1px solid var(--hanzi-teal-border);
   padding: 3px 10px;
   border-radius: 99px;
   font-size: 0.82rem;
@@ -1366,8 +1408,8 @@ td {
 }
 
 .step-card:hover, .step-card.active-step {
-  border-color: var(--primary);
-  background: var(--primary-soft);
+  border-color: var(--hanzi-teal);
+  background: var(--hanzi-teal-soft);
   transform: translateY(-1px);
 }
 
@@ -1390,12 +1432,12 @@ td {
 }
 
 .step-card.active-step .step-num {
-  color: var(--primary);
+  color: var(--hanzi-teal);
 }
 
 .radical-info-bar {
-  background: var(--primary-soft);
-  border: 1px solid var(--teal-line-soft);
+  background: var(--hanzi-teal-soft);
+  border: 1px solid var(--hanzi-teal-border-soft);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 0.85rem;
@@ -1412,7 +1454,7 @@ td {
 .stroke-phrase {
   font-size: 1.3rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--hanzi-teal);
   letter-spacing: 0.04em;
 }
 
@@ -1470,7 +1512,7 @@ td {
   justify-content: center;
   font-size: 6.5rem;
   font-weight: 700;
-  color: var(--primary);
+  color: #316A70;
   pointer-events: none;
 }
 
@@ -2591,7 +2633,6 @@ td {
   white-space: nowrap;
 }
 
-.radical-check input,
 .col-check input {
   width: 16px;
   height: 16px;
@@ -2599,10 +2640,17 @@ td {
   cursor: pointer;
 }
 
+.radical-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--hanzi-teal);
+  cursor: pointer;
+}
+
 .radical-table .radical-cell {
   font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--hanzi-teal);
   font-size: 1.05rem;
   white-space: nowrap;
 }

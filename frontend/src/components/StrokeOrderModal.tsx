@@ -411,7 +411,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
   if (!item) return null;
 
   return (
-    <AppDialog open onClose={onClose} width={1000} role="dialog">
+    <AppDialog open onClose={onClose} width={1000} role="dialog" className="stroke-order-dialog">
       <div className="modal-header">
         <div className="modal-word-info">
           <span className="modal-word-hanzi hanzi-font">{item.hanzi}</span>
