@@ -2322,26 +2322,26 @@ export function App() {
           )}
 
           {currentTab === 'mixedQuiz' && activeLesson.kind !== 'note' && mixedQuizItems.length > 0 && (
-            <>
-              <div className="mixed-quiz-banner">
-                🎲 Đang trộn <strong>{mixedQuizItems.length}</strong> từ từ{' '}
-                <strong>{mixedQuizLessonNames.length}</strong> bài
-                {mixedQuizLessonNames.length > 0 && (
-                  <span className="mixed-quiz-banner-names">
-                    {' '}
-                    — {mixedQuizLessonNames.join(', ')}
-                  </span>
-                )}
-              </div>
-              <QuizView
-                key={mixedQuizLessonNames.join('|')}
-                items={mixedQuizItems}
-                onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
-                onOpenStroke={(item) => setStrokeModalItem(item)}
-                onSetStatus={handleSetStatus}
-                readOnly={true}
-              />
-            </>
+            <QuizView
+              key={mixedQuizLessonNames.join('|')}
+              items={mixedQuizItems}
+              onPlayAudio={(text, overrideRate) => handlePlayAudio(text, overrideRate)}
+              onOpenStroke={(item) => setStrokeModalItem(item)}
+              onSetStatus={handleSetStatus}
+              readOnly={true}
+              contextBanner={
+                <div className="mixed-quiz-banner">
+                  🎲 Đang trộn <strong>{mixedQuizItems.length}</strong> từ từ{' '}
+                  <strong>{mixedQuizLessonNames.length}</strong> bài
+                  {mixedQuizLessonNames.length > 0 && (
+                    <span className="mixed-quiz-banner-names">
+                      {' '}
+                      — {mixedQuizLessonNames.join(', ')}
+                    </span>
+                  )}
+                </div>
+              }
+            />
           )}
 
           {currentTab === 'mixedQuiz' && activeLesson.kind !== 'note' && mixedQuizItems.length === 0 && (

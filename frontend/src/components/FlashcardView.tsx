@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { VocabItem, VocabStatus } from '../types';
 import { RadicalsDisplay } from './RadicalsDisplay';
 import { AppButton } from '../ui/AppButton';
-import { getTopDialogZIndex } from '../ui/dialogStack';
 
 interface FlashcardViewProps {
   items: VocabItem[];
@@ -80,7 +79,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (document.querySelector('.modal-backdrop.open')) return;
+      if (document.querySelector('.MuiDialog-root:not(.MuiModal-hidden), .modal-backdrop.open')) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -110,11 +109,13 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
     };
   }, [expanded]);
 
-  // Esc để thoát chế độ mở rộng.
+  // Esc để thoát chế độ mở rộng (ưu tiên đóng modal con nếu đang mở).
   useEffect(() => {
     if (!expanded) return;
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExpanded(false);
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.MuiDialog-root:not(.MuiModal-hidden), .modal-backdrop.open')) return;
+      setExpanded(false);
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
@@ -190,9 +191,20 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             <p style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: 10 }}>
               Không có thẻ nào trong nhóm lọc này!
             </p>
-            <AppButton className="btn btn-primary" onClick={() => setFilter('all')}>
-              Xem tất cả
-            </AppButton>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <AppButton className="btn btn-primary" onClick={() => setFilter('all')}>
+                Xem tất cả
+              </AppButton>
+              {expanded && (
+                <AppButton
+                  className="btn fc-collapse-btn"
+                  onClick={() => setExpanded(false)}
+                  title="Thoát toàn màn hình"
+                >
+                  ⤡ Thu nhỏ
+                </AppButton>
+              )}
+            </div>
           </div>
         ) : (
           <div className="fc-body">
@@ -319,7 +331,6 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
       {createPortal(
         <div
           className="fc-fullscreen"
-          style={{ zIndex: getTopDialogZIndex() + 5 }}
           role="dialog"
           aria-modal="true"
           aria-label="Flashcard toàn màn hình"

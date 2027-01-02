@@ -2377,6 +2377,26 @@ td {
   gap: 12px;
 }
 
+.admin-reports-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.admin-reports-summary,
+.admin-reports-table-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-reports-table-col .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .admin-header {
   display: flex;
   flex-wrap: wrap;
@@ -4717,6 +4737,15 @@ table.vocab-table {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .admin-reports-grid {
+    grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr);
+    gap: 16px;
+  }
+
+  .admin-reports-summary .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .fc-scene {
     height: 360px;
   }
@@ -4730,6 +4759,10 @@ table.vocab-table {
 @media (min-width: 1280px) {
   .container {
     max-width: 1200px;
+  }
+
+  .admin-reports-grid {
+    grid-template-columns: minmax(380px, 5fr) minmax(0, 7fr);
   }
 
   .app-main {
@@ -5606,21 +5639,10 @@ table.vocab-table {
    Flashcard — chế độ mở rộng toàn màn hình (mobile / tablet)
    ============================================================ */
 
-/* Nút mở rộng chỉ hiện dưới 1024px: desktop đã đủ chỗ hiển thị thẻ. */
-button.fc-expand-btn.btn {
-  display: none;
-}
-
-@media (max-width: 1023.98px) {
-  button.fc-expand-btn.btn {
-    display: inline-flex;
-  }
-}
-
 .fc-fullscreen {
   position: fixed;
   inset: 0;
-  z-index: 900;
+  z-index: 1250;
   display: flex;
   flex-direction: column;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
@@ -5745,6 +5767,92 @@ button.fc-expand-btn.btn {
 
   .fc-fullscreen .fc-scene {
     min-height: 300px;
+  }
+}
+
+/* Desktop: hiển thị gợi ý phím tắt trong Flashcard toàn màn hình. */
+@media (min-width: 1024px) {
+  .fc-fullscreen .fc-meta-hint {
+    display: inline;
+  }
+}
+
+/* ============================================================
+   Toàn màn hình cho Trắc nghiệm (QuizView) & Quiz tổng hợp
+   ============================================================ */
+
+.quiz-fullscreen,
+.quiz-session-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: var(--bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
+}
+
+.quiz-fullscreen-inner,
+.quiz-session-fullscreen-inner {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quiz-fullscreen-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.quiz-fullscreen-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quiz-collapse-btn.btn {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.quiz-fullscreen .quiz-wrapper {
+  max-width: 100%;
+}
+
+.quiz-session-fullscreen .quiz-play-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding: 8px 0 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 768px) {
+  .quiz-fullscreen,
+  .quiz-session-fullscreen {
+    padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .quiz-fullscreen-inner {
+    max-width: 1000px;
   }
 }
 
@@ -8197,6 +8305,73 @@ html {
   color: var(--text-muted);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.vocab-analysis-similar-more-wrap {
+  display: flex;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.vocab-analysis-similar-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.vocab-analysis-similar-more:hover,
+.vocab-analysis-similar-more:focus-visible {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--teal-line-strong);
+  outline: none;
+}
+
+.vocab-analysis-similar-tooltip {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.vocab-analysis-similar-tooltip-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.vocab-analysis-similar-tooltip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vocab-analysis-similar-tooltip-item {
+  overflow-wrap: anywhere;
+}
+
+.vocab-analysis-similar-tooltip-hanzi {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.vocab-analysis-similar-tooltip-meta {
+  color: var(--text-muted);
 }
 
 .vocab-analysis-pending {

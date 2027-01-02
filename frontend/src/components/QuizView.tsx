@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { QuizMode, VocabItem, VocabStatus } from '../types';
 import { ConfirmModal } from './ConfirmModal';
 import { AppButton } from '../ui/AppButton';
@@ -10,6 +11,8 @@ interface QuizViewProps {
   onSetStatus: (id: number, status: VocabStatus) => void;
   /** Khách / bài public của người khác: không lưu tiến độ. */
   readOnly?: boolean;
+  /** Banner ngữ cảnh (ví dụ thông tin trộn nhiều bài) để giữ khi mở rộng toàn màn hình. */
+  contextBanner?: React.ReactNode;
 }
 
 interface QuizQuestion {
@@ -68,6 +71,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   onOpenStroke,
   onSetStatus,
   readOnly = false,
+  contextBanner,
 }) => {
   const [quizMode, setQuizMode] = useState<QuizMode>('hanzi-to-meaning');
   const [onlyUnlearned, setOnlyUnlearned] = useState(false);
@@ -79,6 +83,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [showSummary, setShowSummary] = useState(false);
   const [markedReview, setMarkedReview] = useState(false);
   const [notice, setNotice] = useState('');
+  const [expanded, setExpanded] = useState(false);
 
   const startQuiz = useCallback(
     (mode: QuizMode = quizMode, unlearned: boolean = onlyUnlearned, customPool?: VocabItem[]) => {
@@ -171,7 +176,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (document.querySelector('.modal-backdrop.open')) return;
+      if (document.querySelector('.MuiDialog-root:not(.MuiModal-hidden), .modal-backdrop.open')) return;
       if (showSummary || !currentQ) return;
 
       if (!answered && ['1', '2', '3', '4'].includes(e.key)) {
@@ -186,9 +191,32 @@ export const QuizView: React.FC<QuizViewProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [showSummary, currentQ, answered, handleAnswer, handleNext]);
 
+  // Khoá cuộn nền khi đang mở rộng toàn màn hình.
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [expanded]);
+
+  // Esc để thoát chế độ mở rộng (ưu tiên đóng modal con nếu đang mở).
+  useEffect(() => {
+    if (!expanded) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.MuiDialog-root:not(.MuiModal-hidden), .modal-backdrop.open')) return;
+      setExpanded(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [expanded]);
+
   if (items.length < 2) {
     return (
       <section className="quiz-wrapper">
+        {contextBanner}
         <div className="quiz-card" style={{ textAlign: 'center', padding: 36 }}>
           <p style={{ fontWeight: 600, color: 'var(--text-muted)' }}>
             Cần ít nhất 2 từ vựng trong bài để bắt đầu kiểm tra trắc nghiệm.
@@ -200,8 +228,9 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const unlearnedCount = items.filter((i) => i.status !== 2).length;
 
-  return (
-    <section>
+  const quizContent = (
+    <>
+      {contextBanner}
       <div className="quiz-wrapper">
         <div className="toolbar-card">
           <div className="toolbar-group">
@@ -248,6 +277,15 @@ export const QuizView: React.FC<QuizViewProps> = ({
             >
               🔄 Làm lại
             </AppButton>
+            {!expanded && (
+              <AppButton
+                className="btn quiz-expand-btn"
+                onClick={() => setExpanded(true)}
+                title="Mở rộng toàn màn hình"
+              >
+                ⛶ Mở rộng
+              </AppButton>
+            )}
           </div>
         </div>
 
@@ -466,6 +504,42 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </span>
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <section>
+      {expanded
+        ? createPortal(
+            <div
+              className="quiz-fullscreen"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Trắc nghiệm toàn màn hình"
+            >
+              <div className="quiz-fullscreen-inner">
+                <div className="quiz-fullscreen-bar">
+                  <span className="quiz-fullscreen-title">
+                    {showSummary
+                      ? '🎯 Kết quả trắc nghiệm'
+                      : currentQ
+                        ? `🎯 ${MODE_NAMES[currentQ.qType]} — Câu ${currentIdx + 1}/${questions.length}`
+                        : '🎯 Trắc nghiệm'}
+                  </span>
+                  <AppButton
+                    className="btn quiz-collapse-btn"
+                    onClick={() => setExpanded(false)}
+                    title="Thoát toàn màn hình"
+                  >
+                    ⤡ Thu nhỏ
+                  </AppButton>
+                </div>
+                {quizContent}
+              </div>
+            </div>,
+            document.body
+          )
+        : quizContent}
 
       <ConfirmModal
         isOpen={notice !== ''}

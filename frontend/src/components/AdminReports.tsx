@@ -201,108 +201,114 @@ export const AdminReports: React.FC<AdminReportsProps> = ({ onClose, embedded = 
         </Alert>
       )}
 
-      <div className="stat-grid">
-        <div className="stat-card">
-          <span className="stat-label">Tổng tài khoản</span>
-          <span className="stat-value">{overview?.totalUsers ?? '—'}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">Tổng bài học</span>
-          <span className="stat-value">{overview?.totalLessons ?? '—'}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">Bài công khai</span>
-          <span className="stat-value">{overview?.publicLessons ?? '—'}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">Tạo trong tháng</span>
-          <span className="stat-value">{overview?.lessonsThisMonth ?? '—'}</span>
-        </div>
-      </div>
-
-      <div className="chart-card">
-        <div className="chart-title">
-          Số bài tạo theo {PERIOD_LABELS[period].toLowerCase()}
-          {loading && <span className="chart-loading"> · đang tải…</span>}
-        </div>
-
-        {stats.length === 0 ? (
-          <p className="chart-empty">Chưa có dữ liệu trong khoảng thời gian này.</p>
-        ) : (
-          <div className="chart-bars">
-            {stats.map((point) => {
-              const height = Math.max(4, Math.round((point.lessons / maxLessons) * 100));
-              return (
-                <div className="chart-bar" key={point.periodStart}>
-                  <span className="chart-bar-value">{point.lessons}</span>
-                  <div className="chart-bar-track">
-                    <div
-                      className="chart-bar-fill"
-                      style={{ height: `${height}%` }}
-                      title={`${point.lessons} bài · ${point.users} user · ${point.publicLessons} công khai`}
-                    />
-                  </div>
-                  <span className="chart-bar-label">{formatDay(point.periodStart)}</span>
-                </div>
-              );
-            })}
+      <div className="admin-reports-grid">
+        <div className="admin-reports-summary">
+          <div className="stat-grid">
+            <div className="stat-card">
+              <span className="stat-label">Tổng tài khoản</span>
+              <span className="stat-value">{overview?.totalUsers ?? '—'}</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-label">Tổng bài học</span>
+              <span className="stat-value">{overview?.totalLessons ?? '—'}</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-label">Bài công khai</span>
+              <span className="stat-value">{overview?.publicLessons ?? '—'}</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-label">Tạo trong tháng</span>
+              <span className="stat-value">{overview?.lessonsThisMonth ?? '—'}</span>
+            </div>
           </div>
-        )}
-      </div>
 
-      <div className="table-wrap">
-        <Table className="vocab-table report-table">
-          <TableHead>
-            <TableRow>
-              <TableCell component="th">Người dùng</TableCell>
-              <TableCell component="th">Bài học</TableCell>
-              <TableCell component="th">Ngày tạo</TableCell>
-              <TableCell component="th">Trạng thái</TableCell>
-              <TableCell component="th" style={{ textAlign: 'right' }}>Số từ</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} style={{ textAlign: 'center', padding: '32px 16px' }}>
-                  {loading ? 'Đang tải báo cáo…' : 'Không có bài học nào trong khoảng thời gian này.'}
-                </TableCell>
-              </TableRow>
+          <div className="chart-card">
+            <div className="chart-title">
+              Số bài tạo theo {PERIOD_LABELS[period].toLowerCase()}
+              {loading && <span className="chart-loading"> · đang tải…</span>}
+            </div>
+
+            {stats.length === 0 ? (
+              <p className="chart-empty">Chưa có dữ liệu trong khoảng thời gian này.</p>
             ) : (
-              rows.map((row) => (
-                <TableRow key={`${row.username}:${row.lessonId}`}>
-                  <TableCell>
-                    <strong>{row.username || '(không rõ)'}</strong>
-                    {row.email && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{row.email}</div>
-                    )}
-                  </TableCell>
-                  <TableCell>{row.lessonName}</TableCell>
-                  <TableCell>{formatDay(row.createdOn)}</TableCell>
-                  <TableCell>
-                    <span className={`status-pill ${row.isPublic ? 'status-2' : 'status-1'}`}>
-                      {row.isPublic ? 'Công khai' : 'Riêng tư'}
-                    </span>
-                  </TableCell>
-                  <TableCell style={{ textAlign: 'right' }}>{row.itemCount}</TableCell>
-                </TableRow>
-              ))
+              <div className="chart-bars">
+                {stats.map((point) => {
+                  const height = Math.max(4, Math.round((point.lessons / maxLessons) * 100));
+                  return (
+                    <div className="chart-bar" key={point.periodStart}>
+                      <span className="chart-bar-value">{point.lessons}</span>
+                      <div className="chart-bar-track">
+                        <div
+                          className="chart-bar-fill"
+                          style={{ height: `${height}%` }}
+                          title={`${point.lessons} bài · ${point.users} user · ${point.publicLessons} công khai`}
+                        />
+                      </div>
+                      <span className="chart-bar-label">{formatDay(point.periodStart)}</span>
+                    </div>
+                  );
+                })}
+              </div>
             )}
-          </TableBody>
-        </Table>
-      </div>
+          </div>
+        </div>
 
-      <TablePagination
-        page={page + 1}
-        pageSize={pageSize}
-        total={total}
-        onPageChange={(next) => setPage(Math.max(0, next - 1))}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(0);
-        }}
-        itemLabel="bài"
-      />
+        <div className="admin-reports-table-col">
+          <div className="table-wrap">
+            <Table className="vocab-table report-table">
+              <TableHead>
+                <TableRow>
+                  <TableCell component="th">Người dùng</TableCell>
+                  <TableCell component="th">Bài học</TableCell>
+                  <TableCell component="th">Ngày tạo</TableCell>
+                  <TableCell component="th">Trạng thái</TableCell>
+                  <TableCell component="th" style={{ textAlign: 'right' }}>Số từ</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} style={{ textAlign: 'center', padding: '32px 16px' }}>
+                      {loading ? 'Đang tải báo cáo…' : 'Không có bài học nào trong khoảng thời gian này.'}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  rows.map((row) => (
+                    <TableRow key={`${row.username}:${row.lessonId}`}>
+                      <TableCell>
+                        <strong>{row.username || '(không rõ)'}</strong>
+                        {row.email && (
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{row.email}</div>
+                        )}
+                      </TableCell>
+                      <TableCell>{row.lessonName}</TableCell>
+                      <TableCell>{formatDay(row.createdOn)}</TableCell>
+                      <TableCell>
+                        <span className={`status-pill ${row.isPublic ? 'status-2' : 'status-1'}`}>
+                          {row.isPublic ? 'Công khai' : 'Riêng tư'}
+                        </span>
+                      </TableCell>
+                      <TableCell style={{ textAlign: 'right' }}>{row.itemCount}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          <TablePagination
+            page={page + 1}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={(next) => setPage(Math.max(0, next - 1))}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(0);
+            }}
+            itemLabel="bài"
+          />
+        </div>
+      </div>
     </section>
   );
 };

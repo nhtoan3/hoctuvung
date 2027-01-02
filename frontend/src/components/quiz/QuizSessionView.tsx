@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AuthUser,
   QuizAttemptSummary,
@@ -114,10 +115,12 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [expanded, setExpanded] = useState(false);
 
   // Đổi tài khoản/đăng xuất: xoá lượt đang làm và lịch sử của tài khoản cũ.
   useEffect(() => {
     if (user) return;
+    setExpanded(false);
     setPhase('idle');
     setSession(null);
     setActiveSet(null);
@@ -147,6 +150,34 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
+
+  // Tự thoát toàn màn hình khi không còn ở trạng thái đang làm bài.
+  useEffect(() => {
+    if (phase !== 'playing') setExpanded(false);
+  }, [phase]);
+
+  // Khoá cuộn nền khi đang mở rộng toàn màn hình.
+  useEffect(() => {
+    if (!expanded || phase !== 'playing') return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [expanded, phase]);
+
+  // Esc để thoát chế độ mở rộng (bỏ qua khi đang nộp bài hoặc có modal con đang mở).
+  useEffect(() => {
+    if (!expanded || phase !== 'playing') return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (busySubmitting) return;
+      if (document.querySelector('.MuiDialog-root:not(.MuiModal-hidden), .modal-backdrop.open')) return;
+      setExpanded(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [expanded, phase, busySubmitting]);
 
   const answeredCount = useMemo(() => {
     if (!session) return 0;
@@ -743,20 +774,33 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
   if (phase === 'playing' && session) {
     const total = session.questions.length;
     const progress = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
-    return (
-      <section className="quiz-session-view">
-        <LoadingOverlay
-          show={busySubmitting}
-          label={
-            hasAiGrading
-              ? `🤖 ${session.model || 'AI mặc định'} đang chấm bài…`
-              : 'Đang chấm bài…'
-          }
-        />
+    const playingContent = (
+      <>
         <PageHeader
           className="quiz-play-head"
           title={`🎯 ${session.quizSetName || modeLabel(session.mode)} — ${total} câu`}
           subtitle={`Đã trả lời ${answeredCount}/${total} câu`}
+          actions={
+            expanded ? (
+              <AppButton
+                type="button"
+                className="btn quiz-collapse-btn"
+                onClick={() => setExpanded(false)}
+                title="Thoát toàn màn hình"
+              >
+                ⤡ Thu nhỏ
+              </AppButton>
+            ) : (
+              <AppButton
+                type="button"
+                className="btn quiz-expand-btn"
+                onClick={() => setExpanded(true)}
+                title="Mở rộng toàn màn hình"
+              >
+                ⛶ Mở rộng
+              </AppButton>
+            )
+          }
         >
           <div className="quiz-progress" aria-hidden="true">
             <div className="quiz-progress-bar" style={{ width: `${progress}%` }} />
@@ -790,6 +834,32 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
               : `✅ Nộp bài (${answeredCount}/${total})`}
           </AppButton>
         </div>
+      </>
+    );
+
+    return (
+      <section className="quiz-session-view">
+        <LoadingOverlay
+          show={busySubmitting}
+          label={
+            hasAiGrading
+              ? `🤖 ${session.model || 'AI mặc định'} đang chấm bài…`
+              : 'Đang chấm bài…'
+          }
+        />
+        {expanded
+          ? createPortal(
+              <div
+                className="quiz-session-fullscreen"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Quiz tổng hợp toàn màn hình"
+              >
+                <div className="quiz-session-fullscreen-inner">{playingContent}</div>
+              </div>,
+              document.body
+            )
+          : playingContent}
       </section>
     );
   }
